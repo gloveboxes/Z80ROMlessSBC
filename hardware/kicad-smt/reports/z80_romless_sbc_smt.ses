@@ -81,9 +81,7 @@
     )
     (component "CP_Elec_6.3x5.4"
       (place C9 921000 -245000 front 90)
-      (place C8 995000 -161000 front 90)
       (place C11 995000 -516500 front 90)
-      (place C10 995000 -259500 front 90)
     )
     (component "C_0603_1608Metric"
       (place C7 526500 -219000 front 270)

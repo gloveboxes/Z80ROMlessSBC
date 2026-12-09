@@ -392,7 +392,7 @@ the user uploads the ZIP, BOM and CPL, and **before any order is approved**:
 2. Map the image to board millimetres. Detect the green board edges, and
    check that the pixel scale is the same in x and y. Then overlay every
    copper pad from the routed `.kicad_pcb`, highlighting pin 1 / `+` / A1.
-3. Check every assembled part (62 on the current board):
+3. Check every assembled part.
    - The model is centred on its pads.
    - Pin 1 or polarity is on the highlighted pad.
    - The connector mouth faces the board edge.

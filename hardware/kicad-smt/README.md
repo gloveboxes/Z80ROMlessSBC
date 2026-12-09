@@ -1,8 +1,8 @@
 # Partial-SMT PCB (JLCPCB assembly variant)
 
 This is a separate KiCad project for a 98.3 × 60 mm, four-layer board. JLCPCB
-assembles every top-side SMT part, including the Raspberry Pi Pico 2 W module,
-and only four parts are hand-soldered:
+assembles 60 top-side SMT parts, including the Raspberry Pi Pico 2 W module.
+Four parts are hand-soldered.
 
 | Ref | Part | Assembly |
 | --- | --- | --- |
@@ -11,20 +11,18 @@ and only four parts are hand-soldered:
 | J2 | Pico GPIO expansion header, 1×4 | Hand-soldered |
 | J3 | Auxiliary external 5 V header, 1×2 | Hand-soldered |
 
-All other parts are JLCPCB-assembled from the LCSC numbers in the schematic:
+The JLCPCB assembly uses these parts.
 
 - SOIC logic and SOP-32 SRAM.
 - 0603 resistors and capacitors.
 - SS14 diode.
-- SMT electrolytic capacitors.
+- Two SMT electrolytic capacitors.
 - Power-only USB-C receptacle with 5.1 kΩ CC pull-downs.
 - Raspberry Pi Pico 2 W (C42394205), reflowed on its castellated pads with
   KiCad's `RaspberryPi_Pico_W_SMD` footprint.
 
-The bulk capacitors are C8-C10 = 22 µF, 35 V (LCSC C150379) and C11 = 100 µF,
-16 V (LCSC C346929). Both parts use the same 6.3 × 5.4 mm case, so they look
-the same size in JLCPCB's placement preview; check the BOM part numbers and
-values rather than judging capacitance from the rendered body size.
+C9 provides local +5 V bulk capacitance (22 µF, 35 V, LCSC C150379).
+C11 provides supply-entry bulk capacitance (100 µF, 16 V, LCSC C346929).
 
 ## Sources
 
@@ -153,7 +151,7 @@ PCBA:
 
   Specifically confirm:
   - Pin 1 on U2, U3, U4, U7, U9 and U10.
-  - The `+` lead on C8–C11.
+  - The `+` leads on C9 and C11.
   - The cathode band on D1, which faces Pico VSYS.
   - The USB-C mouth on J1, which faces the board edge.
   - The Pico 2 W's micro-USB connector, which faces the bottom edge, and

@@ -93,7 +93,7 @@ Its corrections are specific to the selected JLC component models:
 | Package / part | CPL rotation correction | Check in JLC preview |
 | --- | --- | --- |
 | SOIC/SOP ICs | +270 degrees | U2/U3/U4/U7/U9/U10 pin 1 |
-| SMT electrolytics | 0 degrees | C8-C11 positive lead on +5V |
+| SMT electrolytics | 0 degrees | C9 and C11 positive leads on +5V |
 | USB-C C393939 | 0 degrees, pad-centred position | Mouth toward board edge; CPL position 1.5 mm inboard of KiCad origin |
 | Pico 2 W C42394205 | +270 degrees | Micro-USB toward bottom edge, antenna over window |
 | SMA diode and 0603 parts | 0 degrees | D1 cathode toward VSYS; correct passive values |
@@ -136,6 +136,11 @@ factory assembly, supply rails, reset/inhibit/enables and pin-1/polarity
 before running SRAM tests.
 
 ## Hardware qualification
+
+With C9 and C11 fitted, check +5V at the power entry, Z80 and SRAM during
+cold boot, memory loops, disk writes and Wi-Fi traffic. Use the
+[supply-integrity limits](../hardware/oscilloscope.md#four-channel-connections-and-expected-results) of
+4.75–5.25 V and at most 250 mV droop.
 
 Start at **1 MHz**, then qualify higher rates separately for this PCB.
 Check the actual address-valid, CE#/OE#/WE#, read-sampling and write-end

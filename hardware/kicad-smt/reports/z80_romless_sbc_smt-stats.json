@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "date": "2026-11-06T15:30:16",
-    "generator": "KiCad 10.0.7",
+    "date": "2026-12-10T10:09:33",
+    "generator": "KiCad 10.0.8",
     "project": "z80_romless_sbc_smt",
     "board_name": "z80_romless_sbc_smt"
   },
@@ -10,29 +10,29 @@
     "width": "98.3000 mm",
     "height": "60.0000 mm",
     "area": "5898.00 mm²",
-    "front_component_density": "65.98",
+    "front_component_density": "64.14",
     "back_component_density": "3.36",
-    "front_copper_area": "1512.346 mm²",
-    "back_copper_area": "904.127 mm²",
+    "front_copper_area": "1484.76 mm²",
+    "back_copper_area": "902.167 mm²",
     "min_track_clearance": "0.2079 mm",
     "min_track_width": "0.1500 mm",
     "min_drill_diameter": "0.4000 mm",
     "board_thickness": "1.6062 mm",
-    "front_footprint_area": "3891.382 mm²",
+    "front_footprint_area": "3783.028 mm²",
     "back_footprint_area": "198.048 mm²",
-    "front_footprint_density": "65.98",
+    "front_footprint_density": "64.14",
     "back_footprint_density": "3.36"
   },
   "pads": {
     "through_hole": 54,
-    "smd": 343,
+    "smd": 339,
     "connector": 0,
     "npth": 6,
     "castellated": 0,
     "press_fit": 0
   },
   "vias": {
-    "through": 251,
+    "through": 247,
     "blind": 0,
     "buried": 0,
     "micro": 0
@@ -44,9 +44,9 @@
       "total": 4
     },
     "smd": {
-      "front": 62,
+      "front": 60,
       "back": 0,
-      "total": 62
+      "total": 60
     },
     "unspecified": {
       "front": 4,
@@ -54,14 +54,14 @@
       "total": 4
     },
     "total": {
-      "front": 70,
+      "front": 68,
       "back": 0,
-      "total": 70
+      "total": 68
     }
   },
   "drill_holes": [
     {
-      "count": 251,
+      "count": 247,
       "shape": "Round",
       "x_size": "0.4000 mm",
       "y_size": "0.4000 mm",

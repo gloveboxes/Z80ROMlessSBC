@@ -24,11 +24,10 @@ not prove purchased-part fit, connector clearance or assembled height.*
 
 ## Design status and boundaries
 
-The SMT schematic has **66 components, 73 real nets and 325 connected
+The SMT schematic has **64 components, 73 real nets and 321 connected
 endpoints**, excluding ERC-only power markers. The PCB includes those
-66 footprints and four additional mechanical mounting-hole footprints.
-The assembly BOM includes **62 JLC-assembled parts**; U1, A2, J2 and J3
-are intentionally absent from the JLC BOM and placement file.
+64 footprints and four additional mechanical mounting-hole footprints.
+The assembly BOM includes **60 JLC-assembled parts**.
 
 The schematic and routed board pass the maintained connectivity,
 ERC/DRC and generation checks. **This is not hardware qualification.**

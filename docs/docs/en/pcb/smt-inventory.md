@@ -50,16 +50,16 @@ The CC resistors are additional to the 40 bus/startup pulls.
 
 ## Capacitors
 
-| References | Qty | Value / rating | Package | LCSC |
+| References | Fitted qty | Value / rating | Package | LCSC |
 | --- | ---: | --- | --- | --- |
 | C1-C7 | 7 | 100 nF, 50 V, X7R | 0603 | C14663 |
-| C8-C10 | 3 | 22 uF, 35 V | SMT electrolytic, 6.3 x 5.4 mm footprint | C150379 |
+| C9 | 1 | 22 uF, 35 V | SMT electrolytic, 6.3 x 5.4 mm footprint | C150379 |
 | C11 | 1 | 100 uF, 16 V | SMT electrolytic, 6.3 x 5.4 mm footprint | C346929 |
 
 C1-C4/C6 bypass the +5V devices; C5/C7 bypass the +3V3 LVC devices.
-C8-C11 positive pad 1 is +5V and negative pad 2 is GND.
-The 22 uF and 100 uF parts look the same size in JLC's preview; check their
-part numbers and values, not rendered body size.
+C9 provides local +5V bulk capacitance and C11 provides bulk capacitance at
+the supply entry. On both capacitors, positive pad 1 is +5V and negative
+pad 2 is GND.
 
 ## Four hand-fitted items
 

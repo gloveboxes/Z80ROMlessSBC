@@ -6800,16 +6800,6 @@
 	)
 	(wire
 		(pts
-			(xy 736.6 797.56) (xy 736.6 795.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "0834080a-7fd6-5463-9977-55bfb2817687")
-	)
-	(wire
-		(pts
 			(xy 264.16 429.26) (xy 264.16 424.18)
 		)
 		(stroke
@@ -10080,16 +10070,6 @@
 	)
 	(wire
 		(pts
-			(xy 736.6 777.24) (xy 736.6 779.78)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d2245601-9d77-5d14-8de8-b4576bafe046")
-	)
-	(wire
-		(pts
 			(xy 492.76 147.32) (xy 490.22 147.32)
 		)
 		(stroke
@@ -10257,16 +10237,6 @@
 			(type default)
 		)
 		(uuid "d958adba-b65c-537b-b462-8428020d1323")
-	)
-	(wire
-		(pts
-			(xy 584.2 777.24) (xy 584.2 779.78)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "daee1b30-9d68-5d70-811a-f89488289923")
 	)
 	(wire
 		(pts
@@ -10557,16 +10527,6 @@
 			(type default)
 		)
 		(uuid "f66100e6-4672-53c0-9fa4-28cb6fd63a5c")
-	)
-	(wire
-		(pts
-			(xy 584.2 797.56) (xy 584.2 795.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "f6856315-c40f-5903-9ed5-5457d5fb9091")
 	)
 	(wire
 		(pts
@@ -11103,15 +11063,6 @@
 			)
 		)
 		(uuid "190e34db-7146-528e-a5d3-5ea80023daeb")
-	)
-	(label "+5V"
-		(at 584.2 795.02 90)
-		(effects
-			(font
-				(size 1 1)
-			)
-		)
-		(uuid "19817732-b396-599e-9df4-622ddad6c6f3")
 	)
 	(label "D5"
 		(at 317.5 220.98 90)
@@ -12715,15 +12666,6 @@
 		)
 		(uuid "984269a1-38df-5b99-bcff-14415a8ba8c7")
 	)
-	(label "GND"
-		(at 736.6 779.78 90)
-		(effects
-			(font
-				(size 1 1)
-			)
-		)
-		(uuid "984fced2-46b1-55b8-9fce-e56c950230ec")
-	)
 	(label "+5V"
 		(at 459.74 548.64 0)
 		(effects
@@ -13308,15 +13250,6 @@
 			)
 		)
 		(uuid "be4add9f-1e9a-537d-bfdc-3287cfd415ab")
-	)
-	(label "+5V"
-		(at 736.6 795.02 90)
-		(effects
-			(font
-				(size 1 1)
-			)
-		)
-		(uuid "bf2adb9a-fed9-5e1f-b4f3-9602f63c2156")
 	)
 	(label "PICO_D7"
 		(at 749.3 200.66 90)
@@ -13983,15 +13916,6 @@
 			)
 		)
 		(uuid "e63a1644-4f78-565b-99a0-b8d86cf0d3a6")
-	)
-	(label "GND"
-		(at 584.2 779.78 90)
-		(effects
-			(font
-				(size 1 1)
-			)
-		)
-		(uuid "e65448d8-bf7d-54f1-b41c-1134036bf6cd")
 	)
 	(label "+5V"
 		(at 347.98 586.74 0)
@@ -15212,96 +15136,6 @@
 			(project "z80_romless_sbc_smt"
 				(path "/58d0fbef-6f24-533e-90eb-f2195e1075fd"
 					(reference "C11")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Z80SBC:CAPACITOR")
-		(at 736.6 787.4 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "32d893bf-c362-53f2-af6b-0e2db0d1bbfd")
-		(property "Reference" "C10"
-			(at 736.6 774.7 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "22u"
-			(at 736.6 800.1 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:CP_Elec_6.3x5.4"
-			(at 736.6 787.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 736.6 787.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Peripheral cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm"
-			(at 736.6 787.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C150379"
-			(at 736.6 787.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "02bba9c3-d9cb-5646-af3a-e7c9fa30c200")
-		)
-		(pin "2"
-			(uuid "093af2c5-721d-5ab2-88ec-3260b3b14372")
-		)
-		(instances
-			(project "z80_romless_sbc_smt"
-				(path "/58d0fbef-6f24-533e-90eb-f2195e1075fd"
-					(reference "C10")
 					(unit 1)
 				)
 			)
@@ -19755,96 +19589,6 @@
 	)
 	(symbol
 		(lib_id "Z80SBC:CAPACITOR")
-		(at 584.2 787.4 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "dd11d802-c92d-5b66-a482-5b13f8d33aa9")
-		(property "Reference" "C8"
-			(at 584.2 774.7 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "22u"
-			(at 584.2 800.1 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:CP_Elec_6.3x5.4"
-			(at 584.2 787.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 584.2 787.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Memory cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm"
-			(at 584.2 787.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C150379"
-			(at 584.2 787.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "a9d6bfc6-6dd0-573b-8cf4-555683b51100")
-		)
-		(pin "2"
-			(uuid "46b68578-af4c-5f0e-914d-04a554f3d3e2")
-		)
-		(instances
-			(project "z80_romless_sbc_smt"
-				(path "/58d0fbef-6f24-533e-90eb-f2195e1075fd"
-					(reference "C8")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Z80SBC:CAPACITOR")
 		(at 660.4 787.4 0)
 		(unit 1)
 		(body_style 1)
@@ -19896,7 +19640,7 @@
 				)
 			)
 		)
-		(property "Description" "Core cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm"
+		(property "Description" "Local +5 V bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm"
 			(at 660.4 787.4 0)
 			(hide yes)
 			(show_name no)

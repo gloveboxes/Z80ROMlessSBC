@@ -495,8 +495,6 @@ def placement_table() -> dict[str, tuple[float, float, float]]:
         "C2": rel(73.3, 56.6),
         "U3": rel(77.3, 19.3),
         "C3": rel(82.3, 18.6, 270),
-        "C8": rel(STRIP_X, 11.1, 90),
-        "C10": rel(STRIP_X, 20.95, 90),
         "J1": rel(BOARD_WIDTH - USB_C_MOUTH_OFFSET, 33.8, 90),
         # CC pull-downs behind the receptacle, > 3.05 mm from its shell
         # legs; R41 sits between the legs, beside the SRAM courtyard.
@@ -2617,7 +2615,7 @@ def check_board(
             for item in footprints[reference].GraphicalItems()
         ):
             raise SystemExit(f"{reference} body graphics must remain on F.Fab")
-    for reference in ("C8", "C9", "C10", "C11"):
+    for reference in ("C9", "C11"):
         if not any(
             item.GetLayer() == pcbnew.F_SilkS
             for item in footprints[reference].GraphicalItems()

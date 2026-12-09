@@ -2,8 +2,8 @@
 <export version="E">
   <design>
     <source>/Users/dave/GitHub/Z80ROMlessSBC/hardware/kicad-smt/z80_romless_sbc_smt.kicad_sch</source>
-    <date>2026-11-06T15:30:00</date>
-    <tool>Eeschema 10.0.7</tool>
+    <date>2026-12-10T10:09:18</date>
+    <tool>Eeschema 10.0.8</tool>
     <sheet number="1" name="/" tstamps="/">
       <title_block>
         <title>Z80ROMlessSBC - Partial-SMT JLCPCB Assembly Variant</title>
@@ -290,40 +290,15 @@
         </unit>
       </units>
     </comp>
-    <comp ref="C8">
-      <value>22u</value>
-      <footprint>Capacitor_SMD:CP_Elec_6.3x5.4</footprint>
-      <description>Memory cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm</description>
-      <fields>
-        <field name="LCSC">C150379</field>
-        <field name="Footprint">Capacitor_SMD:CP_Elec_6.3x5.4</field>
-        <field name="Datasheet"/>
-        <field name="Description">Memory cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm</field>
-      </fields>
-      <libsource lib="Z80SBC" part="CAPACITOR" description="Z80ROMlessSBC project symbol: C"/>
-      <property name="LCSC" value="C150379"/>
-      <property name="Sheetname" value="z80_romless_sbc_smt"/>
-      <property name="Sheetfile" value="z80_romless_sbc_smt.kicad_sch"/>
-      <sheetpath names="/" tstamps="/"/>
-      <tstamps>dd11d802-c92d-5b66-a482-5b13f8d33aa9</tstamps>
-      <units>
-        <unit name="A">
-          <pins>
-            <pin num="2"/>
-            <pin num="1"/>
-          </pins>
-        </unit>
-      </units>
-    </comp>
     <comp ref="C9">
       <value>22u</value>
       <footprint>Capacitor_SMD:CP_Elec_6.3x5.4</footprint>
-      <description>Core cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm</description>
+      <description>Local +5 V bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm</description>
       <fields>
         <field name="LCSC">C150379</field>
         <field name="Footprint">Capacitor_SMD:CP_Elec_6.3x5.4</field>
         <field name="Datasheet"/>
-        <field name="Description">Core cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm</field>
+        <field name="Description">Local +5 V bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm</field>
       </fields>
       <libsource lib="Z80SBC" part="CAPACITOR" description="Z80ROMlessSBC project symbol: C"/>
       <property name="LCSC" value="C150379"/>
@@ -331,31 +306,6 @@
       <property name="Sheetfile" value="z80_romless_sbc_smt.kicad_sch"/>
       <sheetpath names="/" tstamps="/"/>
       <tstamps>df531897-3f46-5048-8705-b0e191a1894c</tstamps>
-      <units>
-        <unit name="A">
-          <pins>
-            <pin num="2"/>
-            <pin num="1"/>
-          </pins>
-        </unit>
-      </units>
-    </comp>
-    <comp ref="C10">
-      <value>22u</value>
-      <footprint>Capacitor_SMD:CP_Elec_6.3x5.4</footprint>
-      <description>Peripheral cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm</description>
-      <fields>
-        <field name="LCSC">C150379</field>
-        <field name="Footprint">Capacitor_SMD:CP_Elec_6.3x5.4</field>
-        <field name="Datasheet"/>
-        <field name="Description">Peripheral cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm</field>
-      </fields>
-      <libsource lib="Z80SBC" part="CAPACITOR" description="Z80ROMlessSBC project symbol: C"/>
-      <property name="LCSC" value="C150379"/>
-      <property name="Sheetname" value="z80_romless_sbc_smt"/>
-      <property name="Sheetfile" value="z80_romless_sbc_smt.kicad_sch"/>
-      <sheetpath names="/" tstamps="/"/>
-      <tstamps>32d893bf-c362-53f2-af6b-0e2db0d1bbfd</tstamps>
       <units>
         <unit name="A">
           <pins>
@@ -2344,13 +2294,11 @@
     </net>
     <net code="2" name="/+5V" class="Default">
       <node ref="C1" pin="1" pinfunction="+_1" pintype="passive"/>
-      <node ref="C10" pin="1" pinfunction="+_1" pintype="passive"/>
       <node ref="C11" pin="1" pinfunction="+_1" pintype="passive"/>
       <node ref="C2" pin="1" pinfunction="+_1" pintype="passive"/>
       <node ref="C3" pin="1" pinfunction="+_1" pintype="passive"/>
       <node ref="C4" pin="1" pinfunction="+_1" pintype="passive"/>
       <node ref="C6" pin="1" pinfunction="+_1" pintype="passive"/>
-      <node ref="C8" pin="1" pinfunction="+_1" pintype="passive"/>
       <node ref="C9" pin="1" pinfunction="+_1" pintype="passive"/>
       <node ref="D1" pin="2" pinfunction="A_2" pintype="passive"/>
       <node ref="J1" pin="A4" pinfunction="VBUS_A4" pintype="passive"/>
@@ -2561,7 +2509,6 @@
       <node ref="A1" pin="8" pinfunction="GND2_8" pintype="power_in"/>
       <node ref="A2" pin="GND" pinfunction="GND_GND" pintype="power_in"/>
       <node ref="C1" pin="2" pinfunction="-_2" pintype="passive"/>
-      <node ref="C10" pin="2" pinfunction="-_2" pintype="passive"/>
       <node ref="C11" pin="2" pinfunction="-_2" pintype="passive"/>
       <node ref="C2" pin="2" pinfunction="-_2" pintype="passive"/>
       <node ref="C3" pin="2" pinfunction="-_2" pintype="passive"/>
@@ -2569,7 +2516,6 @@
       <node ref="C5" pin="2" pinfunction="-_2" pintype="passive"/>
       <node ref="C6" pin="2" pinfunction="-_2" pintype="passive"/>
       <node ref="C7" pin="2" pinfunction="-_2" pintype="passive"/>
-      <node ref="C8" pin="2" pinfunction="-_2" pintype="passive"/>
       <node ref="C9" pin="2" pinfunction="-_2" pintype="passive"/>
       <node ref="J1" pin="A1" pinfunction="GND_A1" pintype="passive"/>
       <node ref="J1" pin="A12" pinfunction="GND_A12" pintype="passive"/>

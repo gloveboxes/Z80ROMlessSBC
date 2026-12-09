@@ -745,26 +745,24 @@ for index, (net, rail, role) in enumerate(PULL_RESISTORS, start=1):
 
 
 CAPACITORS = [
-    ("100n", "U1 Z80 bypass", "+5V"),
-    ("100n", "U2 SRAM bypass", "+5V"),
-    ("100n", "U3 HCT32 bypass", "+5V"),
-    ("100n", "U4 AHCT244 bypass", "+5V"),
-    ("100n", "U7 LVC244 bypass", "+3V3"),
-    ("100n", "U9 AHCT245 bypass", "+5V"),
-    ("100n", "U10 LVC245 bypass", "+3V3"),
-    ("22u", "Memory cluster bulk", "+5V"),
-    ("22u", "Core cluster bulk", "+5V"),
-    ("22u", "Peripheral cluster bulk", "+5V"),
-    ("100u", "Supply-entry bulk", "+5V"),
+    (1, "100n", "U1 Z80 bypass", "+5V"),
+    (2, "100n", "U2 SRAM bypass", "+5V"),
+    (3, "100n", "U3 HCT32 bypass", "+5V"),
+    (4, "100n", "U4 AHCT244 bypass", "+5V"),
+    (5, "100n", "U7 LVC244 bypass", "+3V3"),
+    (6, "100n", "U9 AHCT245 bypass", "+5V"),
+    (7, "100n", "U10 LVC245 bypass", "+3V3"),
+    (9, "22u", "Local +5 V bulk", "+5V"),
+    (11, "100u", "Supply-entry bulk", "+5V"),
 ]
 CAPACITOR_PARTS = {
     "100n": ("Capacitor_SMD:C_0603_1608Metric", "C14663", "100nF 50V X7R 0603"),
     "22u": ("Capacitor_SMD:CP_Elec_6.3x5.4", "C150379", "22uF 35V SMT electrolytic, 6.3 x 5 mm"),
     "100u": ("Capacitor_SMD:CP_Elec_6.3x5.4", "C346929", "100uF 16V SMT electrolytic, 6.3 x 5 mm"),
 }
-if sum(value == "100n" for value, _, _ in CAPACITORS) != 7:
+if sum(value == "100n" for _, value, _, _ in CAPACITORS) != 7:
     raise AssertionError("decoupling count must remain 7")
-for index, (value, role, rail) in enumerate(CAPACITORS, start=1):
+for index, value, role, rail in CAPACITORS:
     footprint, lcsc, specification = CAPACITOR_PARTS[value]
     add_component(
         f"C{index}", "CAPACITOR", value,

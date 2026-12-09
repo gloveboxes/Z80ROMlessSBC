@@ -2,8 +2,8 @@
 	(version "E")
 	(design
 		(source "/Users/dave/GitHub/Z80ROMlessSBC/hardware/kicad-smt/z80_romless_sbc_smt.kicad_sch")
-		(date "2026-11-06T15:29:59")
-		(tool "Eeschema 10.0.7")
+		(date "2026-12-10T10:09:17")
+		(tool "Eeschema 10.0.8")
 		(sheet
 			(number "1")
 			(name "/")
@@ -644,62 +644,10 @@
 			)
 		)
 		(comp
-			(ref "C8")
-			(value "22u")
-			(footprint "Capacitor_SMD:CP_Elec_6.3x5.4")
-			(description "Memory cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm")
-			(fields
-				(field
-					(name "LCSC") "C150379")
-				(field
-					(name "Footprint") "Capacitor_SMD:CP_Elec_6.3x5.4")
-				(field
-					(name "Datasheet")
-				)
-				(field
-					(name "Description") "Memory cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm")
-			)
-			(libsource
-				(lib "Z80SBC")
-				(part "CAPACITOR")
-				(description "Z80ROMlessSBC project symbol: C")
-			)
-			(property
-				(name "LCSC")
-				(value "C150379")
-			)
-			(property
-				(name "Sheetname")
-				(value "z80_romless_sbc_smt")
-			)
-			(property
-				(name "Sheetfile")
-				(value "z80_romless_sbc_smt.kicad_sch")
-			)
-			(sheetpath
-				(names "/")
-				(tstamps "/")
-			)
-			(tstamps "dd11d802-c92d-5b66-a482-5b13f8d33aa9")
-			(units
-				(unit
-					(name "A")
-					(pins
-						(pin
-							(num "2")
-						)
-						(pin
-							(num "1")
-						)
-					)
-				)
-			)
-		)
-		(comp
 			(ref "C9")
 			(value "22u")
 			(footprint "Capacitor_SMD:CP_Elec_6.3x5.4")
-			(description "Core cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm")
+			(description "Local +5 V bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm")
 			(fields
 				(field
 					(name "LCSC") "C150379")
@@ -709,7 +657,7 @@
 					(name "Datasheet")
 				)
 				(field
-					(name "Description") "Core cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm")
+					(name "Description") "Local +5 V bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm")
 			)
 			(libsource
 				(lib "Z80SBC")
@@ -733,58 +681,6 @@
 				(tstamps "/")
 			)
 			(tstamps "df531897-3f46-5048-8705-b0e191a1894c")
-			(units
-				(unit
-					(name "A")
-					(pins
-						(pin
-							(num "2")
-						)
-						(pin
-							(num "1")
-						)
-					)
-				)
-			)
-		)
-		(comp
-			(ref "C10")
-			(value "22u")
-			(footprint "Capacitor_SMD:CP_Elec_6.3x5.4")
-			(description "Peripheral cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm")
-			(fields
-				(field
-					(name "LCSC") "C150379")
-				(field
-					(name "Footprint") "Capacitor_SMD:CP_Elec_6.3x5.4")
-				(field
-					(name "Datasheet")
-				)
-				(field
-					(name "Description") "Peripheral cluster bulk: 22uF 35V SMT electrolytic, 6.3 x 5 mm")
-			)
-			(libsource
-				(lib "Z80SBC")
-				(part "CAPACITOR")
-				(description "Z80ROMlessSBC project symbol: C")
-			)
-			(property
-				(name "LCSC")
-				(value "C150379")
-			)
-			(property
-				(name "Sheetname")
-				(value "z80_romless_sbc_smt")
-			)
-			(property
-				(name "Sheetfile")
-				(value "z80_romless_sbc_smt.kicad_sch")
-			)
-			(sheetpath
-				(names "/")
-				(tstamps "/")
-			)
-			(tstamps "32d893bf-c362-53f2-af6b-0e2db0d1bbfd")
 			(units
 				(unit
 					(name "A")
@@ -5766,12 +5662,6 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "C10")
-				(pin "1")
-				(pinfunction "+_1")
-				(pintype "passive")
-			)
-			(node
 				(ref "C11")
 				(pin "1")
 				(pinfunction "+_1")
@@ -5797,12 +5687,6 @@
 			)
 			(node
 				(ref "C6")
-				(pin "1")
-				(pinfunction "+_1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C8")
 				(pin "1")
 				(pinfunction "+_1")
 				(pintype "passive")
@@ -6851,12 +6735,6 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "C10")
-				(pin "2")
-				(pinfunction "-_2")
-				(pintype "passive")
-			)
-			(node
 				(ref "C11")
 				(pin "2")
 				(pinfunction "-_2")
@@ -6894,12 +6772,6 @@
 			)
 			(node
 				(ref "C7")
-				(pin "2")
-				(pinfunction "-_2")
-				(pintype "passive")
-			)
-			(node
-				(ref "C8")
 				(pin "2")
 				(pinfunction "-_2")
 				(pintype "passive")

@@ -1,7 +1,7 @@
 Comment,Designator,Footprint,LCSC Part #
 Raspberry Pi Pico 2 W,A1,RaspberryPi_Pico_W_SMD,C42394205
 100n,"C1,C2,C3,C4,C5,C6,C7",C_0603_1608Metric,C14663
-22u,"C8,C9,C10",CP_Elec_6.3x5.4,C150379
+22u,C9,CP_Elec_6.3x5.4,C150379
 100u,C11,CP_Elec_6.3x5.4,C346929
 SS14,D1,D_SMA,C2480
 USB-C 5V power,J1,USB_C_Receptacle_HRO_TYPE-C-31-M-12,C393939
