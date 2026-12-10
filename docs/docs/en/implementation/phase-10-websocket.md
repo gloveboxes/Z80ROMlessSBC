@@ -300,19 +300,16 @@ With **all power disconnected**, connect the programmed ATtiny85 DIP-8:
 | 1 / PB5 RESET | 10 kohm pull-up to 3.3 V |
 | 4 / GND | SBC common ground |
 | 5 / PB0 SDA | GP22 (Pico physical 29), OLED SDA / J2 pin 1 |
-| 6 / PB1 OC1A | 1 kohm to 2N3904 base; use the current-limited speaker driver linked below |
+| 6 / PB1 OC1A | Through 270 ohms to the 2N3904 base |
 | 7 / PB2 SCL | GP26 (Pico physical 31), OLED SCL / J2 pin 2 |
 | 8 / VCC | Pico 3V3(OUT); 100 nF bypass to pin 4 close to the chip |
 
 Leave PB3/PB4 unconnected. Use **3.3 V power and SDA/SCL pull-ups only**.
 The OLED module provides bus pull-ups; if absent, fit 4.7 kohm from each bus
 line to 3.3 V. Do not copy the standalone test's GP20/GP21 assignment: those
-are Z80 address inputs on the SBC. Never connect an 8 ohm speaker or magnetic
-buzzer directly to PB1. Use the
-[Stage 11 current-limited speaker driver](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/stage11_extension_board/test_ATTiny85/README.md#current-limited-dynamic-speaker-driver):
-8 ohm / 0.25 W speaker, 200 ohm series resistor, 2N3904, 1 kohm base
-resistor, 10 kohm base pull-down, 1N4148 flyback diode and supply bypass.
-The speaker supply is 3.3 V, not 5 V; PB3 / pin 2 stays unconnected.
+are Z80 address inputs on the SBC. Connect PB1 only to the control input of the 3.3 V
+[Stage 11 speaker driver](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/stage11_extension_board/test_ATTiny85/README.md#current-limited-dynamic-speaker-driver)
+with the 47 ohm series resistor, volume pot and UF4004 flyback diode.
 Restore SBC power with
 external +5 V first and USB second; disconnect USB first.
 
