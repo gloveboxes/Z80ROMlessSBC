@@ -149,8 +149,6 @@ extern "C" bool z80_network_poll(void) {
       cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
       retry_deadline = make_timeout_time_ms(RETRY_DELAY_MS);
       wifi_state = WifiState::association_backoff;
-      printf("[network] FAIL: association status=%d or timeout; retry in 5 seconds.\n",
-             status);
       return false;
     } else {
       return false;
