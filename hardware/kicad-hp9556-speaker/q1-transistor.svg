@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1400 700" role="img" aria-labelledby="title description">
+  <title id="title">Q1 transistor location and connections</title>
+  <desc id="description">Q1 is the three-legged transistor below and right of the ATtiny85 socket. On the specified onsemi 2N3904, viewed from the marked flat face, the legs from left to right are emitter to L9, base to N9 and collector to N10.</desc>
+  <rect width="1400" height="700" fill="#f3f5f8"/>
+  <image href="hp9556-speaker-3d.png" x="0" y="0" width="900" height="700"/>
+  <path d="M 880 155 L 750 155 L 550 318" fill="none" stroke="#b42519" stroke-width="5"/>
+  <circle cx="530" cy="320" r="36" fill="none" stroke="#b42519" stroke-width="5"/>
+  <text x="890" y="115" font-family="sans-serif" font-size="32" font-weight="bold" fill="#202830">Q1 · 2N3904</text>
+  <text x="890" y="150" font-family="sans-serif" font-size="20" fill="#384750">Below and right of the socket</text>
+  <text x="890" y="205" font-family="sans-serif" font-size="22" font-weight="bold" fill="#202830">View of marked flat face</text>
+  <text x="890" y="234" font-family="sans-serif" font-size="18" fill="#384750">Flat face points toward row 20</text>
+  <rect x="975" y="260" width="250" height="128" rx="8" fill="#25272b"/>
+  <text x="1100" y="318" text-anchor="middle" font-family="sans-serif" font-size="27" fill="#fff">2N3904</text>
+  <text x="1100" y="351" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#ccc">Q1</text>
+  <path d="M 1020 388 V 465 M 1100 388 V 465 M 1180 388 V 465" stroke="#777" stroke-width="12"/>
+  <g text-anchor="middle" font-family="sans-serif" fill="#202830">
+    <text x="1020" y="502" font-size="25" font-weight="bold">E</text>
+    <text x="1100" y="502" font-size="25" font-weight="bold">B</text>
+    <text x="1180" y="502" font-size="25" font-weight="bold">C</text>
+    <text x="1020" y="536" font-size="20">L9</text>
+    <text x="1100" y="536" font-size="20">N9</text>
+    <text x="1180" y="536" font-size="20">N10</text>
+  </g>
+  <text x="890" y="590" font-family="sans-serif" font-size="18" fill="#384750">Form and insulate the legs to reach the holes.</text>
+  <text x="890" y="620" font-family="sans-serif" font-size="18" fill="#384750">Verify the pinout of your exact transistor.</text>
+  <text x="890" y="650" font-family="sans-serif" font-size="16" fill="#52616a">Pin order shown is for the onsemi 2N3904.</text>
+</svg>

@@ -4,6 +4,10 @@
 
 This standalone board uses a **Pimoroni Pico Plus 2 W**, socketed ATtiny85, 8 ohm / 0.25 W dynamic speaker with a current-limited transistor driver, bypass capacitors and a RESET pull-up. The OLED module supplies the I2C pull-ups. **No ISP wires.** The [Pico test](main.c) sends sound commands and reads status; it cannot program the ATtiny85. Neither board is the Z80 supervisor.
 
+## HP9556 soldered build
+
+Use the parts list, schematic and jumper positions in the [HP9556 KiCad project](../../../hardware/kicad-hp9556-speaker/README.md) to assemble the driver on half a Jaycar HP9556. Use the Pico power and I2C pin assignments below. The parts list and driver wiring on this page cover the breadboard build.
+
 ## Parts list
 
 | Quantity | Part | Purpose |
