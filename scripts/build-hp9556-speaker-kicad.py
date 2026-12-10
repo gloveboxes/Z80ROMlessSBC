@@ -48,17 +48,17 @@ PARTS = [
          ("G2", "G3", "G4", "G5", "J5", "J4", "J3", "J2"),
          ("RESET", None, None, "GND", "SDA", "PWM", "SCL", "+3V3"), (99.06, 60.96)),
     Part("R1", "Device:R", "10k", ("A2", "F2"), ("+3V3", "RESET"), (43.18, 99.06)),
-    Part("R2", "Device:R", "1k", ("O5", "N7"), ("PWM", "BASE"), (142.24, 60.96)),
+    Part("R2", "Device:R", "220R", ("O5", "N7"), ("PWM", "BASE"), (142.24, 60.96)),
     Part("R3", "Device:R", "10k", ("N7", "L8"), ("BASE", "GND"), (162.56, 60.96)),
     Part("Q1", "Transistor_BJT:2N3904", "2N3904", ("L9", "N9", "N10"),
          ("GND", "BASE", "COLLECTOR"), (187.96, 60.96)),
-    Part("D1", "Diode:1N4148", "1N4148", ("P11", "O11"),
+    Part("D1", "Device:D", "UF4004", ("P11", "O11"),
          ("+3V3", "COLLECTOR"), (228.60, 60.96)),
     Part("C1", "Device:C", "100n", ("I6", "H6"), ("+3V3", "GND"), (62.23, 99.06)),
     Part("C2", "Device:C", "100n", ("M6", "L6"), ("+3V3", "GND"), (82.55, 99.06)),
     Part("C3", "Device:C_Polarized", "10u", ("M13", "L13"), ("+3V3", "GND"), (102.87, 99.06)),
-    Part("R4", "Device:R", "47R", ("A10", "F10"), ("+3V3", "TRIM_IN"), (142.24, 99.06)),
-    Part("RV1", "Device:R_Potentiometer_Trim", "RT4354 1k", ("N13", "O14", "N15"),
+    Part("R4", "Device:R", "47R 0.5W", ("A10", "F10"), ("+3V3", "TRIM_IN"), (142.24, 99.06)),
+    Part("RV1", "Device:R_Potentiometer", "100R linear 1W min.", ("N13", "O14", "N15"),
          ("TRIM_IN", "SPK_POS", "SPK_POS"), (193.04, 99.06)),
     Part("LS1", "Device:Speaker", "8R 0.25W", ("O16", "J11"),
          ("SPK_POS", "COLLECTOR"), (238.76, 99.06)),
@@ -147,14 +147,21 @@ def assembly_model():
         angle = -math.atan2(b[1] - a[1], b[0] - a[0])
         box(center, (6.3, 2.4, 2.4), "0.72 0.57 0.37", angle)
 
-    for ref, color in (("R2", "0.72 0.57 0.37"),
-                       ("R3", "0.72 0.57 0.37"), ("D1", "0.75 0.35 0.15")):
+    for ref in ("R2", "R3"):
         part = next(p for p in PARTS if p.ref == ref)
         a, b = (HOLES[h] for h in part.holes)
-        cylinder((a[0], a[1], 2.3), 1.05, 4.0, color)
+        cylinder((a[0], a[1], 2.3), 1.05, 4.0, "0.72 0.57 0.37")
         wire((b[0], b[1], 0), (a[0], a[1], 4.3), 0.22, metal)
-        if ref == "D1":
-            cylinder((a[0], a[1], 4.15), 1.08, 0.3, "0.12 0.12 0.12")
+
+    # DO-41 body above the cathode hole, with the band toward the board.
+    diode = next(part for part in PARTS if part.ref == "D1")
+    (kx, ky), (ax, ay) = (HOLES[hole] for hole in diode.holes)
+    cylinder((kx, ky, 3.1), 1.35, 5.2, "0.10 0.10 0.10")
+    cylinder((kx, ky, 1.0), 1.36, 0.35, "0.65 0.65 0.65")
+    wire((kx, ky, 0), (kx, ky, 0.5), 0.43, metal)
+    wire((kx, ky, 5.7), (kx, ky, 6.7), 0.43, metal)
+    wire((kx, ky, 6.7), (ax, ay, 6.7), 0.43, metal)
+    wire((ax, ay, 6.7), (ax, ay, 0), 0.43, metal)
 
     for ref in ("C1", "C2", "C3"):
         part = next(p for p in PARTS if p.ref == ref)
@@ -186,13 +193,6 @@ def assembly_model():
     for offset, hole in zip((-1.27, 0, 1.27), transistor.holes, strict=True):
         hx, hy = HOLES[hole]
         wire((x + offset, y, 3.0), (hx, hy, 0.1), 0.22, metal)
-    # The pot is raised on formed leads so top-side jumper ends remain accessible.
-    box((39.01, 42.12, 7.3), (6.4, 6.4, 4.6), "0.18 0.32 0.68")
-    cylinder((39.01, 42.12, 9.65), 1.45, 0.1, "0.85 0.85 0.8")
-    for hole in ("N13", "O14", "N15"):
-        x, y = HOLES[hole]
-        wire((x, y, 0), (x, y, 5), 0.25, metal)
-
     # Speaker is a generic 30 mm envelope, not a model of the purchased frame.
     cylinder((*SPEAKER_CENTER, 2.0), SPEAKER_RADIUS, 4.0, "0.17 0.32 0.60")
     cylinder((*SPEAKER_CENTER, 4.1), 12.5, 0.2, "0.65 0.68 0.70")
@@ -389,14 +389,13 @@ def body(part, anchor):
         center, size = TRANSISTOR_CENTER, (4.9, 4.2)
         label = center
     elif part.ref == "RV1":
-        center, size = HOLES["O14"], (6.4, 6.4)
-        label = (center[0], center[1] + 2.05)
+        return [], shifted(HOLES["O14"], (2.2, 0)), None
     elif part.ref in {"R2", "R3"}:
         center, size = start, (2.5, 2.5)
         label = shifted(center, (0, -2))
     elif part.ref == "D1":
-        center, size = start, (2.3, 2.3)
-        label = shifted(center, (0, 1.8))
+        center, size = start, (2.7, 2.7)
+        label = shifted(center, (0, 2))
     elif part.ref == "LS1":
         center, radius = SPEAKER_CENTER, SPEAKER_RADIUS
         return [drawing("circle", local(center), (radius, 0), "F.Fab")], center, None
@@ -412,10 +411,8 @@ def body(part, anchor):
     if part.ref == "U1":
         mark = shifted(SOCKET_CENTER, (-3.9, -4.0))
         graphics.append(drawing("circle", local(mark), local(shifted(mark, (0.35, 0))), "F.Fab"))
-    if part.ref == "RV1":
-        graphics.append(drawing("circle", local(center), local(shifted(center, (1.4, 0))), "F.Fab"))
     if part.ref in {"D1", "C3"}:
-        label_pos = shifted(start, (0, -1.4 if part.ref == "D1" else -2.8))
+        label_pos = shifted(start, (0, -1.85 if part.ref == "D1" else -2.8))
         graphics.append(f'(fp_text user "{("K" if part.ref == "D1" else "+")}"'
                         f' (at {coords(local(label_pos))}) (layer "F.Fab")'
                         ' (effects (font (size 0.8 0.8) (thickness 0.12))))')

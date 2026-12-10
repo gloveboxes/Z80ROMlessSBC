@@ -300,7 +300,7 @@ With **all power disconnected**, connect the programmed ATtiny85 DIP-8:
 | 1 / PB5 RESET | 10 kohm pull-up to 3.3 V |
 | 4 / GND | SBC common ground |
 | 5 / PB0 SDA | GP22 (Pico physical 29), OLED SDA / J2 pin 1 |
-| 6 / PB1 OC1A | Through 270 ohms to the 2N3904 base |
+| 6 / PB1 OC1A | Through 220 ohms to the 2N3904 base |
 | 7 / PB2 SCL | GP26 (Pico physical 31), OLED SCL / J2 pin 2 |
 | 8 / VCC | Pico 3V3(OUT); 100 nF bypass to pin 4 close to the chip |
 

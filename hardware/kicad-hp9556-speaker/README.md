@@ -6,7 +6,7 @@ Use the half with the snap edge beside the COREVA logo. Keep the 101S-UCC end up
 
 In PCB Editor, select the 2.54 mm grid. The grid origin is at A1. View `F.Fab`, `User.1` and `User.2` together from the top for component outlines, jumper connections and hole centers. The straight `User.1` lines indicate connections, not the physical wire paths. View `B.Cu` from below to inspect the factory copper. The factory copper is used without cuts.
 
-Open the **3D Viewer** in PCB Editor or see the [3D assembly view](hp9556-speaker-3d.png). It uses approximate component bodies and raised, color-coded jumpers; their shapes and heights are illustrative, not cutting lengths or a mechanical clearance check. The model omits external Pico, OLED and speaker leads. Verify the actual speaker, trimpot, socket and lead sizes before soldering.
+Open the **3D Viewer** in PCB Editor or see the [3D assembly view](hp9556-speaker-3d.png). It shows approximate component bodies and raised, color-coded jumpers. Use the hole coordinates for assembly and dry-fit the speaker, socket and leads before soldering. The volume pot mounts off the board, alongside the Pico and OLED connections.
 
 KiCad's jumper-pad groups assume that every listed jumper is installed: a clean DRC does not establish that the real wires are present or that they fit. [KiCad jumper pads](https://docs.kicad.org/10.0/en/pcbnew/pcbnew.html#jumper-pads)
 
@@ -16,15 +16,15 @@ KiCad's jumper-pad groups assume that every listed jumper is installed: a clean 
 | --- | --- |
 | U1 · ATtiny85 DIP-8 socket | Pins 1–4 in `G2`, `G3`, `G4`, `G5`; pins 5–8 in `J5`, `J4`, `J3`, `J2`. Notch toward row 1. |
 | R1 · 10 kΩ RESET pull-up | `A2` to `F2`. Lay the body flat between the holes along row 2. |
-| R2 · 1 kΩ base resistor | `O5` to `N7`. Stand the body at `O5`. |
+| R2 · 220 Ω base resistor | `O5` to `N7`. Stand the body at `O5`. |
 | R3 · 10 kΩ base pull-down | Base end `N7`, ground end `L8`. Stand the body at `N7` and put its lead in the same hole as R2's lead. Sleeve the ground lead; it passes close to C2 at `M6`/`L6`. |
 | R4 · 47 Ω, 0.5 W (yellow-violet-black) series resistor | `A10` to `F10`. Lay the body flat along row 10. |
 | Q1 · 2N3904 | The black three-legged transistor below and right of U1. Emitter `L9`, base `N9`, collector `N10`. Form and insulate its leads to suit the offset holes. See the [Q1 location and pin diagram](q1-transistor.svg). |
-| D1 · 1N4148 | Banded cathode `P11`, anode `O11`. Stand the body at `P11`. |
+| D1 · UF4004 (DO-41) | Banded cathode `P11`, anode `O11`. Stand the body at `P11` with the band toward the board. Sleeve the formed anode lead. [Vishay UF4004 datasheet](https://www.vishay.com/docs/88755/uf4001.pdf) |
 | C1 · 100 nF socket bypass | `I6` to `H6` |
 | C2 · 100 nF driver bypass | `M6` to `L6` |
 | C3 · 10 µF driver reservoir | Positive `M13`, negative `L13`. Use a compact radial body up to 5 mm diameter. |
-| RV1 · RT4354 1 kΩ trimpot | Input track end `N13`, wiper `O14`, other track end `N15`. Fit adjuster up, raised on insulated formed leads above W5c, B3 and B4. Use short insulated leads if its pin pitch differs. |
+| RV1 · 100 Ω linear wirewound pot, at least 1 W | Mount off-board and use short insulated wires. Input track end `N13`, wiper `O14`, other track end `N15`. Use a pot rated for at least 81 mA through both wiper and track in series operation. |
 | LS1 · 8 Ω, 0.25 W speaker | Positive `O16`, negative `J11`. Mount at the lower edge within the 30 mm envelope; the frame overhangs the board. |
 | J1 · Wires to Pico and OLED | `M3` to 3.3 V, `L3` to GND, `K5` to SDA and `K3` to SCL. Branch each lead to the Pico and OLED. |
 
@@ -77,13 +77,13 @@ Every lead, the net it carries and how that net reaches the other parts. "Pair" 
 
 ## Top-side jumpers
 
-All W and B links are insulated wires on the component side; solder their ends to the underside pads. W2 crosses the grounded `L2` hole, W0 passes over the ground column `L` and the +3.3 V column `M`, and W5a crosses ground at `H10` and +3.3 V at `I10`: keep their insulation intact over those holes. Route W5b above B2 where they cross near `M11`, with insulation and clearance between them. Keep W5c low under the raised trimpot. Sleeve the long formed leads of the upright resistors and diode, and keep them clear of other nets. Install W5c, B3 and B4 before fitting the trimpot. Route crossing wires at different heights and insulate all exposed conductor.
+All W and B links are insulated wires on the component side. Solder their ends to the underside pads. W2 crosses the grounded `L2` hole, W0 passes over ground column `L` and the +3.3 V column `M`, and W5a crosses ground at `H10` and +3.3 V at `I10`. Keep their insulation intact over those holes. Route W5b above B2 where they cross near `M11`, with insulation and clearance between them. Sleeve the long formed leads of the upright resistors and diode, and keep them clear of other nets. Install W5c, B3 and B4 before connecting the volume pot. Route crossing wires at different heights and insulate all exposed conductor.
 
 The base net has three stock copper pairs but only one free hole in each, so R2 and R3 share `N7` (two component leads) and one wire, W3, joins `O7` to `O9`. `N11` and `O15` each join two jumpers; if two leads do not fit their hole, make an insulated splice above the board with one short lead through the hole. Do not bridge pads on the underside. Dry-fit all wires and components before soldering; the 3D wire paths are illustrative.
 
 | Link | Pads | Function |
 | --- | --- | --- |
-| W0 | `K4` to `N5` | PWM to the 1 kΩ base resistor's factory copper pair |
+| W0 | `K4` to `N5` | PWM to the 220 Ω base resistor's factory copper pair |
 | W1 | `F5` to `D5` | Socket GND |
 | W2 | `K2` to `M2` | Socket 3.3 V |
 | W3 | `O7` to `O9` | Base resistor and pull-down to Q1 base |
@@ -95,6 +95,6 @@ The base net has three stock copper pairs but only one free hole in each, so R2 
 | B3 | `N14` to `O15` | Tie the spare RV1 track end to its wiper |
 | B4 | `O15` to `N16` | Trimmed output to the speaker positive lead |
 
-With power disconnected, first verify the stock copper pattern on your half: check continuity from `A1` to `I6`, `D20` to `H6`, `J10` to `K10` and `N12` to `O12`, and isolation from `A1` to `D20`, `B6` to `B7`, `J10` to `J11` and `N12` to `N13`. Identify the trimpot wiper with a meter. After soldering, confirm that socket pin 4 (`G5`) goes to GND and pin 8 (`J2`) goes to 3.3 V. With the ATtiny85 removed, measure about 1 kΩ between pin 6 (`J4`) and the transistor base (`N9`). With the speaker disconnected, measure from `M3` to `O16` while turning RV1: nominally 47 Ω to 1.05 kΩ. Start at the high-resistance end. Check the rails for shorts before connecting USB.
+With power disconnected, first verify the stock copper pattern on your half. Check continuity from `A1` to `I6`, `D20` to `H6`, `J10` to `K10` and `N12` to `O12`, and isolation from `A1` to `D20`, `B6` to `B7`, `J10` to `J11` and `N12` to `N13`. Identify the volume pot wiper with a meter. After soldering, confirm that socket pin 4 (`G5`) goes to GND and pin 8 (`J2`) goes to 3.3 V. With the ATtiny85 removed, measure about 220 Ω between pin 6 (`J4`) and the transistor base (`N9`). With the speaker disconnected, measure from `M3` to `O16` while turning RV1. Expect 47 Ω to 147 Ω nominal. Start at the high-resistance end. Check the rails for shorts before connecting USB, then follow the [speaker driver bench checks](../../src/stage11_extension_board/test_ATTiny85/README.md#current-limited-dynamic-speaker-driver).
 
 Regenerate the KiCad files and 3D model from the repository root with `python3 scripts/build-hp9556-speaker-kicad.py`. Use `--model-only` to update the 3D model without rewriting the board. Set `KICAD_SYMBOL_DIR` to the KiCad 10 symbols directory if it differs from the macOS application path. Regenerate the image with `kicad-cli pcb render --output hardware/kicad-hp9556-speaker/hp9556-speaker-3d.png --width 1800 --height 1400 --rotate '35,0,20' --zoom 0.8 --background opaque hardware/kicad-hp9556-speaker/hp9556_speaker.kicad_pcb`.

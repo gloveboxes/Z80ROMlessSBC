@@ -21,7 +21,7 @@ Use the parts list, schematic and jumper positions in the [HP9556 KiCad project]
 | 1 | UF4004 diode, DO-41 | Flyback protection |
 | 1 | 47 ohm resistor, 0.5 W, 5% or better | Speaker current limit |
 | 1 | 100 ohm linear wirewound potentiometer, 1 W or more | Series volume control, rated for at least 81 mA through the wiper and track |
-| 1 | 270 ohm resistor, 0.25 W, 5% or better | Series base resistor |
+| 1 | 220 ohm resistor, 0.25 W, 5% or better | Series base resistor |
 | 2 | 10 kohm resistors, 0.25 W | RESET pull-up and transistor base pull-down |
 | 2 | 100 nF ceramic capacitors, rated at least 10 V | One at ATtiny85 pins 8/4; one at driver supply |
 | 1 | 10 uF electrolytic capacitor, rated at least 10 V | Driver supply reservoir; positive lead to +3.3 V |
@@ -37,7 +37,7 @@ Power from this Pico's USB only. Use **3.3 V**, never USB VBUS or 5 V, for the t
 | --- | --- | --- |
 | 4 | GND | Pico GND, physical pin 18 |
 | 5 | PB0 / SDA | Pico GP20, physical pin 26 |
-| 6 | PB1 / OC1A | Through 270 ohms to the 2N3904 base |
+| 6 | PB1 / OC1A | Through 220 ohms to the 2N3904 base |
 | 7 | PB2 / SCL | Pico GP21, physical pin 27 |
 | 8 | VCC | Pico 3V3(OUT), physical pin 36 |
 | 1 <-> 8 | RESET pull-up | 10 kohm |
@@ -55,7 +55,7 @@ The **3.3 V** driver switches an **8 ohm, 0.25 W** dynamic speaker with a 2N3904
 
 | Part / terminal | Connection |
 | --- | --- |
-| 2N3904 base (B) | Through 270 ohms to ATtiny85 PB1, physical pin 6. Fit 10 kohm from base to emitter to hold the switch off at reset. |
+| 2N3904 base (B) | Through 220 ohms to ATtiny85 PB1, physical pin 6. Fit 10 kohm from base to emitter to hold the switch off at reset. |
 | 2N3904 emitter (E) | Common GND |
 | 2N3904 collector (C) | Speaker negative (-) and UF4004 unbanded anode |
 | Speaker positive (+) | Pot wiper tied to one outer terminal. Connect the remaining outer terminal through the **47 ohm, 0.5 W** resistor to +3.3 V. |
@@ -64,7 +64,7 @@ The **3.3 V** driver switches an **8 ohm, 0.25 W** dynamic speaker with a 2N3904
 
 The onsemi 2N3904 TO-92 uses **pin 1 emitter, pin 2 base, pin 3 collector**. Check the package drawing for the transistor you fit. The UF4004 band marks its cathode. [2N3904 datasheet](https://www.onsemi.com/download/data-sheet/pdf/2n3904-d.pdf) · [UF4004 datasheet](https://www.vishay.com/docs/88755/uf4001.pdf)
 
-At 3.3 V with the pot at minimum resistance and an 8 ohm load, the calculated on-current is about **55 mA** assuming a 0.3 V collector-emitter drop. The 270 ohm resistor supplies base drive from PB1. The onsemi saturation specification of 0.3 V applies at 50 mA collector current and 5 mA base current. Verify the collector voltage with the fitted transistor at full volume. [2N3904 electrical characteristics](https://www.onsemi.com/download/data-sheet/pdf/2n3904-d.pdf#page=2) · [ATtiny85 output characteristics](https://ww1.microchip.com/downloads/en/devicedoc/atmel-2586-avr-8-bit-microcontroller-attiny25-attiny45-attiny85_datasheet.pdf#page=161)
+At 3.3 V with the pot at minimum resistance and an 8 ohm load, the calculated on-current is about **55 mA** assuming a 0.3 V collector-emitter drop. The 220 ohm resistor supplies base drive from PB1. The onsemi saturation specification of 0.3 V applies at 50 mA collector current and 5 mA base current. Verify the collector voltage with the fitted transistor at full volume. [2N3904 electrical characteristics](https://www.onsemi.com/download/data-sheet/pdf/2n3904-d.pdf#page=2) · [ATtiny85 output characteristics](https://ww1.microchip.com/downloads/en/devicedoc/atmel-2586-avr-8-bit-microcontroller-attiny25-attiny45-attiny85_datasheet.pdf#page=161)
 
 At 3.6 V with the speaker shorted and the 47 ohm resistor at its −5% tolerance limit, the calculated upper bounds are **81 mA** branch current and **0.29 W** in the fixed resistor. Use the 0.5 W resistor and check the pot's wiper and track ratings for series operation.
 

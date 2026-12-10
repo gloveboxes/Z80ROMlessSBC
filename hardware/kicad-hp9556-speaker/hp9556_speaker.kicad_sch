@@ -846,11 +846,12 @@
 			)
 		)
 )
-(symbol "Diode:1N4148"
+(symbol "Device:D"
 		(pin_numbers
 			(hide yes)
 		)
 		(pin_names
+			(offset 1.016)
 			(hide yes)
 		)
 		(exclude_from_sim no)
@@ -868,7 +869,7 @@
 				)
 			)
 		)
-		(property "Value" "1N4148"
+		(property "Value" "D"
 			(at 0 -2.54 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -878,7 +879,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal"
+		(property "Footprint" ""
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -889,7 +890,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/1N4148_1N4448.pdf"
+		(property "Datasheet" ""
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -900,7 +901,7 @@
 				)
 			)
 		)
-		(property "Description" "100V 0.15A standard switching diode, DO-35"
+		(property "Description" "Diode"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -944,7 +945,7 @@
 				)
 			)
 		)
-		(property "ki_fp_filters" "D*DO?35*"
+		(property "ki_fp_filters" "TO-???* *_Diode_* *SingleDiode* D_*"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -955,7 +956,7 @@
 				)
 			)
 		)
-		(symbol "1N4148_0_1"
+		(symbol "D_0_1"
 			(polyline
 				(pts
 					(xy -1.27 1.27) (xy -1.27 -1.27)
@@ -993,7 +994,7 @@
 				)
 			)
 		)
-		(symbol "1N4148_1_1"
+		(symbol "D_1_1"
 			(pin passive line
 				(at -3.81 0 0)
 				(length 2.54)
@@ -1365,7 +1366,7 @@
 		)
 		(embedded_fonts no)
 )
-(symbol "Device:R_Potentiometer_Trim"
+(symbol "Device:R_Potentiometer"
 		(pin_names
 			(offset 1.016)
 			(hide yes)
@@ -1385,7 +1386,7 @@
 				)
 			)
 		)
-		(property "Value" "R_Potentiometer_Trim"
+		(property "Value" "R_Potentiometer"
 			(at -2.54 0 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1417,7 +1418,7 @@
 				)
 			)
 		)
-		(property "Description" "Trim-potentiometer"
+		(property "Description" "Potentiometer"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1461,7 +1462,7 @@
 				)
 			)
 		)
-		(property "ki_keywords" "resistor variable trimpot trimmer"
+		(property "ki_keywords" "resistor variable"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1483,7 +1484,7 @@
 				)
 			)
 		)
-		(symbol "R_Potentiometer_Trim_0_1"
+		(symbol "R_Potentiometer_0_1"
 			(rectangle
 				(start 1.016 2.54)
 				(end -1.016 -2.54)
@@ -1497,14 +1498,14 @@
 			)
 			(polyline
 				(pts
-					(xy 1.524 0.762) (xy 1.524 -0.762)
+					(xy 1.143 0) (xy 2.286 0.508) (xy 2.286 -0.508) (xy 1.143 0)
 				)
 				(stroke
 					(width 0)
 					(type default)
 				)
 				(fill
-					(type none)
+					(type outline)
 				)
 			)
 			(polyline
@@ -1520,7 +1521,7 @@
 				)
 			)
 		)
-		(symbol "R_Potentiometer_Trim_1_1"
+		(symbol "R_Potentiometer_1_1"
 			(pin passive line
 				(at 0 3.81 270)
 				(length 1.27)
@@ -1882,7 +1883,7 @@
 (label "BASE" (at 142.24 69.85 0) (effects (font (size 1.05 1.05)) (justify left bottom)) (uuid "ab5a36cd-3dde-5c24-8c00-01f86d8a60ce"))
 (symbol (lib_id "Device:R") (at 142.24 60.96 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "77cc184b-3cfa-5efa-ad39-a3e5a82d5427")
  (property "Reference" "R2" (at 144.272 60.96 0) (effects (font (size 1.10 1.10)) (justify left)))
- (property "Value" "1k" (at 144.272 62.66 0) (effects (font (size 1.10 1.10)) (justify left)))
+ (property "Value" "220R" (at 144.272 62.66 0) (effects (font (size 1.10 1.10)) (justify left)))
  (property "Footprint" "HP9556Speaker:R2" (at 142.24 60.96 0) (hide yes) (effects (font (size 1.0 1.0))))
  (instances (project "hp9556_speaker" (path "/9c9191e4-3013-5755-87a1-c0de91a05ac5" (reference "R2") (unit 1)))))
 (wire (pts (xy 162.56 57.15) (xy 162.56 52.07)) (stroke (width 0) (type default)) (uuid "9258041f-0169-5f4f-abd5-6e3e452fd4f1"))
@@ -1909,9 +1910,9 @@
 (label "+3V3" (at 219.71 60.96 0) (effects (font (size 1.05 1.05)) (justify right bottom)) (uuid "45d35ad4-1624-5f24-8fbd-b1962e049f94"))
 (wire (pts (xy 232.41 60.96) (xy 237.49 60.96)) (stroke (width 0) (type default)) (uuid "3baeea37-6934-53d4-906b-826ab6898ee3"))
 (label "COLLECTOR" (at 237.49 60.96 0) (effects (font (size 1.05 1.05)) (justify left bottom)) (uuid "faaacc8c-7878-5efa-be3c-9bb02450c838"))
-(symbol (lib_id "Diode:1N4148") (at 228.6 60.96 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "a7df6c75-b48d-5a8f-b430-24dcce2e6387")
+(symbol (lib_id "Device:D") (at 228.6 60.96 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "a7df6c75-b48d-5a8f-b430-24dcce2e6387")
  (property "Reference" "D1" (at 228.6 57.15 0) (effects (font (size 1.10 1.10))))
- (property "Value" "1N4148" (at 228.6 64.77 0) (effects (font (size 1.10 1.10))))
+ (property "Value" "UF4004" (at 228.6 64.77 0) (effects (font (size 1.10 1.10))))
  (property "Footprint" "HP9556Speaker:D1" (at 228.6 60.96 0) (hide yes) (effects (font (size 1.0 1.0))))
  (instances (project "hp9556_speaker" (path "/9c9191e4-3013-5755-87a1-c0de91a05ac5" (reference "D1") (unit 1)))))
 (wire (pts (xy 62.23 95.25) (xy 62.23 90.17)) (stroke (width 0) (type default)) (uuid "fa453aaf-46b4-5465-a29d-85e84f8d13f6"))
@@ -1947,7 +1948,7 @@
 (label "TRIM_IN" (at 142.24 107.95 0) (effects (font (size 1.05 1.05)) (justify left bottom)) (uuid "4d2481f2-0797-5b60-9ef1-8dd12f246df5"))
 (symbol (lib_id "Device:R") (at 142.24 99.06 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "4dda660e-d884-5755-9377-7f16b4455299")
  (property "Reference" "R4" (at 144.272 99.06 0) (effects (font (size 1.10 1.10)) (justify left)))
- (property "Value" "47R" (at 144.272 100.76 0) (effects (font (size 1.10 1.10)) (justify left)))
+ (property "Value" "47R 0.5W" (at 144.272 100.76 0) (effects (font (size 1.10 1.10)) (justify left)))
  (property "Footprint" "HP9556Speaker:R4" (at 142.24 99.06 0) (hide yes) (effects (font (size 1.0 1.0))))
  (instances (project "hp9556_speaker" (path "/9c9191e4-3013-5755-87a1-c0de91a05ac5" (reference "R4") (unit 1)))))
 (wire (pts (xy 193.04 95.25) (xy 193.04 90.17)) (stroke (width 0) (type default)) (uuid "07a7aacd-55ca-5e11-b0fd-bf06716f0bde"))
@@ -1956,9 +1957,9 @@
 (label "SPK_POS" (at 201.93 99.06 0) (effects (font (size 1.05 1.05)) (justify left bottom)) (uuid "20b7f962-32d2-5dbb-a35a-94e9643f4d29"))
 (wire (pts (xy 193.04 102.87) (xy 193.04 107.95)) (stroke (width 0) (type default)) (uuid "24526a8d-40bb-5128-b2e2-93e32dbc1f9c"))
 (label "SPK_POS" (at 193.04 107.95 0) (effects (font (size 1.05 1.05)) (justify left bottom)) (uuid "041d08b1-186c-5f48-8acf-b8677456e6df"))
-(symbol (lib_id "Device:R_Potentiometer_Trim") (at 193.04 99.06 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "139a7c42-30e7-5ab7-805f-7e62652bb58e")
+(symbol (lib_id "Device:R_Potentiometer") (at 193.04 99.06 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "139a7c42-30e7-5ab7-805f-7e62652bb58e")
  (property "Reference" "RV1" (at 188.595 99.06 0) (effects (font (size 1.10 1.10))))
- (property "Value" "RT4354 1k" (at 188.595 100.76 0) (effects (font (size 1.10 1.10))))
+ (property "Value" "100R linear 1W min." (at 188.595 100.76 0) (effects (font (size 1.10 1.10))))
  (property "Footprint" "HP9556Speaker:RV1" (at 193.04 99.06 0) (hide yes) (effects (font (size 1.0 1.0))))
  (instances (project "hp9556_speaker" (path "/9c9191e4-3013-5755-87a1-c0de91a05ac5" (reference "RV1") (unit 1)))))
 (wire (pts (xy 233.68 99.06) (xy 228.6 99.06)) (stroke (width 0) (type default)) (uuid "3f10881e-c9d8-5548-923d-e625cf4d9627"))
