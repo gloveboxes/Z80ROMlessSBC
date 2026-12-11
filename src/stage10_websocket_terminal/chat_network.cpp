@@ -20,11 +20,12 @@ extern "C" {
 namespace {
 constexpr uint32_t TIMEOUT_MS = 120000;
 constexpr size_t WORK_BYTES = 512;
-constexpr size_t RECEIVE_MAX = 16384;
+/* Unconsumed data is bounded by the TCP window (12 * MSS); this guard keeps
+ * the chained pbuf's u16 tot_len valid. */
+constexpr size_t RECEIVE_MAX = 32768;
 altcp_tls_config *tls_config;
 altcp_pcb *client;
 pbuf *pending;
-size_t pending_offset;
 const z80_chat_endpoint_t *endpoint;
 const char *body;
 size_t body_length, body_sent, header_length, header_sent;
@@ -33,6 +34,18 @@ uint32_t generation;
 bool initialized, active, handshake_ready, remote_closed;
 const char *failure;
 absolute_time_t deadline;
+/* The last HTTPS session; resuming it skips certificate checks and ECDHE. */
+altcp_tls_session tls_session;
+bool tls_session_ready;
+char tls_session_host[sizeof(z80_chat_endpoint_t::host)];
+uint16_t tls_session_port;
+
+void forget_session() {
+  if (tls_session_ready)
+    altcp_tls_free_session(&tls_session);
+  altcp_tls_init_session(&tls_session);
+  tls_session_ready = false;
+}
 
 void release_client() {
   altcp_pcb *pcb = client;
@@ -50,7 +63,6 @@ void release_client() {
     pbuf_free(pending);
     pending = nullptr;
   }
-  pending_offset = 0;
   mbedtls_platform_zeroize(header, sizeof(header));
 }
 
@@ -62,6 +74,8 @@ void socket_error(void *arg, err_t) {
   if (!current(arg))
     return;
   client = nullptr;
+  if (!handshake_ready)
+    forget_session();
   failure = "DNS/TCP/TLS connection failed";
 }
 
@@ -92,8 +106,18 @@ err_t connected(void *arg, altcp_pcb *pcb, err_t error) {
   if (!current(arg) || pcb != client)
     return ERR_OK;
   if (error != ERR_OK) {
+    forget_session();
     failure = "TCP/TLS connection failed";
     return ERR_OK;
+  }
+  if (endpoint->https) {
+    tls_session_ready = altcp_tls_get_session(pcb, &tls_session) == ERR_OK;
+    if (tls_session_ready) {
+      strcpy(tls_session_host, endpoint->host);
+      tls_session_port = endpoint->port;
+    } else {
+      forget_session();
+    }
   }
   handshake_ready = true;
   return ERR_OK;
@@ -115,17 +139,20 @@ err_t receive(void *arg, altcp_pcb *pcb, pbuf *data, err_t error) {
     failure = "HTTP receive failed";
     return ERR_OK;
   }
-  if (data->tot_len > RECEIVE_MAX) {
+  size_t backlog = pending ? pending->tot_len : 0;
+  if (backlog + data->tot_len > RECEIVE_MAX) {
     pbuf_free(data);
-    failure = "HTTP receive chain exceeds 16384 bytes";
+    failure = "HTTP receive backlog exceeds 32768 bytes";
     return ERR_OK;
   }
-  if (pending)
-    return ERR_MEM;
-  /* Retain one chain. TCP credit is returned only as the parser consumes it;
-   * later chains remain with lwIP on ERR_MEM, never silently dropped. */
+  /* Never refuse a chain: altcp_tls redelivers refused data only when more
+   * ciphertext decrypts, so a refused final segment would stall forever.
+   * TCP credit is returned only as the parser consumes bytes. */
+  if (pending) {
+    pbuf_cat(pending, data);
+    return ERR_OK;
+  }
   pending = data;
-  pending_offset = 0;
   return ERR_OK;
 }
 
@@ -148,6 +175,9 @@ void resolved(const char *, const ip_addr_t *address, void *arg) {
       failure = "TLS hostname verification setup failed";
       return;
     }
+    if (tls_session_ready && tls_session_port == endpoint->port &&
+        strcmp(tls_session_host, endpoint->host) == 0)
+      altcp_tls_set_session(client, &tls_session);
   }
   altcp_arg(client, arg);
   altcp_recv(client, receive);
@@ -209,6 +239,7 @@ bool start(const z80_chat_endpoint_t *target, const char *json, size_t length) {
 extern "C" void z80_chat_network_service(bool online, uint32_t network_generation) {
   if (!initialized) {
     z80_chat_init(start, cancel);
+    altcp_tls_init_session(&tls_session);
     initialized = true;
   }
   z80_chat_network_poll(online, network_generation);
@@ -221,19 +252,15 @@ extern "C" void z80_chat_network_service(bool online, uint32_t network_generatio
     send_request();
   if (z80_chat_active() && !failure && pending) {
     uint8_t bytes[WORK_BYTES];
-    u16_t length = static_cast<u16_t>(
-        std::min(WORK_BYTES, static_cast<size_t>(pending->tot_len) - pending_offset));
-    if (pbuf_copy_partial(pending, bytes, length, static_cast<u16_t>(pending_offset)) != length) {
+    u16_t length = static_cast<u16_t>(std::min(WORK_BYTES, static_cast<size_t>(pending->tot_len)));
+    if (pbuf_copy_partial(pending, bytes, length, 0) != length) {
       failure = "HTTP receive chain copy failed";
     } else {
       size_t consumed = z80_chat_receive(bytes, length);
-      pending_offset += consumed;
-      if (consumed && client)
-        altcp_recved(client, static_cast<u16_t>(consumed));
-      if (pending_offset == pending->tot_len) {
-        pbuf_free(pending);
-        pending = nullptr;
-        pending_offset = 0;
+      if (consumed) {
+        pending = pbuf_free_header(pending, static_cast<u16_t>(consumed));
+        if (client)
+          altcp_recved(client, static_cast<u16_t>(consumed));
       }
     }
   }

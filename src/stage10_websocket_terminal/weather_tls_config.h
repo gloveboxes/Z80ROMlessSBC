@@ -10,5 +10,9 @@
 #define MBEDTLS_PEM_PARSE_C
 #define MBEDTLS_SHA384_C
 #define MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED
+/* Fast P-256/P-384 reduction: ECDSA chain checks dominate handshake time. */
+#define MBEDTLS_ECP_NIST_OPTIM
+/* Lets the chat client resume its TLS session instead of a full handshake. */
+#define MBEDTLS_SSL_SESSION_TICKETS
 
 #endif

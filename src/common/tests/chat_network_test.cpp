@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <map>
@@ -63,6 +64,21 @@ altcp_pcb *altcp_tcp_new_ip_type(u8_t type) {
   test_pcb = {};
   return test_allocate ? &test_pcb : nullptr;
 }
+static unsigned test_session_gets, test_session_frees;
+static int test_session_next = 1, test_session_offered;
+void altcp_tls_init_session(altcp_tls_session *s) { s->id = 0; }
+err_t altcp_tls_get_session(altcp_pcb *p, altcp_tls_session *s) {
+  assert(test_locks && p == &test_pcb && test_tls);
+  s->id = test_session_next++;
+  ++test_session_gets;
+  return ERR_OK;
+}
+err_t altcp_tls_set_session(altcp_pcb *p, altcp_tls_session *s) {
+  assert(test_locks && p == &test_pcb && test_tls && s->id);
+  test_session_offered = s->id;
+  return ERR_OK;
+}
+void altcp_tls_free_session(altcp_tls_session *s) { assert(s->id); s->id = 0; ++test_session_frees; }
 void *altcp_tls_context(altcp_pcb *pcb) { assert(pcb == &test_pcb); return &test_ssl; }
 int mbedtls_ssl_set_hostname(mbedtls_ssl_context *ssl, const char *host) {
   assert(ssl == &test_ssl && std::string(host) == "api.openai.com");
@@ -96,10 +112,49 @@ err_t altcp_output(altcp_pcb *) { assert(test_locks); ++test_flushes; return tes
 void altcp_recved(altcp_pcb *, u16_t n) { assert(test_locks); test_credited += n; }
 u16_t pbuf_copy_partial(const pbuf *p, void *dst, u16_t n, u16_t offset) {
   assert(offset + n <= p->tot_len);
-  memcpy(dst, static_cast<const char *>(p->payload) + offset, n);
+  auto *out = static_cast<char *>(dst);
+  size_t remaining = n;
+  for (; p && remaining; p = p->next) {
+    size_t length = p->tot_len - (p->next ? p->next->tot_len : 0);
+    if (offset >= length) { offset -= length; continue; }
+    size_t take = std::min(remaining, length - offset);
+    memcpy(out, static_cast<const char *>(p->payload) + offset, take);
+    out += take; remaining -= take; offset = 0;
+  }
+  assert(!remaining);
   return n;
 }
-u8_t pbuf_free(pbuf *) { assert(test_locks); ++test_frees; return 1; }
+u8_t pbuf_free(pbuf *p) {
+  assert(test_locks);
+  u8_t n = 0;
+  for (; p; p = p->next) { ++test_frees; ++n; }
+  return n;
+}
+void pbuf_cat(pbuf *head, pbuf *tail) {
+  assert(test_locks && head && tail);
+  for (;;) {
+    head->tot_len += tail->tot_len;
+    if (!head->next) { head->next = tail; break; }
+    head = head->next;
+  }
+}
+pbuf *pbuf_free_header(pbuf *p, u16_t n) {
+  assert(test_locks && n <= p->tot_len);
+  while (p && n) {
+    size_t length = p->tot_len - (p->next ? p->next->tot_len : 0);
+    if (n < length) {
+      p->payload = static_cast<const char *>(p->payload) + n;
+      p->tot_len -= n;
+      return p;
+    }
+    n -= length;
+    pbuf *next = p->next;
+    p->next = nullptr;
+    pbuf_free(p);
+    p = next;
+  }
+  return p;
+}
 err_t dns_gethostbyname(const char *host, ip_addr_t *out,
                         dns_found_callback callback, void *arg) {
   assert(test_locks);
@@ -196,37 +251,30 @@ int main() {
   fragment("data: [DONE]\n\n");
   assert(!z80_chat_active() && !client && test_locks == 0);
 
-  /* Stop consuming CP/M output: retain a pbuf, then reject the next chain.
-   * Resume consumption and retry that exact chain; no duplicate/lost bytes. */
+  /* Stop consuming CP/M output while more chains arrive: every chain is
+   * accepted and queued (altcp_tls would never redeliver a refused final
+   * chain), credit returns only as bytes are consumed, nothing is lost. */
   request();
   handshake();
   fragment(test_headers);
   for (unsigned i = 0; i < 4; ++i) fragment(event(std::string(1000, 'a')));
   std::string fifth = event(std::string(1000, 'b'));
+  std::string sixth = event("last") + "data: [DONE]\n\n";
   pbuf p1 = {fifth.data(), static_cast<u16_t>(fifth.size())};
+  pbuf p2 = {sixth.data(), static_cast<u16_t>(sixth.size())};
   assert(receive_buffer(&p1) == ERR_OK);
   for (unsigned i = 0; i < 5; ++i) service();
-  std::string sixth = event("last");
-  pbuf p2 = {sixth.data(), static_cast<u16_t>(sixth.size())};
-  unsigned before_free = test_frees;
-  if (pending) {
-    assert(receive_buffer(&p2) == ERR_MEM);
-    assert(test_frees == before_free);
-  } else {
-    /* The decoded token can be pending even after its entire pbuf was read. */
-    assert(receive_buffer(&p2) == ERR_OK);
-    service();
-    assert(pending);
-  }
+  assert(pending);
+  assert(receive_buffer(&p2) == ERR_OK);
+  receive_buffer(nullptr);
   size_t credit = test_credited;
   for (unsigned i = 0; i < 5; ++i) service();
-  assert(test_credited == credit);
-  std::string text = drain();
-  for (unsigned i = 0; i < 10; ++i) { service(); text += drain(); }
-  if (text.find("last") == std::string::npos) fragment(sixth);
+  assert(test_credited == credit && z80_chat_active());
+  std::string text;
+  for (unsigned i = 0; i < 100 && z80_chat_active(); ++i) { text += drain(); service(); }
   text += drain();
   assert(text == std::string(4000, 'a') + std::string(1000, 'b') + "last");
-  fragment("data: [DONE]\n\n");
+  assert(!z80_chat_active() && !client && !pending);
 
   request();
   handshake();
@@ -296,7 +344,7 @@ int main() {
   request();
   handshake();
   fragment(std::string(RECEIVE_MAX + 1, 'x'));
-  expect_error("exceeds 16384");
+  expect_error("exceeds 32768");
   request();
   handshake();
   fragment(test_headers);
@@ -366,6 +414,26 @@ int main() {
   assert(test_wire.find("POST /v1/chat/completions HTTP/1.1\r\n") == 0);
   operation(2);
   assert(!client && header[0] == 0);
+  /* The next HTTPS request resumes the saved session; a failed handshake
+   * drops it so a rejected session is never offered again. */
+  assert(test_session_gets == 1 && test_session_offered == 0);
+  request();
+  assert(test_session_offered == 1);
+  handshake();
+  assert(test_session_gets == 2);
+  operation(2);
+  test_session_offered = 0;
+  request();
+  assert(test_session_offered == 2);
+  cyw43_arch_lwip_begin();
+  test_pcb.connected(test_pcb.arg, &test_pcb, ERR_ABRT);
+  cyw43_arch_lwip_end();
+  expect_error("TCP/TLS connection failed");
+  assert(test_session_frees == 1);
+  test_session_offered = 0;
+  request();
+  assert(test_session_offered == 0);
+  operation(2);
   test_env["CHAT_OPENAI_KEY"] = "bad\r\ninjected";
   request();
   expect_error("Invalid CHAT_OPENAI_KEY");

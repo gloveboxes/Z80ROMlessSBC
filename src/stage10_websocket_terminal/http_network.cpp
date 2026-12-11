@@ -36,6 +36,18 @@ uint32_t generation;
 bool initialized, active, handshake_ready, remote_closed;
 const char *failure;
 absolute_time_t deadline;
+/* The last HTTPS session; resuming it skips certificate checks and ECDHE. */
+altcp_tls_session tls_session;
+bool tls_session_ready;
+char tls_session_host[sizeof(z80_http_url_t::host)];
+uint16_t tls_session_port;
+
+void forget_session() {
+  if (tls_session_ready)
+    altcp_tls_free_session(&tls_session);
+  altcp_tls_init_session(&tls_session);
+  tls_session_ready = false;
+}
 
 bool current(void *arg) {
   return active && reinterpret_cast<uintptr_t>(arg) == generation;
@@ -62,15 +74,24 @@ void cancel() {
 void socket_error(void *arg, err_t) {
   if (!current(arg)) return;
   client = nullptr;
+  if (!handshake_ready) forget_session();
   failure = "HTTP DNS/TCP/TLS connection failed";
 }
 
 err_t connected(void *arg, altcp_pcb *pcb, err_t error) {
   if (!current(arg) || pcb != client) return ERR_OK;
   if (error != ERR_OK) {
+    forget_session();
     failure = "HTTP TCP/TLS connection failed";
   }
   else {
+    if (endpoint->https) {
+      tls_session_ready = altcp_tls_get_session(pcb, &tls_session) == ERR_OK;
+      if (tls_session_ready) {
+        strcpy(tls_session_host, endpoint->host);
+        tls_session_port = endpoint->port;
+      } else forget_session();
+    }
     handshake_ready = true;
     deadline = make_timeout_time_ms(TIMEOUT_MS);
   }
@@ -130,6 +151,9 @@ void resolved(const char *, const ip_addr_t *address, void *arg) {
       failure = "HTTP TLS hostname verification setup failed";
       return;
     }
+    if (tls_session_ready && tls_session_port == endpoint->port &&
+        strcmp(tls_session_host, endpoint->host) == 0)
+      altcp_tls_set_session(client, &tls_session);
   }
   altcp_arg(client, arg);
   altcp_recv(client, receive);
@@ -181,6 +205,7 @@ bool start(const z80_http_url_t *target) {
 extern "C" void z80_http_network_service(bool online, uint32_t network_generation) {
   if (!initialized) {
     z80_http_io_backend(start, cancel);
+    altcp_tls_init_session(&tls_session);
     initialized = true;
   }
   z80_http_io_network_state(online, network_generation);
