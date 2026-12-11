@@ -310,9 +310,9 @@ static void prompt(void) {
          field == MODEL && z80_chat_model_count() ? "Model number or name"
                                                   : fields[field].label,
          field == CHAT_IP ? " (port 11434)" : "",
-         !values[field][0]      ? "not set"
-         : fields[field].secret ? "set; hidden"
-                                : values[field]);
+         !editing[edit_position][0] ? "not set"
+         : fields[field].secret     ? "set; hidden"
+                                    : editing[edit_position]);
 }
 
 static void begin_edit(unsigned first, unsigned count) {
@@ -322,6 +322,10 @@ static void begin_edit(unsigned first, unsigned count) {
   for (unsigned i = 0; i < count; ++i) {
     edit_fields[i] = first + i;
     strcpy(editing[i], values[first + i]);
+    if (!editing[i][0] && first + i == TOKENS)
+      strcpy(editing[i], "2048");
+    if (!editing[i][0] && first + i == TEMPERATURE)
+      strcpy(editing[i], "0.5");
   }
   step = SETUP_EDITING;
   printf("\nEnter keeps the current value; '-' clears it "

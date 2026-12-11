@@ -155,6 +155,7 @@ static void test_chat_wizard(void) {
   assert(step == SETUP_EDITING && edit_position == 1);
   type("2\r");
   assert(strstr(output, "[config] Model: phi4-mini:3.8b"));
+  assert(strstr(output, "Maximum tokens (positive integer) [2048]: "));
   type("0\r1024\rnan\r2.1\r1e0\r0.7\r\n");
   assert(writes == before);
   finish();
@@ -206,9 +207,10 @@ static void test_chat_wizard(void) {
   models_done(Z80_CHAT_MODELS_READY, 1, false, "");
   type("my model\r2\r");
   assert(step == SETUP_EDITING && edit_position == 1);
-  type("1\r512\r0.7\r\n");
+  type("1\r512\r\r\n");
   finish();
   expect_value("CHAT_MODEL", "llama3.2:latest");
+  expect_value("CHAT_TEMPERATURE", "0.5");
   type("3\r");
   z80_network_setup_usb_service(false, true);
   assert(!z80_network_setup_active() && models_cancels == cancels + 3);

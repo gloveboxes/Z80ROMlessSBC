@@ -371,7 +371,7 @@ audible playback and Z80 wait latency require bench validation.
 | --- | --- | --- |
 | Wi-Fi | `WIFI_SSID`, `WIFI_PASSWORD` | Network name and password; empty password selects an open network |
 | Remote filesystem | `FS_SERVER` | Server IPv4 address; stored only, remote file access is not implemented |
-| Ollama chat | `CHAT_SERVER_IP`, `CHAT_MODEL`, `CHAT_MAX_TOKENS`, `CHAT_TEMPERATURE` | Server IPv4 address, model name, positive token limit and temperature `0`-`2` or `default` |
+| Ollama chat | `CHAT_SERVER_IP`, `CHAT_MODEL`, `CHAT_MAX_TOKENS`, `CHAT_TEMPERATURE` | Server IPv4 address, model name, positive token limit and temperature `0`-`2` or `default`; the USB menu offers `2048` and `0.5` when unset |
 | Weather | `OWM_KEY`, `OWM_LOCATION`, `OWM_UNITS` | API key, city/country or coordinates, and `metric` (default), `imperial` or `standard` |
 | Local time | `TZ` | [POSIX timezone string](#network-time-and-clock-services); empty means UTC |
 
