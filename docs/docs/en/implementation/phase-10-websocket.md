@@ -12,7 +12,7 @@
   Both use the same PIO I/O engine, BIOS and disk layout. The 26 MHz target
   requires receive-pin timing qualification.
 - **Hardware:** onboard Wi-Fi, the [3.3 V SSD1315 status OLED](#ssd1315-status-oled)
-  and optional [ATtiny85 speaker](#attiny85-speaker). PCB changes remain deferred.
+  and optional [ATtiny85 speaker](#attiny85-speaker).
 
 ## First connection and USB provisioning
 
@@ -290,10 +290,11 @@ fault, and transfers without periodic terminal logging.
 ## ATtiny85 speaker
 
 The optional Stage 11 ATtiny85 sound engine shares the OLED bus at 7-bit
-address **0x42**. It generates tones on PB1 independently of the Pico and
-Z80; it is not an audio waveform streaming interface.
+address **0x42** and generates tones on PB1 independently of the Pico and Z80.
+For the onboard circuit, see [SMT speaker assembly](../pcb/smt-design-considerations.md#onboard-speaker).
 
-With **all power disconnected**, connect the programmed ATtiny85 DIP-8:
+For a wired speaker module, disconnect all power before connecting the
+programmed ATtiny85 DIP-8.
 
 | ATtiny85 pin | Connection |
 | --- | --- |

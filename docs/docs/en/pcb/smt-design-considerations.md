@@ -1,6 +1,6 @@
 # Partial-SMT PCB Design Considerations
 
-These constraints apply to the **98.3 x 60 mm** board in
+These constraints apply to the **108.8 x 60 mm** board in
 `hardware/kicad-smt/`. Do not apply the
 [DIP layout's](design-considerations.md) package, socket or mounting
 dimensions to it. Both boards implement the same assisted-loader circuit,
@@ -64,7 +64,27 @@ walls in its reserved space. Geometry does not qualify Wi-Fi performance.
 Low-profile SMT parts may sit below the OLED. Verify the assembled
 module and socket height.
 
-### Measured route lengths
+## Onboard speaker
+
+The speaker and its driver sit to the left of the Pico. U11 runs the
+[Stage 11 sound engine](../implementation/phase-10-websocket.md#attiny85-speaker)
+at I²C address `0x42`, sharing GP22/SDA and GP26/SCL with the OLED and J2.
+Keep the OLED installed to provide the bus pull-ups to +3.3 V. C12 bypasses
+U11, and C13/C14 bypass the driver supply.
+
+RV1 divides the PB1 PWM signal before R44 feeds Q1's base. R46 limits the
+current through Q1 to less than 81 mA at 3.6 V using its 5% tolerance and
+ignoring voltage drops. D2 clamps the collector to one diode drop above the
+3.3 V rail when Q1 switches off.
+
+LS1 uses the speaker's measured 10 mm terminal pitch. Dry-fit LS1, the Pico
+and the intended J2 plug together. Program U11 before soldering and start
+with RV1 fully counterclockwise. With the OLED and
+speaker active, check the 3.3 V rail and SCL/SDA rise times, then adjust
+RV1 while playing a tone. Repeat the rail check during Wi-Fi activity and
+the 400 kHz bus check with the intended cable and peripherals fitted to J2.
+
+## Routed path lengths
 
 The [SMT route report](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad-smt/reports/route-lengths.json)
 records planar copper paths and layer changes, not measured flight times.
@@ -94,7 +114,9 @@ Its corrections are specific to the selected JLC component models:
 | SOIC/SOP ICs | +270 degrees | U2/U3/U4/U7/U9/U10 pin 1 |
 | SMT electrolytics | 0 degrees | C9 and C11 positive leads on +5V |
 | USB-C C393939 | 0 degrees, pad-centred position | Mouth toward board edge; CPL position 1.5 mm inboard of KiCad origin |
-| SMA diode and 0603 parts | 0 degrees | D1 cathode toward VSYS; correct passive values |
+| SMA diodes and chip passives | 0 degrees | D1 cathode toward VSYS, D2 cathode toward +3.3 V |
+| Q1 MMBT3904 C20526 | +180 degrees | Base leads to R44, collector leads to LS1 negative |
+| RV1 Bourns PVG3A C5791694 | 0 degrees | The lone wiper terminal lands on pad 2 |
 
 Dry-fit the purchased USB-C receptacle before ordering. Its four plated
 shell slots are 0.85 mm wide, with 1.9 mm or 1.75 mm lengths.
@@ -102,10 +124,8 @@ Confirm that the quote includes these shell legs in the SMT assembly.
 Verify the OLED's socket-tail fit and 5.0 mm socket body.
 Check Pico header fit and micro-USB cable access with the module seated.
 
-Four 2.7 mm NPTH holes accept M2.5 fasteners, with centres 3.2 mm from the
-board edges and **91.9 x 53.6 mm** spacing. Check enclosure hardware,
-underside lead lengths and support height; these are not the DIP board's
-mounting coordinates.
+Use the [SMT mounting-hole spacing](smt-inventory.md#mechanical-hardware-and-equipment)
+for enclosure hardware. Check underside lead lengths and support height.
 
 The generator enforces solder-mask bridges, track-to-mask clearance,
 silkscreen and through-hole-to-SMT spacing. Follow the detailed
@@ -119,13 +139,12 @@ CC1 and CC2 each have a 5.1k sink resistor to GND. VBUS feeds the +5V rail;
 SS14 D1 feeds Pico VSYS with its cathode toward VSYS. Pico VBUS is not
 connected to the main-board supply.
 
-J3 shares J1's rail without source isolation: **use only one external
-supply at a time**. Pico's regulator is the only +3V3 source for U7/U10,
-the startup pulls and OLED.
+Use a regulated 5 V USB supply at J1. Pico's regulator supplies +3V3 to
+U7/U10, the startup pulls, OLED and speaker circuit.
 
 !!! warning "No USB-only operation"
-    Apply external +5V before connecting Pico USB, and disconnect Pico USB
-    before removing external power. U9's AHCT245 data pins lack power-off
+    Apply +5V at J1 before connecting Pico USB, and disconnect Pico USB
+    before removing J1 power. U9's AHCT245 data pins lack power-off
     isolation; the VSYS diode does not isolate GPIOs. All fitted 5V ICs
     must be powered together.
 

@@ -1,5 +1,5 @@
 Drill report for z80_romless_sbc_smt.kicad_pcb
-Created on 2026-12-10T13:50:32
+Created on 2026-12-11T19:24:49
 
 Copper Layer Stackup:
     =============================================================
@@ -12,12 +12,13 @@ Copper Layer Stackup:
 Drill file 'z80_romless_sbc_smt-PTH.drl' contains
     plated through holes:
     =============================================================
-    T1  0.400mm  0.0157"  (232 holes))
-    T2  0.800mm  0.0315"  (40 holes))
+    T1  0.400mm  0.0157"  (238 holes))
+    T2  0.800mm  0.0315"  (48 holes))
     T3  0.850mm  0.0335"  (4 holes)  (with 4 slots)
-    T4  1.000mm  0.0394"  (50 holes))
+    T4  1.000mm  0.0394"  (48 holes))
+    T5  1.200mm  0.0472"  (2 holes))
 
-    Total plated holes count 326
+    Total plated holes count 340
 
 
 Drill file 'z80_romless_sbc_smt-NPTH.drl' contains

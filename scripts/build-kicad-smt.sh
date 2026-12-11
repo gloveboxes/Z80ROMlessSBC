@@ -160,10 +160,7 @@ kicad-cli pcb render \
   -o "$staged_exports/$name-pcb.png" \
   "$name.kicad_pcb"
 
-(
-  cd "$staged_fabrication"
-  zip -q "$name-gerbers.zip" gerbers/* drill/*.drl
-)
+"$python_bin" "$repo_root/scripts/package-jlc-smt.py" "$staged_fabrication" "$name"
 
 if [[ "$(shasum -a 256 "$name.kicad_pro")" != "$project_rules_before" ]]; then
   echo "KiCad project rules changed during validation" >&2

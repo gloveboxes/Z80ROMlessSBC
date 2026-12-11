@@ -1,26 +1,46 @@
 # Partial-SMT PCB (JLCPCB assembly variant)
 
-This is a separate KiCad project for a 98.3 × 60 mm, four-layer board. JLCPCB
-assembles 59 top-side SMT parts. Five parts are hand-soldered.
+This is the four-layer, 108.8 × 60 mm partial-SMT board. JLCPCB assembles
+69 top-side SMT parts. Six parts are hand-soldered.
 
 | Ref | Part | Assembly |
 | --- | --- | --- |
 | A1 | Raspberry Pi Pico 2 W | Hand-soldered on two 1×20 male headers, 2.54 mm pitch |
 | U1 | Z84C0020PEC, DIP-40 | Hand-soldered |
 | A2 | 0.91 in SSD1315 OLED on a 1×4 2.54 mm female header, 5.0 mm body | Hand-soldered |
-| J2 | Pico GPIO expansion header, 1×4 | Hand-soldered |
-| J3 | Auxiliary external 5 V header, 1×2 | Hand-soldered |
+| J2 | Left-edge 3.3 V I²C header, 1×4 | Hand-soldered |
+| U11 | ATtiny85-20PU, DIP-8 | Program with the Stage 11 firmware before hand-soldering |
+| LS1 | GSPK1508P-8R1W 8 Ω speaker, 15 mm diameter | Hand-soldered on 10 mm centres, 1.20 mm plated holes |
 
 The JLCPCB assembly uses these parts.
 
 - SOIC logic and SOP-32 SRAM.
-- 0603 resistors and capacitors.
-- SS14 diode.
+- 0603 resistors and capacitors, with an 0805 speaker bypass capacitor and a 2512 current-limit resistor.
+- SS14 diodes, MMBT3904 speaker driver and Bourns PVG3A102C01R00 trimmer.
 - Two SMT electrolytic capacitors.
 - Power-only USB-C receptacle with 5.1 kΩ CC pull-downs.
 
 C9 provides local +5 V bulk capacitance (22 µF, 35 V, LCSC C150379).
 C11 provides supply-entry bulk capacitance (100 µF, 16 V, LCSC C346929).
+
+## Speaker assembly
+
+LS1 and its driver sit to the left of the Pico. U11 uses the OLED's 3.3 V
+I²C bus at `0x42`, with GP22/SDA and GP26/SCL. Keep the OLED installed to
+provide the bus pull-ups. RV1 attenuates the PB1 drive to Q1. R46 limits
+speaker current in Q1's emitter path, and D2 clamps flyback with its
+cathode on +3.3 V.
+
+J2 is accessible from the left edge beside U11. Pins read **SDA, SCL, 3V3, GND**
+from top to bottom. The 3V3 pin is a Pico supply output; use only 3.3 V
+I²C peripherals.
+
+Program U11 with the [Stage 11 ISP procedure](../../src/stage11_extension_board/flash_ATTiny85/README.md)
+before fitting it. Match LS1's positive lead to the `+` mark. The measured
+speaker pin spacing is 10 mm. The footprint provides 1.20 mm plated holes
+for the 0.90 mm leads in the [1508 mechanical drawing](https://atta.szlcsc.com/upload/public/pdf/source/20250325/5389AAAD1C093A023784495379AA272B.pdf#page=7).
+Turn RV1 fully counterclockwise for minimum volume, then adjust it while
+playing a tone.
 
 ## Sources
 
@@ -73,6 +93,9 @@ It does not modify `hardware/kicad/`.
 - A1 uses KiCad's `RaspberryPi_Pico_Common_THT` footprint with 40 plated
   1.0 mm holes in two rows 17.78 mm apart. Its library antenna keepout and
   USB cable envelope align with the antenna window and bottom board edge.
+  Front silkscreen marks the module outline, its `USB` end and a pin-1 dot.
+  A1's GND pads keep the planes' thermal reliefs for hand soldering; other
+  GND/+5V pads connect solidly.
 - J1's stacked USB-C pad pairs (A1/B12, A4/B9, A9/B4, A12/B1) keep both
   copper pads but emit one mask and paste opening each.
 - SMT pads sit at least 3.07 mm from other parts' through-hole pads,
@@ -99,7 +122,16 @@ The ZIP contains:
 - Both solder masks and both silkscreens.
 - The outline, including the enclosed Pico antenna window.
 - The job file.
-- Separate plated and non-plated millimetre Excellon drill files.
+- Separate millimetre Excellon files at the ZIP root. `Drill_PTH_Through.DRL`
+  declares `TYPE=PLATED` and `Drill_NPTH_Through.DRL` declares
+  `TYPE=NON_PLATED`.
+
+`Drill_NPTH_Through.DRL` contains two 0.65 mm USB-C locator holes and four
+2.70 mm mounting holes. JLCDFM's web viewer can list this file under plated
+drill layers and flag each hole on both copper faces as `Pth without pad`.
+Use the [NPTH drill map](fabrication/drill/z80_romless_sbc_smt-NPTH-drl_map.pdf)
+to match those findings and confirm all six holes are non-plated in JLCPCB's
+production data before approving it.
 
 The full BOM (`z80_romless_sbc_smt-bom.csv`, including hand-soldered parts),
 the KiCad position file, IPC-D-356 netlist, drill maps and report sit next to
@@ -109,7 +141,7 @@ the ZIP; they are not uploaded.
 
 PCB:
 
-- FR-4, **4 layers**, 1.6 mm, 98.3 × 60 mm.
+- FR-4, **4 layers**, 1.6 mm, 108.8 × 60 mm overall.
 - Layer order: front, GND, +5 V, back.
 - 1 oz outer and 0.5 oz inner copper.
 - LeadFree HASL, green mask and white silk.
@@ -121,10 +153,11 @@ PCB:
 PCBA:
 
 - **Top side only**.
-- **Economic PCBA.** The 60 mm board height is below Standard PCBA's
-  70 × 70 mm single-board minimum. Standard PCBA would require a panel with
-  edge rails and fiducials.
-- Upload the JLC BOM and CPL listed above. Source the five hand-soldered
+- Use Economic PCBA (fixed 255 ± 5 °C reflow). RV1 is a Bourns PVG3A, built
+  to the Murata PVG3 specification: 260 °C peak and at most 40 s above
+  230 °C. The current Bourns datasheet states only "reflow". Its stock at
+  JLC is low (C5791694, Extended part), so check it in the quote.
+- Upload the JLC BOM and CPL listed above. Source the six hand-soldered
   parts separately, including the Pico 2 W and its two pin headers.
 
 ## Before ordering
@@ -137,15 +170,18 @@ PCBA:
   - HRO-pattern USB-C: 0°, placed at its copper pad centre (1.5 mm inboard
     of the KiCad origin). The community +180° rule turned C393939's mouth
     inward in JLC's preview.
-  - SMA and 0603: 0°.
+  - SMA, chip passives and RV1 C5791694: 0°.
+  - Q1 C20526: +180°, based on the vendor land pattern.
 
   Specifically confirm:
   - Pin 1 on U2, U3, U4, U7, U9 and U10.
   - The `+` leads on C9 and C11.
-  - The cathode band on D1, which faces Pico VSYS.
+  - The cathode bands on D1 toward Pico VSYS and D2 toward +3.3 V.
+  - Q1 pin 1 and RV1 wiper terminal 2.
   - The USB-C mouth on J1, which faces the board edge.
 - Dry-fit the Pico 2 W and headers with its micro-USB connector facing the
-  bottom edge and its antenna over the enclosed window.
+  bottom edge and its antenna over the enclosed window, matching the
+  silkscreen `USB` label and pin-1 dot.
 - Confirm stock for U2 (IS62C1024AL-35QLI, C397875, Extended and low stock)
   and the other Extended parts at order time.
 - Confirm JLCPCB quotes J1's shell legs as part of the SMT assembly.

@@ -246,6 +246,7 @@ The SMT variant is a separate project; never modify `hardware/kicad/` or
 - `scripts/build-kicad-smt-pcb.py`: placement, rules and DFM fixers.
 - `reports/z80_romless_sbc_smt.ses`: the accepted Freerouting result.
 - `scripts/export-jlc-assembly.py`: the JLC BOM and CPL.
+- `scripts/package-jlc-smt.py`: the flat Gerber ZIP and explicit JLC drill types.
 
 Build with `PYTHON=.venv-kicad/bin/python npm run kicad:smt` and require
 exit 0. The pipeline publishes outputs only after all of these pass:
@@ -262,6 +263,12 @@ The ZIP also contains `F_Paste` for the stencil. Upload these three files:
 - `fabrication/assembly/*-jlc-bom.csv`;
 - `fabrication/assembly/*-jlc-cpl.csv`.
 
+Compare any `Pth without pad` findings against the NPTH drill map. The web
+viewer can list `Drill_NPTH_Through.DRL` under plated drill layers. Confirm
+its two USB-C locator holes and four mounting holes are non-plated in the
+production data. `Drill_PTH_Through.DRL` contains the plated drills and USB-C
+shell slots.
+
 [`hardware/kicad-smt/README.md`](../../../../hardware/kicad-smt/README.md)
 documents every rule below; keep it in step with the generator.
 
@@ -275,7 +282,7 @@ boundaries (next table) are stricter and decide whether files pass review.
 
 | Capability | Economic PCBA | Standard PCBA | This board |
 | --- | --- | --- | --- |
-| Single-board size | 10 × 10 to 470 × 500 mm | **70 × 70** to 460 × 500 mm | 98.3 × 60 mm, so **Economic only**, unless panelised with rails |
+| Single-board size | 10 × 10 to 470 × 500 mm | **70 × 70** to 460 × 500 mm | 108.8 × 60 mm overall, Economic PCBA |
 | Layers / thickness | 2, 4, 6 / 0.8–1.6 mm, standard stack-up only | 1–32 / any | 4 layers, 1.6 mm |
 | Sides | Single | Single or double | Top only |
 | Castellations / edge plating on the PCB | Not supported | Supported | None on the PCB (the Pico module's castellations are on the module) |
@@ -365,6 +372,9 @@ Every assembled footprint must match exactly one rule in
 | `CP_Elec` (C150379, C346929) | 0° | The community +180° rule reversed the polarity |
 | HRO USB-C (C393939) | 0°, **placed at the copper pad centre** (`PAD_CENTRED`) | +180° pointed the mouth inward; the KiCad origin is 1.5 mm toward the mouth |
 | SMA, 0603 | 0° | Correct |
+| SOT-23 (C20526) | +180° | Vendor land pattern maps pads 1 and 2 to the opposite side from KiCad. Confirm in preview. |
+| PVG3A trimmer (C5791694) | 0° | Board footprint uses the Bourns PVG3A land pattern. Confirm wiper pad 2 in preview. |
+| 0805 capacitor and 2512 resistor | 0° | Confirm pad alignment in preview. |
 
 If JLC's model centre differs from the KiCad origin, add the footprint to
 `PAD_CENTRED` rather than hand-editing CPL coordinates. A board that is
@@ -409,9 +419,9 @@ the user uploads the ZIP, BOM and CPL, and **before any order is approved**:
 
 - JLC ignores the Gerber job's `"Finish": "HAL lead-free"`. Select
   **LeadFree HASL** manually; the order form defaults to leaded HASL.
-- PCBA: top side only; the hand-soldered parts are absent from the BOM and CPL.
-  At 60 mm tall, the single board is below Standard PCBA's 70 mm minimum:
-  choose **Economic PCBA**, or panelise with rails and fiducials for Standard.
+- Use top-side Economic PCBA. Every assembled part, including RV1, must
+  tolerate its fixed 255 ± 5 °C reflow; see the
+  [RV1 note](../../../../hardware/kicad-smt/README.md#jlcpcb-order-settings).
 - Check Extended-part fees and stock. Source the hand-soldered Pico 2 W
   and its headers separately.
 - Validate the JLC BOM page line by line against the CSV. Quantities include

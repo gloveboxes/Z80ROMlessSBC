@@ -1,12 +1,15 @@
 {
   "generated_by": "scripts/build-kicad-smt-schematic.py",
   "schematic": "hardware/kicad-smt/z80_romless_sbc_smt.kicad_sch",
-  "component_count": 64,
+  "component_count": 75,
   "components": [
     "A1",
     "A2",
     "C1",
     "C11",
+    "C12",
+    "C13",
+    "C14",
     "C2",
     "C3",
     "C4",
@@ -15,9 +18,11 @@
     "C7",
     "C9",
     "D1",
+    "D2",
     "J1",
     "J2",
-    "J3",
+    "LS1",
+    "Q1",
     "R1",
     "R10",
     "R11",
@@ -55,13 +60,19 @@
     "R40",
     "R41",
     "R42",
+    "R43",
+    "R44",
+    "R45",
+    "R46",
     "R5",
     "R6",
     "R7",
     "R8",
     "R9",
+    "RV1",
     "U1",
     "U10",
+    "U11",
     "U2",
     "U3",
     "U4",
@@ -101,6 +112,30 @@
       "lcsc": "C346929",
       "assembly": "jlc"
     },
+    "C12": {
+      "symbol": "C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "description": "ATtiny85 VCC bypass",
+      "lcsc": "C14663",
+      "assembly": "jlc"
+    },
+    "C13": {
+      "symbol": "C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "description": "Speaker driver bypass",
+      "lcsc": "C14663",
+      "assembly": "jlc"
+    },
+    "C14": {
+      "symbol": "C",
+      "value": "10u",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "description": "Speaker driver local bulk",
+      "lcsc": "C15850",
+      "assembly": "jlc"
+    },
     "C2": {
       "symbol": "CAPACITOR",
       "value": "100n",
@@ -113,7 +148,7 @@
       "symbol": "CAPACITOR",
       "value": "100n",
       "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "description": "U3 HCT32 bypass: 100nF 50V X7R 0603",
+      "description": "U3 AHCT32 bypass: 100nF 50V X7R 0603",
       "lcsc": "C14663",
       "assembly": "jlc"
     },
@@ -165,6 +200,14 @@
       "lcsc": "C2480",
       "assembly": "jlc"
     },
+    "D2": {
+      "symbol": "D_Schottky",
+      "value": "SS14",
+      "footprint": "Diode_SMD:D_SMA",
+      "description": "Speaker flyback clamp, cathode to +3V3",
+      "lcsc": "C2480",
+      "assembly": "jlc"
+    },
     "J1": {
       "symbol": "USB_C_POWER",
       "value": "USB-C 5V power",
@@ -181,13 +224,21 @@
       "lcsc": "",
       "assembly": "hand"
     },
-    "J3": {
-      "symbol": "POWER_HEADER",
-      "value": "EXTERNAL 5V",
-      "footprint": "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
-      "description": "Optional auxiliary 5V input/probe header: pin 1 +5V, pin 2 GND; shares J1 rail without source isolation, use only one supply at a time; never connect to Pico VBUS",
+    "LS1": {
+      "symbol": "Speaker",
+      "value": "1508 8R 0.5W",
+      "footprint": "Z80SBC:Speaker_1508",
+      "description": "GSPK1508P-8R1W dynamic speaker, 0.5 W rated, 1 W max; 15 mm body, 10 mm pitch",
       "lcsc": "",
       "assembly": "hand"
+    },
+    "Q1": {
+      "symbol": "Q_NPN_BEC",
+      "value": "MMBT3904",
+      "footprint": "Package_TO_SOT_SMD:SOT-23",
+      "description": "Speaker driver, NPN with emitter current-limit resistor",
+      "lcsc": "C20526",
+      "assembly": "jlc"
     },
     "R1": {
       "symbol": "RESISTOR",
@@ -485,6 +536,38 @@
       "lcsc": "C23186",
       "assembly": "jlc"
     },
+    "R43": {
+      "symbol": "R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "description": "ATtiny85 reset pull-up",
+      "lcsc": "C25804",
+      "assembly": "jlc"
+    },
+    "R44": {
+      "symbol": "R",
+      "value": "220R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "description": "Speaker base series resistor",
+      "lcsc": "C23345",
+      "assembly": "jlc"
+    },
+    "R45": {
+      "symbol": "R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "description": "Speaker base pull-down",
+      "lcsc": "C25804",
+      "assembly": "jlc"
+    },
+    "R46": {
+      "symbol": "R",
+      "value": "47R",
+      "footprint": "Resistor_SMD:R_2512_6332Metric",
+      "description": "Speaker current limit, 47R 1W",
+      "lcsc": "C105119",
+      "assembly": "jlc"
+    },
     "R5": {
       "symbol": "RESISTOR",
       "value": "10k",
@@ -525,6 +608,14 @@
       "lcsc": "C25804",
       "assembly": "jlc"
     },
+    "RV1": {
+      "symbol": "R_Potentiometer_Trim",
+      "value": "PVG3A102C01R00",
+      "footprint": "Z80SBC:Potentiometer_Bourns_PVG3A_Vertical",
+      "description": "Bourns 1k 0.25W sealed top-adjust PWM level divider, 260C reflow; clockwise increases volume",
+      "lcsc": "C5791694",
+      "assembly": "jlc"
+    },
     "U1": {
       "symbol": "Z80_CPU",
       "value": "Z84C0020PEC",
@@ -541,6 +632,14 @@
       "lcsc": "C571201",
       "assembly": "jlc"
     },
+    "U11": {
+      "symbol": "ATTINY85",
+      "value": "ATtiny85-20PU",
+      "footprint": "Package_DIP:DIP-8_W7.62mm",
+      "description": "Stage 11 I2C sound engine at address 0x42; program before fitting",
+      "lcsc": "",
+      "assembly": "hand"
+    },
     "U2": {
       "symbol": "SRAM",
       "value": "IS62C1024AL-35QLI",
@@ -550,11 +649,11 @@
       "assembly": "jlc"
     },
     "U3": {
-      "symbol": "HCT32",
-      "value": "SN74HCT32DR",
+      "symbol": "AHCT32",
+      "value": "SN74AHCT32DR",
       "footprint": "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm",
-      "description": "Z80ROMlessSBC SN74HCT32DR",
-      "lcsc": "C6781",
+      "description": "Z80ROMlessSBC SN74AHCT32DR",
+      "lcsc": "C7490",
       "assembly": "jlc"
     },
     "U4": {
@@ -625,14 +724,21 @@
     "+3V3": [
       "A1.36",
       "A2.VCC",
+      "C12.1",
+      "C13.1",
+      "C14.1",
       "C5.1",
       "C7.1",
+      "D2.1",
       "J2.3",
+      "LS1.1",
       "R33.2",
       "R34.2",
       "R35.2",
       "R36.2",
+      "R43.2",
       "U10.20",
+      "U11.8",
       "U7.20"
     ],
     "+5V": [
@@ -649,7 +755,6 @@
       "J1.A9",
       "J1.B4",
       "J1.B9",
-      "J3.1",
       "R1.2",
       "R10.2",
       "R11.2",
@@ -855,6 +960,9 @@
       "A2.GND",
       "C1.2",
       "C11.2",
+      "C12.2",
+      "C13.2",
+      "C14.2",
       "C2.2",
       "C3.2",
       "C4.2",
@@ -868,7 +976,6 @@
       "J1.B12",
       "J1.SH",
       "J2.4",
-      "J3.2",
       "R17.2",
       "R18.2",
       "R19.2",
@@ -883,9 +990,13 @@
       "R40.2",
       "R41.2",
       "R42.2",
+      "R45.2",
+      "R46.2",
+      "RV1.1",
       "U1.29",
       "U10.1",
       "U10.10",
+      "U11.4",
       "U2.16",
       "U3.12",
       "U3.13",
@@ -1009,12 +1120,14 @@
     "PICO_GP22": [
       "A1.29",
       "A2.SDA",
-      "J2.1"
+      "J2.1",
+      "U11.5"
     ],
     "PICO_GP26": [
       "A1.31",
       "A2.SCK",
-      "J2.2"
+      "J2.2",
+      "U11.7"
     ],
     "PICO_GP8": [
       "A1.11",
@@ -1048,6 +1161,32 @@
       "A1.5",
       "R38.1",
       "U1.26"
+    ],
+    "SPK_BASE": [
+      "Q1.1",
+      "R44.2",
+      "R45.1"
+    ],
+    "SPK_EMITTER": [
+      "Q1.2",
+      "R46.1"
+    ],
+    "SPK_LEVEL": [
+      "R44.1",
+      "RV1.2"
+    ],
+    "SPK_PWM": [
+      "RV1.3",
+      "U11.6"
+    ],
+    "SPK_RESET_N": [
+      "R43.1",
+      "U11.1"
+    ],
+    "SPK_SW": [
+      "D2.2",
+      "LS1.2",
+      "Q1.3"
     ],
     "SRAM_A16": [
       "U2.2",

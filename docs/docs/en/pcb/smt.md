@@ -1,8 +1,8 @@
 # Partial-SMT PCB
 
-This is the **98.3 x 60 mm**, four-layer design in `hardware/kicad-smt/`.
+This is the **108.8 x 60 mm**, four-layer design in `hardware/kicad-smt/`.
 JLCPCB assembles the top-side surface-mount parts. The Pico 2 W, Z80,
-OLED socket and J2/J3 headers are hand-soldered.
+OLED socket, J2 expansion header, DIP-8 ATtiny85 and 1508 speaker are hand-soldered.
 
 For a single machine with lower assembly outlay and socketed ICs, consider
 the [DIP / through-hole PCB](index.md). See [Choose a PCB design](variants.md)
@@ -10,24 +10,24 @@ for the assembly and cost comparison.
 
 | Page | Covers |
 | --- | --- |
-| [Inventory and assembly](smt-inventory.md) | Exact SMT parts and LCSC numbers, passives and the five hand-fitted items |
+| [Inventory and assembly](smt-inventory.md) | Exact SMT parts and LCSC numbers, passives and hand-fitted parts |
 | [Design considerations](smt-design-considerations.md) | Replacement SRAM, layout, power sequencing, mechanical fit and placement-preview checks |
 | [Shared pin map](../hardware/pin-mapping.md) | Signal connections and SRAM-control logic; use the SMT inventory for package suffixes |
 | [Shared firmware](../system/firmware-build.md) | Pico firmware and CP/M provisioning; physical qualification remains board-specific |
 
 ## Board preview
 
-![KiCad render of the partial-SMT board with the Pico module, DIP Z80, SOIC logic, SOP SRAM, USB-C receptacle and OLED socket](../images/z80_romless_sbc_smt-pcb.png)
+![KiCad render of the partial-SMT board with the Pico module, DIP Z80, SOIC logic, SOP SRAM, USB-C receptacle, OLED socket and onboard speaker](../images/z80_romless_sbc_smt-pcb.png)
 
 *Exported from the SMT KiCad layout. Models illustrate placement but do
 not prove purchased-part fit, connector clearance or assembled height.*
 
 ## Design status and boundaries
 
-The SMT schematic has **64 components, 73 real nets and 321 connected
+The SMT schematic has **75 components, 79 real nets and 349 connected
 endpoints**, excluding ERC-only power markers. The PCB includes those
-64 footprints and four additional mechanical mounting-hole footprints.
-The assembly BOM includes **59 JLC-assembled parts**.
+75 footprints and four additional mechanical mounting-hole footprints.
+The assembly BOM includes **69 JLC-assembled parts**.
 
 The schematic and routed board pass the maintained connectivity,
 ERC/DRC and generation checks. **This is not hardware qualification.**
@@ -85,18 +85,18 @@ All files in this table belong to **the SMT design**.
 | [IPC-D-356 netlist](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad-smt/fabrication/z80_romless_sbc_smt.ipc) | Electrical manufacturing-test netlist |
 
 The ZIP contains four copper layers, front paste, both solder masks and
-silkscreens, the outline/antenna window, job file and separate plated and
-non-plated drill files.
+silkscreens, the outline/antenna window, job file and separate drill files
+with explicit plated and non-plated classifications.
 
 ## JLCPCB order settings
 
-- **PCB:** FR-4, four layers, 1.6 mm, **98.3 x 60 mm**.
+- **PCB:** FR-4, four layers, 1.6 mm, **108.8 x 60 mm** overall.
 - **Layer order:** front, GND, +5V, back; 1 oz outer and 0.5 oz inner copper.
 - **Finish:** LeadFree HASL, green solder mask and white silkscreen.
 - **Cutout:** enclosed Pico antenna window, with the top FR-4 bridge retained.
-- **PCBA:** top side only, **Economic PCBA**. The board's 60 mm height is
-  below the 70 x 70 mm single-board minimum for Standard PCBA; Standard
-  would require a panel with edge rails and fiducials.
+- **PCBA:** Economic, top side only. Every assembled part, including the
+  [RV1 trimmer](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad-smt/README.md#jlcpcb-order-settings),
+  is rated for its fixed 255 ± 5 °C reflow.
 - Upload the matching SMT ZIP, JLC BOM and JLC CPL, then review every
   component's [rotation and polarity](smt-design-considerations.md#assembly-preview-and-mechanical-checks).
 - Check current stock for the factory-assembled parts in the quote.

@@ -2,8 +2,7 @@
 """Write the JLCPCB assembly BOM and CPL for the partial-SMT board.
 
 Run with KiCad's Python (pcbnew). Only components whose manifest assembly is
-"jlc" are exported; hand-soldered parts (Z80, OLED, headers) are left
-out of both files.
+"jlc" are exported. Hand-soldered parts are left out of both files.
 """
 
 from __future__ import annotations
@@ -36,7 +35,13 @@ ROTATION_CORRECTIONS = (
     # the receptacle mouth inward.
     (r"^USB_C_Receptacle_HRO_TYPE-C-31-M-12$", 0),
     (r"^D_SMA$", 0),
-    (r"^[RC]_0603_1608Metric$", 0),
+    # C20526's vendor land pattern has pads 1 and 2 on the right with
+    # pin 1 below pin 2. The KiCad SOT-23 pattern is rotated 180 degrees.
+    (r"^SOT-23$", 180),
+    # C5791694 uses the Bourns PVG3A land pattern: centre and pin order
+    # match KiCad. Confirm wiper pad 2 in JLC's preview.
+    (r"^Potentiometer_Bourns_PVG3A_Vertical$", 0),
+    (r"^[RC]_0603_1608Metric$|^C_0805_2012Metric$|^R_2512_6332Metric$", 0),
 )
 
 # JLC centres these models on their pad pattern, while the KiCad origin is

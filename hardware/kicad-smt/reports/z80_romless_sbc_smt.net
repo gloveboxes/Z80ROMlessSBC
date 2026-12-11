@@ -2,7 +2,7 @@
 	(version "E")
 	(design
 		(source "/Users/dave/GitHub/Z80ROMlessSBC/hardware/kicad-smt/z80_romless_sbc_smt.kicad_sch")
-		(date "2026-12-10T13:50:17")
+		(date "2026-12-11T19:24:33")
 		(tool "Eeschema 10.0.8")
 		(sheet
 			(number "1")
@@ -388,7 +388,7 @@
 			(ref "C3")
 			(value "100n")
 			(footprint "Capacitor_SMD:C_0603_1608Metric")
-			(description "U3 HCT32 bypass: 100nF 50V X7R 0603")
+			(description "U3 AHCT32 bypass: 100nF 50V X7R 0603")
 			(fields
 				(field
 					(name "LCSC") "C14663")
@@ -398,7 +398,7 @@
 					(name "Datasheet")
 				)
 				(field
-					(name "Description") "U3 HCT32 bypass: 100nF 50V X7R 0603")
+					(name "Description") "U3 AHCT32 bypass: 100nF 50V X7R 0603")
 			)
 			(libsource
 				(lib "Z80SBC")
@@ -749,6 +749,186 @@
 			)
 		)
 		(comp
+			(ref "C12")
+			(value "100n")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "ATtiny85 VCC bypass")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "ATtiny85 VCC bypass")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "c83795e1-1c80-5ed1-bdc2-10a6b0361286")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C13")
+			(value "100n")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Speaker driver bypass")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Speaker driver bypass")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "e03e8057-5390-5e1f-80fe-97e79a74d804")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C14")
+			(value "10u")
+			(footprint "Capacitor_SMD:C_0805_2012Metric")
+			(description "Speaker driver local bulk")
+			(fields
+				(field
+					(name "LCSC") "C15850")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0805_2012Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Speaker driver local bulk")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C15850")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "d9627ae0-56e7-5397-ac97-31df23c5eda7")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
 			(ref "D1")
 			(value "SS14")
 			(footprint "Diode_SMD:D_SMA")
@@ -795,6 +975,66 @@
 						)
 						(pin
 							(num "1")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "D2")
+			(value "SS14")
+			(footprint "Diode_SMD:D_SMA")
+			(description "Speaker flyback clamp, cathode to +3V3")
+			(fields
+				(field
+					(name "LCSC") "C2480")
+				(field
+					(name "Footprint") "Diode_SMD:D_SMA")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Speaker flyback clamp, cathode to +3V3")
+			)
+			(libsource
+				(lib "Device")
+				(part "D_Schottky")
+				(description "Schottky diode")
+			)
+			(property
+				(name "LCSC")
+				(value "C2480")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "diode Schottky")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "TO-???* *_Diode_* *SingleDiode* D_*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "abd76fe1-f77e-58b8-bd11-526eea91b1e5")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
 						)
 					)
 				)
@@ -957,26 +1197,26 @@
 			)
 		)
 		(comp
-			(ref "J3")
-			(value "EXTERNAL 5V")
-			(footprint "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
-			(description "Optional auxiliary 5V input/probe header: pin 1 +5V, pin 2 GND; shares J1 rail without source isolation, use only one supply at a time; never connect to Pico VBUS")
+			(ref "LS1")
+			(value "1508 8R 0.5W")
+			(footprint "Z80SBC:Speaker_1508")
+			(datasheet "https://item.szlcsc.com/49134763.html")
+			(description "GSPK1508P-8R1W dynamic speaker, 0.5 W rated, 1 W max; 15 mm body, 10 mm pitch")
 			(fields
 				(field
 					(name "LCSC")
 				)
 				(field
-					(name "Footprint") "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
+					(name "Footprint") "Z80SBC:Speaker_1508")
 				(field
-					(name "Datasheet")
-				)
+					(name "Datasheet") "https://item.szlcsc.com/49134763.html")
 				(field
-					(name "Description") "Optional auxiliary 5V input/probe header: pin 1 +5V, pin 2 GND; shares J1 rail without source isolation, use only one supply at a time; never connect to Pico VBUS")
+					(name "Description") "GSPK1508P-8R1W dynamic speaker, 0.5 W rated, 1 W max; 15 mm body, 10 mm pitch")
 			)
 			(libsource
-				(lib "Z80SBC")
-				(part "POWER_HEADER")
-				(description "Z80ROMlessSBC project symbol: EXTERNAL 5V")
+				(lib "Device")
+				(part "Speaker")
+				(description "Speaker")
 			)
 			(property
 				(name "LCSC")
@@ -990,20 +1230,83 @@
 				(name "Sheetfile")
 				(value "z80_romless_sbc_smt.kicad_sch")
 			)
+			(property
+				(name "ki_keywords")
+				(value "speaker sound")
+			)
 			(sheetpath
 				(names "/")
 				(tstamps "/")
 			)
-			(tstamps "f4f36386-ce84-58ac-984b-558cc1eeb35e")
+			(tstamps "7ce4226f-59bb-5b0e-95c4-ed13e3d1b423")
 			(units
 				(unit
 					(name "A")
 					(pins
 						(pin
-							(num "2")
+							(num "1")
 						)
 						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "Q1")
+			(value "MMBT3904")
+			(footprint "Package_TO_SOT_SMD:SOT-23")
+			(description "Speaker driver, NPN with emitter current-limit resistor")
+			(fields
+				(field
+					(name "LCSC") "C20526")
+				(field
+					(name "Footprint") "Package_TO_SOT_SMD:SOT-23")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Speaker driver, NPN with emitter current-limit resistor")
+			)
+			(libsource
+				(lib "Transistor_BJT")
+				(part "Q_NPN_BEC")
+				(description "NPN transistor, base/emitter/collector")
+			)
+			(property
+				(name "LCSC")
+				(value "C20526")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "BJT")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "b2117af9-aab4-589c-b3c9-821b98a49eb0")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
 							(num "1")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "2")
 						)
 					)
 				)
@@ -3194,6 +3497,309 @@
 			)
 		)
 		(comp
+			(ref "R43")
+			(value "10k")
+			(footprint "Resistor_SMD:R_0603_1608Metric")
+			(description "ATtiny85 reset pull-up")
+			(fields
+				(field
+					(name "LCSC") "C25804")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "ATtiny85 reset pull-up")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "LCSC")
+				(value "C25804")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "a923bac9-559e-5b22-81b9-249c33e96a8c")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R44")
+			(value "220R")
+			(footprint "Resistor_SMD:R_0603_1608Metric")
+			(description "Speaker base series resistor")
+			(fields
+				(field
+					(name "LCSC") "C23345")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Speaker base series resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "LCSC")
+				(value "C23345")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "a8debe70-7440-558e-8f5c-31ab31539a85")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R45")
+			(value "10k")
+			(footprint "Resistor_SMD:R_0603_1608Metric")
+			(description "Speaker base pull-down")
+			(fields
+				(field
+					(name "LCSC") "C25804")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Speaker base pull-down")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "LCSC")
+				(value "C25804")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "9a7d90cc-787b-5acf-8208-a18d3c4cc18d")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R46")
+			(value "47R")
+			(footprint "Resistor_SMD:R_2512_6332Metric")
+			(description "Speaker current limit, 47R 1W")
+			(fields
+				(field
+					(name "LCSC") "C105119")
+				(field
+					(name "Footprint") "Resistor_SMD:R_2512_6332Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Speaker current limit, 47R 1W")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "LCSC")
+				(value "C105119")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "62ac8303-dff1-58cb-b88c-881c94920438")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "RV1")
+			(value "PVG3A102C01R00")
+			(footprint "Z80SBC:Potentiometer_Bourns_PVG3A_Vertical")
+			(datasheet "https://www.bourns.com/docs/product-datasheets/pvg3.pdf")
+			(description "Bourns 1k 0.25W sealed top-adjust PWM level divider, 260C reflow; clockwise increases volume")
+			(fields
+				(field
+					(name "LCSC") "C5791694")
+				(field
+					(name "Footprint") "Z80SBC:Potentiometer_Bourns_PVG3A_Vertical")
+				(field
+					(name "Datasheet") "https://www.bourns.com/docs/product-datasheets/pvg3.pdf")
+				(field
+					(name "Description") "Bourns 1k 0.25W sealed top-adjust PWM level divider, 260C reflow; clockwise increases volume")
+			)
+			(libsource
+				(lib "Device")
+				(part "R_Potentiometer_Trim")
+				(description "Trim-potentiometer")
+			)
+			(property
+				(name "LCSC")
+				(value "C5791694")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "resistor variable trimpot trimmer")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "Potentiometer*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "38a634b8-5742-5a24-b306-42a246cbbf21")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
 			(ref "U1")
 			(value "Z84C0020PEC")
 			(footprint "Package_DIP:DIP-40_W15.24mm")
@@ -3504,28 +4110,28 @@
 		)
 		(comp
 			(ref "U3")
-			(value "SN74HCT32DR")
+			(value "SN74AHCT32DR")
 			(footprint "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm")
-			(description "Z80ROMlessSBC SN74HCT32DR")
+			(description "Z80ROMlessSBC SN74AHCT32DR")
 			(fields
 				(field
-					(name "LCSC") "C6781")
+					(name "LCSC") "C7490")
 				(field
 					(name "Footprint") "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm")
 				(field
 					(name "Datasheet")
 				)
 				(field
-					(name "Description") "Z80ROMlessSBC SN74HCT32DR")
+					(name "Description") "Z80ROMlessSBC SN74AHCT32DR")
 			)
 			(libsource
 				(lib "Z80SBC")
-				(part "HCT32")
-				(description "Z80ROMlessSBC project symbol: SN74HCT32DR")
+				(part "AHCT32")
+				(description "Z80ROMlessSBC project symbol: SN74AHCT32DR")
 			)
 			(property
 				(name "LCSC")
-				(value "C6781")
+				(value "C7490")
 			)
 			(property
 				(name "Sheetname")
@@ -4014,10 +4620,302 @@
 				)
 			)
 		)
+		(comp
+			(ref "U11")
+			(value "ATtiny85-20PU")
+			(footprint "Package_DIP:DIP-8_W7.62mm")
+			(datasheet "https://www.microchip.com/en-us/product/ATtiny85")
+			(description "Stage 11 I2C sound engine at address 0x42; program before fitting")
+			(fields
+				(field
+					(name "LCSC")
+				)
+				(field
+					(name "Footprint") "Package_DIP:DIP-8_W7.62mm")
+				(field
+					(name "Datasheet") "https://www.microchip.com/en-us/product/ATtiny85")
+				(field
+					(name "Description") "Stage 11 I2C sound engine at address 0x42; program before fitting")
+			)
+			(libsource
+				(lib "Z80SBC")
+				(part "ATTINY85")
+				(description "Z80ROMlessSBC project symbol: ATtiny85-20PU")
+			)
+			(property
+				(name "LCSC")
+				(value "")
+			)
+			(property
+				(name "Sheetname")
+				(value "z80_romless_sbc_smt")
+			)
+			(property
+				(name "Sheetfile")
+				(value "z80_romless_sbc_smt.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "f424724e-a36d-5530-9659-b20ebb90a7ab")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "8")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "7")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "5")
+						)
+					)
+				)
+			)
+		)
 	)
 	(groups)
 	(variants)
 	(libparts
+		(libpart
+			(lib "Device")
+			(part "C")
+			(description "Unpolarized capacitor")
+			(footprints
+				(fp "C_*")
+			)
+			(fields
+				(field
+					(name "Reference") "C")
+				(field
+					(name "Value") "C")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Device")
+			(part "D_Schottky")
+			(description "Schottky diode")
+			(footprints
+				(fp "TO-???*")
+				(fp "*_Diode_*")
+				(fp "*SingleDiode*")
+				(fp "D_*")
+			)
+			(fields
+				(field
+					(name "Reference") "D")
+				(field
+					(name "Value") "D_Schottky")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Schottky diode")
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "K")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "A")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Device")
+			(part "R")
+			(description "Resistor")
+			(footprints
+				(fp "R_*")
+			)
+			(fields
+				(field
+					(name "Reference") "R")
+				(field
+					(name "Value") "R")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Device")
+			(part "R_Potentiometer_Trim")
+			(description "Trim-potentiometer")
+			(footprints
+				(fp "Potentiometer*")
+			)
+			(fields
+				(field
+					(name "Reference") "RV")
+				(field
+					(name "Value") "R_Potentiometer_Trim")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Trim-potentiometer")
+				(field
+					(name "Sim.Device") "R")
+				(field
+					(name "Sim.Type") "POT")
+				(field
+					(name "Sim.Pins") "1=r0 2=wiper 3=r1")
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "1")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "2")
+					(type "passive")
+				)
+				(pin
+					(num "3")
+					(name "3")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Device")
+			(part "Speaker")
+			(description "Speaker")
+			(fields
+				(field
+					(name "Reference") "LS")
+				(field
+					(name "Value") "Speaker")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Speaker")
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "1")
+					(type "input")
+				)
+				(pin
+					(num "2")
+					(name "2")
+					(type "input")
+				)
+			)
+		)
+		(libpart
+			(lib "Transistor_BJT")
+			(part "Q_NPN_BEC")
+			(description "NPN transistor, base/emitter/collector")
+			(fields
+				(field
+					(name "Reference") "Q")
+				(field
+					(name "Value") "Q_NPN_BEC")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "NPN transistor, base/emitter/collector")
+				(field
+					(name "Sim.Device") "NPN")
+				(field
+					(name "Sim.Pins") "1=B 2=E 3=C")
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "B")
+					(type "input")
+				)
+				(pin
+					(num "2")
+					(name "E")
+					(type "passive")
+				)
+				(pin
+					(num "3")
+					(name "C")
+					(type "passive")
+				)
+			)
+		)
 		(libpart
 			(lib "Z80SBC")
 			(part "AHCT244")
@@ -4268,6 +5166,164 @@
 		)
 		(libpart
 			(lib "Z80SBC")
+			(part "AHCT32")
+			(description "Z80ROMlessSBC project symbol: SN74AHCT32DR")
+			(fields
+				(field
+					(name "Reference") "U")
+				(field
+					(name "Value") "SN74AHCT32DR")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Z80ROMlessSBC project symbol: SN74AHCT32DR")
+				(field
+					(name "LCSC")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "1A")
+					(type "input")
+				)
+				(pin
+					(num "2")
+					(name "1B")
+					(type "input")
+				)
+				(pin
+					(num "3")
+					(name "1Y")
+					(type "output")
+				)
+				(pin
+					(num "4")
+					(name "2A")
+					(type "input")
+				)
+				(pin
+					(num "5")
+					(name "2B")
+					(type "input")
+				)
+				(pin
+					(num "6")
+					(name "2Y")
+					(type "output")
+				)
+				(pin
+					(num "7")
+					(name "GND")
+					(type "power_in")
+				)
+				(pin
+					(num "8")
+					(name "3Y")
+					(type "output")
+				)
+				(pin
+					(num "9")
+					(name "3A")
+					(type "input")
+				)
+				(pin
+					(num "10")
+					(name "3B")
+					(type "input")
+				)
+				(pin
+					(num "11")
+					(name "4Y")
+					(type "output")
+				)
+				(pin
+					(num "12")
+					(name "4A")
+					(type "input")
+				)
+				(pin
+					(num "13")
+					(name "4B")
+					(type "input")
+				)
+				(pin
+					(num "14")
+					(name "VCC")
+					(type "power_in")
+				)
+			)
+		)
+		(libpart
+			(lib "Z80SBC")
+			(part "ATTINY85")
+			(description "Z80ROMlessSBC project symbol: ATtiny85-20PU")
+			(fields
+				(field
+					(name "Reference") "U")
+				(field
+					(name "Value") "ATtiny85-20PU")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Z80ROMlessSBC project symbol: ATtiny85-20PU")
+				(field
+					(name "LCSC")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "PB5/RESET")
+					(type "input")
+				)
+				(pin
+					(num "2")
+					(name "PB3")
+					(type "bidirectional")
+				)
+				(pin
+					(num "3")
+					(name "PB4")
+					(type "bidirectional")
+				)
+				(pin
+					(num "4")
+					(name "GND")
+					(type "power_in")
+				)
+				(pin
+					(num "5")
+					(name "PB0/SDA")
+					(type "bidirectional")
+				)
+				(pin
+					(num "6")
+					(name "PB1/OC1A")
+					(type "output")
+				)
+				(pin
+					(num "7")
+					(name "PB2/SCL")
+					(type "bidirectional")
+				)
+				(pin
+					(num "8")
+					(name "VCC")
+					(type "power_in")
+				)
+			)
+		)
+		(libpart
+			(lib "Z80SBC")
 			(part "CAPACITOR")
 			(description "Z80ROMlessSBC project symbol: C")
 			(fields
@@ -4375,100 +5431,6 @@
 					(num "4")
 					(name "GND")
 					(type "passive")
-				)
-			)
-		)
-		(libpart
-			(lib "Z80SBC")
-			(part "HCT32")
-			(description "Z80ROMlessSBC project symbol: SN74HCT32DR")
-			(fields
-				(field
-					(name "Reference") "U")
-				(field
-					(name "Value") "SN74HCT32DR")
-				(field
-					(name "Footprint")
-				)
-				(field
-					(name "Datasheet")
-				)
-				(field
-					(name "Description") "Z80ROMlessSBC project symbol: SN74HCT32DR")
-				(field
-					(name "LCSC")
-				)
-			)
-			(pins
-				(pin
-					(num "1")
-					(name "1A")
-					(type "input")
-				)
-				(pin
-					(num "2")
-					(name "1B")
-					(type "input")
-				)
-				(pin
-					(num "3")
-					(name "1Y")
-					(type "output")
-				)
-				(pin
-					(num "4")
-					(name "2A")
-					(type "input")
-				)
-				(pin
-					(num "5")
-					(name "2B")
-					(type "input")
-				)
-				(pin
-					(num "6")
-					(name "2Y")
-					(type "output")
-				)
-				(pin
-					(num "7")
-					(name "GND")
-					(type "power_in")
-				)
-				(pin
-					(num "8")
-					(name "3Y")
-					(type "output")
-				)
-				(pin
-					(num "9")
-					(name "3A")
-					(type "input")
-				)
-				(pin
-					(num "10")
-					(name "3B")
-					(type "input")
-				)
-				(pin
-					(num "11")
-					(name "4Y")
-					(type "output")
-				)
-				(pin
-					(num "12")
-					(name "4A")
-					(type "input")
-				)
-				(pin
-					(num "13")
-					(name "4B")
-					(type "input")
-				)
-				(pin
-					(num "14")
-					(name "VCC")
-					(type "power_in")
 				)
 			)
 		)
@@ -4941,40 +5903,6 @@
 					(num "40")
 					(name "VBUS")
 					(type "power_in")
-				)
-			)
-		)
-		(libpart
-			(lib "Z80SBC")
-			(part "POWER_HEADER")
-			(description "Z80ROMlessSBC project symbol: EXTERNAL 5V")
-			(fields
-				(field
-					(name "Reference") "J")
-				(field
-					(name "Value") "EXTERNAL 5V")
-				(field
-					(name "Footprint")
-				)
-				(field
-					(name "Datasheet")
-				)
-				(field
-					(name "Description") "Z80ROMlessSBC project symbol: EXTERNAL 5V")
-				(field
-					(name "LCSC")
-				)
-			)
-			(pins
-				(pin
-					(num "1")
-					(name "+5V")
-					(type "passive")
-				)
-				(pin
-					(num "2")
-					(name "GND")
-					(type "passive")
 				)
 			)
 		)
@@ -5576,6 +6504,14 @@
 	)
 	(libraries
 		(library
+			(logical "Device")
+			(uri "${KICAD10_SYMBOL_DIR}/Device.kicad_sym")
+		)
+		(library
+			(logical "Transistor_BJT")
+			(uri "${KICAD10_SYMBOL_DIR}/Transistor_BJT.kicad_sym")
+		)
+		(library
 			(logical "Z80SBC")
 			(uri "${KIPRJMOD}/z80sbc_smt.kicad_sym")
 		)
@@ -5598,6 +6534,21 @@
 				(pintype "power_in")
 			)
 			(node
+				(ref "C12")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C13")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C14")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
 				(ref "C5")
 				(pin "1")
 				(pinfunction "+_1")
@@ -5610,10 +6561,22 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "D2")
+				(pin "1")
+				(pinfunction "K_1")
+				(pintype "passive")
+			)
+			(node
 				(ref "J2")
 				(pin "3")
 				(pinfunction "3V3_OUT_3")
 				(pintype "passive")
+			)
+			(node
+				(ref "LS1")
+				(pin "1")
+				(pinfunction "1_1")
+				(pintype "input")
 			)
 			(node
 				(ref "R33")
@@ -5640,9 +6603,20 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R43")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U10")
 				(pin "20")
 				(pinfunction "VCC_20")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U11")
+				(pin "8")
+				(pinfunction "VCC_8")
 				(pintype "power_in")
 			)
 			(node
@@ -5726,12 +6700,6 @@
 				(ref "J1")
 				(pin "B9")
 				(pinfunction "VBUS_B9")
-				(pintype "passive")
-			)
-			(node
-				(ref "J3")
-				(pin "1")
-				(pinfunction "+5V_1")
 				(pintype "passive")
 			)
 			(node
@@ -6742,6 +7710,21 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "C12")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C13")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C14")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "C2")
 				(pin "2")
 				(pinfunction "-_2")
@@ -6817,12 +7800,6 @@
 				(ref "J2")
 				(pin "4")
 				(pinfunction "GND_4")
-				(pintype "passive")
-			)
-			(node
-				(ref "J3")
-				(pin "2")
-				(pinfunction "GND_2")
 				(pintype "passive")
 			)
 			(node
@@ -6910,6 +7887,22 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R45")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "R46")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "RV1")
+				(pin "1")
+				(pinfunction "1_1")
+				(pintype "passive")
+			)
+			(node
 				(ref "U1")
 				(pin "29")
 				(pinfunction "GND_29")
@@ -6925,6 +7918,12 @@
 				(ref "U10")
 				(pin "10")
 				(pinfunction "GND_10")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U11")
+				(pin "4")
+				(pinfunction "GND_4")
 				(pintype "power_in")
 			)
 			(node
@@ -7540,6 +8539,12 @@
 				(pinfunction "GP22_1")
 				(pintype "passive")
 			)
+			(node
+				(ref "U11")
+				(pin "5")
+				(pinfunction "PB0/SDA_5")
+				(pintype "bidirectional")
+			)
 		)
 		(net
 			(code "60")
@@ -7562,6 +8567,12 @@
 				(pin "2")
 				(pinfunction "GP26_ADC0_2")
 				(pintype "passive")
+			)
+			(node
+				(ref "U11")
+				(pin "7")
+				(pinfunction "PB2/SCL_7")
+				(pintype "bidirectional")
 			)
 		)
 		(net
@@ -7692,6 +8703,115 @@
 		)
 		(net
 			(code "67")
+			(name "/SPK_BASE")
+			(class "Default")
+			(node
+				(ref "Q1")
+				(pin "1")
+				(pinfunction "B_1")
+				(pintype "input")
+			)
+			(node
+				(ref "R44")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "R45")
+				(pin "1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "68")
+			(name "/SPK_EMITTER")
+			(class "Default")
+			(node
+				(ref "Q1")
+				(pin "2")
+				(pinfunction "E_2")
+				(pintype "passive")
+			)
+			(node
+				(ref "R46")
+				(pin "1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "69")
+			(name "/SPK_LEVEL")
+			(class "Default")
+			(node
+				(ref "R44")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "RV1")
+				(pin "2")
+				(pinfunction "2_2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "70")
+			(name "/SPK_PWM")
+			(class "Default")
+			(node
+				(ref "RV1")
+				(pin "3")
+				(pinfunction "3_3")
+				(pintype "passive")
+			)
+			(node
+				(ref "U11")
+				(pin "6")
+				(pinfunction "PB1/OC1A_6")
+				(pintype "output")
+			)
+		)
+		(net
+			(code "71")
+			(name "/SPK_RESET_N")
+			(class "Default")
+			(node
+				(ref "R43")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U11")
+				(pin "1")
+				(pinfunction "PB5/RESET_1")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "72")
+			(name "/SPK_SW")
+			(class "Default")
+			(node
+				(ref "D2")
+				(pin "2")
+				(pinfunction "A_2")
+				(pintype "passive")
+			)
+			(node
+				(ref "LS1")
+				(pin "2")
+				(pinfunction "2_2")
+				(pintype "input")
+			)
+			(node
+				(ref "Q1")
+				(pin "3")
+				(pinfunction "C_3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "73")
 			(name "/SRAM_A16")
 			(class "Default")
 			(node
@@ -7708,7 +8828,7 @@
 			)
 		)
 		(net
-			(code "68")
+			(code "74")
 			(name "/SRAM_CE_N")
 			(class "Default")
 			(node
@@ -7725,7 +8845,7 @@
 			)
 		)
 		(net
-			(code "69")
+			(code "75")
 			(name "/SRAM_OE_N")
 			(class "Default")
 			(node
@@ -7742,7 +8862,7 @@
 			)
 		)
 		(net
-			(code "70")
+			(code "76")
 			(name "/SRAM_WE_N")
 			(class "Default")
 			(node
@@ -7759,7 +8879,7 @@
 			)
 		)
 		(net
-			(code "71")
+			(code "77")
 			(name "/USB_CC1")
 			(class "Default")
 			(node
@@ -7776,7 +8896,7 @@
 			)
 		)
 		(net
-			(code "72")
+			(code "78")
 			(name "/USB_CC2")
 			(class "Default")
 			(node
@@ -7793,7 +8913,7 @@
 			)
 		)
 		(net
-			(code "73")
+			(code "79")
 			(name "/VSYS")
 			(class "Default")
 			(node
@@ -7810,7 +8930,7 @@
 			)
 		)
 		(net
-			(code "74")
+			(code "80")
 			(name "/WAIT_N")
 			(class "Default")
 			(node
@@ -7827,7 +8947,7 @@
 			)
 		)
 		(net
-			(code "75")
+			(code "81")
 			(name "/WR_N")
 			(class "Default")
 			(node
@@ -7856,7 +8976,7 @@
 			)
 		)
 		(net
-			(code "76")
+			(code "82")
 			(name "/Z80_CLK")
 			(class "Default")
 			(node
@@ -7873,7 +8993,7 @@
 			)
 		)
 		(net
-			(code "87")
+			(code "93")
 			(name "unconnected-(A1-3V3_EN-Pad37)")
 			(class "Default")
 			(node
@@ -7884,7 +9004,7 @@
 			)
 		)
 		(net
-			(code "88")
+			(code "94")
 			(name "unconnected-(A1-ADC_VREF-Pad35)")
 			(class "Default")
 			(node
@@ -7895,7 +9015,7 @@
 			)
 		)
 		(net
-			(code "89")
+			(code "95")
 			(name "unconnected-(A1-RUN-Pad30)")
 			(class "Default")
 			(node
@@ -7906,7 +9026,7 @@
 			)
 		)
 		(net
-			(code "90")
+			(code "96")
 			(name "unconnected-(A1-VBUS-Pad40)")
 			(class "Default")
 			(node
@@ -7917,7 +9037,7 @@
 			)
 		)
 		(net
-			(code "91")
+			(code "97")
 			(name "unconnected-(J1-DN1-PadA7)")
 			(class "Default")
 			(node
@@ -7928,7 +9048,7 @@
 			)
 		)
 		(net
-			(code "92")
+			(code "98")
 			(name "unconnected-(J1-DN2-PadB7)")
 			(class "Default")
 			(node
@@ -7939,7 +9059,7 @@
 			)
 		)
 		(net
-			(code "93")
+			(code "99")
 			(name "unconnected-(J1-DP1-PadA6)")
 			(class "Default")
 			(node
@@ -7950,7 +9070,7 @@
 			)
 		)
 		(net
-			(code "94")
+			(code "100")
 			(name "unconnected-(J1-DP2-PadB6)")
 			(class "Default")
 			(node
@@ -7961,7 +9081,7 @@
 			)
 		)
 		(net
-			(code "95")
+			(code "101")
 			(name "unconnected-(J1-SBU1-PadA8)")
 			(class "Default")
 			(node
@@ -7972,7 +9092,7 @@
 			)
 		)
 		(net
-			(code "96")
+			(code "102")
 			(name "unconnected-(J1-SBU2-PadB8)")
 			(class "Default")
 			(node
@@ -7983,7 +9103,7 @@
 			)
 		)
 		(net
-			(code "97")
+			(code "103")
 			(name "unconnected-(U1-HALT#-Pad18)")
 			(class "Default")
 			(node
@@ -7994,7 +9114,7 @@
 			)
 		)
 		(net
-			(code "98")
+			(code "104")
 			(name "unconnected-(U1-M1#-Pad27)")
 			(class "Default")
 			(node
@@ -8005,7 +9125,7 @@
 			)
 		)
 		(net
-			(code "99")
+			(code "105")
 			(name "unconnected-(U1-RFSH#-Pad28)")
 			(class "Default")
 			(node
@@ -8016,7 +9136,7 @@
 			)
 		)
 		(net
-			(code "100")
+			(code "106")
 			(name "unconnected-(U2-NC-Pad1)")
 			(class "Default")
 			(node
@@ -8027,7 +9147,7 @@
 			)
 		)
 		(net
-			(code "101")
+			(code "107")
 			(name "unconnected-(U3-4Y-Pad11)")
 			(class "Default")
 			(node
@@ -8038,7 +9158,7 @@
 			)
 		)
 		(net
-			(code "102")
+			(code "108")
 			(name "unconnected-(U4-2Y3-Pad5)")
 			(class "Default")
 			(node
@@ -8046,6 +9166,28 @@
 				(pin "5")
 				(pinfunction "2Y3_5")
 				(pintype "tri_state+no_connect")
+			)
+		)
+		(net
+			(code "109")
+			(name "unconnected-(U11-PB3-Pad2)")
+			(class "Default")
+			(node
+				(ref "U11")
+				(pin "2")
+				(pinfunction "PB3_2")
+				(pintype "bidirectional+no_connect")
+			)
+		)
+		(net
+			(code "110")
+			(name "unconnected-(U11-PB4-Pad3)")
+			(class "Default")
+			(node
+				(ref "U11")
+				(pin "3")
+				(pinfunction "PB4_3")
+				(pintype "bidirectional+no_connect")
 			)
 		)
 	)

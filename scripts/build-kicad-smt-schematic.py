@@ -8,6 +8,8 @@ This is the JLCPCB-assembly variant of the Rev B schematic; it writes only to
 from __future__ import annotations
 
 import json
+import os
+import re
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +50,9 @@ MANIFEST_PATH = KICAD_DIR / "reports" / "net_manifest.json"
 PROJECT_NAME = "z80_romless_sbc_smt"
 UUID_NAMESPACE = UUID("5c0e6f0e-2f4e-4c8e-9a51-8d3f6a0b7c21")
 GRID = 2.54
+SYMBOL_DIR = Path(os.environ.get(
+    "KICAD_SYMBOL_DIR", "/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols",
+))
 
 
 def uid(name: str) -> str:
@@ -99,6 +104,17 @@ def pin(number: int | str, name: str, electrical_type: str, side: str) -> PinDef
 
 
 SYMBOL_SPECS: dict[str, tuple[str, str, list[PinDef]]] = {
+    "ATTINY85": (
+        "U", "ATtiny85-20PU",
+        [pin(4, "GND", "power_in", "left"),
+         pin(1, "PB5/RESET", "input", "left"),
+         pin(2, "PB3", "bidirectional", "left"),
+         pin(3, "PB4", "bidirectional", "left"),
+         pin(8, "VCC", "power_in", "left"),
+         pin(5, "PB0/SDA", "bidirectional", "right"),
+         pin(6, "PB1/OC1A", "output", "right"),
+         pin(7, "PB2/SCL", "bidirectional", "right")],
+    ),
     "Z80_CPU": (
         "U",
         "Z84C0020PEC",
@@ -147,9 +163,9 @@ SYMBOL_SPECS: dict[str, tuple[str, str, list[PinDef]]] = {
             pin(31, "A15", "input", "left"), pin(32, "VCC", "power_in", "top"),
         ],
     ),
-    "HCT32": (
+    "AHCT32": (
         "U",
-        "SN74HCT32DR",
+        "SN74AHCT32DR",
         [
             pin(1, "1A", "input", "left"), pin(2, "1B", "input", "left"),
             pin(3, "1Y", "output", "right"), pin(4, "2A", "input", "left"),
@@ -198,10 +214,6 @@ SYMBOL_SPECS: dict[str, tuple[str, str, list[PinDef]]] = {
             *[pin(19 - number, f"B{number}", "bidirectional", "right") for number in range(1, 9)],
             pin(19, "OE#", "input", "left"), pin(20, "VCC", "power_in", "top"),
         ],
-    ),
-    "POWER_HEADER": (
-        "J", "EXTERNAL 5V",
-        [pin(1, "+5V", "passive", "left"), pin(2, "GND", "passive", "left")],
     ),
     "LVC244": (
         "U",
@@ -385,6 +397,30 @@ def build_symbol_geometry(symbol_name: str, *, embedded: bool) -> SymbolGeometry
 embedded_geometry = {name: build_symbol_geometry(name, embedded=True) for name in SYMBOL_SPECS}
 library_geometry = {name: build_symbol_geometry(name, embedded=False) for name in SYMBOL_SPECS}
 
+stock_symbols = []
+for library, names in {
+    "Device": ("R_Potentiometer_Trim", "Speaker", "D_Schottky", "R", "C"),
+    "Transistor_BJT": ("Q_NPN_BEC",),
+}.items():
+    path = SYMBOL_DIR / f"{library}.kicad_sym"
+    source = path.read_text(encoding="utf-8")
+    symbols = SymbolLib.from_file(str(path)).symbols
+    for name in names:
+        symbol = next(symbol for symbol in symbols if symbol.entryName == name)
+        symbol.libraryNickname = library
+        sides = {0: "left", 90: "bottom", 180: "right", 270: "top"}
+        pin_positions = {
+            item.number: (item.position.X, item.position.Y, sides[item.position.angle])
+            for unit in symbol.units for item in unit.pins
+        }
+        embedded_geometry[name] = SymbolGeometry(symbol, pin_positions, 3.81, 3.81)
+        # Preserve current KiCad library fields that kiutils cannot round-trip.
+        header = f'(symbol "{name}"'
+        block = re.search(rf'^\t{re.escape(header)}\n.*?^\t\)$', source, re.M | re.S)
+        if block is None:
+            raise ValueError(f"cannot embed {symbol.libId}")
+        stock_symbols.append(block[0].replace(header, f'(symbol "{symbol.libId}"', 1))
+
 
 ROOT_UUID = uid("schematic-root")
 schematic = Schematic(
@@ -399,7 +435,7 @@ schematic = Schematic(
         company="Z80ROMlessSBC",
         comments={1: "Partial-SMT variant of the Rev B schematic; JLC-assembled SMT parts carry LCSC numbers"},
     ),
-    libSymbols=[geometry.symbol for geometry in embedded_geometry.values()],
+    libSymbols=[embedded_geometry[name].symbol for name in SYMBOL_SPECS],
     sheetInstances=[HierarchicalSheetInstance(instancePath="/", page="1")],
 )
 
@@ -420,10 +456,11 @@ def instance_properties(
     footprint: str,
     datasheet: str = "",
     lcsc: str = "",
+    field_x_offset: float = 0,
 ) -> list[Property]:
     return [
-        property_value("Reference", reference, x, y - geometry.half_height - 5.08),
-        property_value("Value", value, x, y + geometry.half_height + 5.08),
+        property_value("Reference", reference, x + field_x_offset, y - geometry.half_height - 5.08),
+        property_value("Value", value, x + field_x_offset, y + geometry.half_height + 5.08),
         property_value("Footprint", footprint, x, y, hide=True),
         property_value("Datasheet", datasheet, x, y, hide=True),
         property_value("Description", description, x, y, hide=True),
@@ -444,6 +481,7 @@ def add_component(
     datasheet: str = "",
     lcsc: str = "",
     assembly: str = "",
+    field_x_offset: float = 0,
 ) -> None:
     if reference in references:
         raise ValueError(f"duplicate reference {reference}")
@@ -458,7 +496,7 @@ def add_component(
 
     symbol_uuid = uid(f"symbol:{reference}")
     schematic.schematicSymbols.append(SchematicSymbol(
-        libraryNickname="Z80SBC",
+        libraryNickname=geometry.symbol.libraryNickname,
         entryName=symbol_name,
         position=pos(x, y, 0),
         unit=1,
@@ -468,7 +506,7 @@ def add_component(
         properties=instance_properties(
             reference, value,
             description or f"Z80ROMlessSBC {value}",
-            x, y, geometry, footprint, datasheet, lcsc,
+            x, y, geometry, footprint, datasheet, lcsc, field_x_offset,
         ),
         pins={
             number: uid(f"pin:{reference}:{number}")
@@ -580,16 +618,16 @@ add_component(
     lcsc="C397875", assembly="jlc",
 )
 
-hct32_nets = {
+ahct32_nets = {
     1: "RD_5V_N", 2: "BOOT_READ_DISABLE_5V", 3: "SRAM_OE_N",
     4: "IORQ_N", 5: "IO_RELEASE", 6: "WAIT_N", 7: "GND",
     8: "DATA_UP_OE_N", 9: "RD_N", 10: "PICO_DATA_UP_OE_N",
     11: None, 12: "GND", 13: "GND", 14: "+5V",
 }
 add_component(
-    "U3", "HCT32", "SN74HCT32DR", 152.4, 330.2, hct32_nets,
+    "U3", "AHCT32", "SN74AHCT32DR", 152.4, 330.2, ahct32_nets,
     footprint="Package_SO:SOIC-14_3.9x8.7mm_P1.27mm",
-    lcsc="C6781", assembly="jlc",
+    lcsc="C7490", assembly="jlc",
 )
 
 ahct244_nets = {
@@ -689,13 +727,6 @@ add_component(
     assembly="hand",
 )
 add_component(
-    "J3", "POWER_HEADER", "EXTERNAL 5V", 50.8, 101.6,
-    {1: "+5V", 2: "GND"},
-    footprint="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
-    description="Optional auxiliary 5V input/probe header: pin 1 +5V, pin 2 GND; shares J1 rail without source isolation, use only one supply at a time; never connect to Pico VBUS",
-    assembly="hand",
-)
-add_component(
     "A2", "SSD1315_OLED", "0.91in SSD1315 128X32 I2C OLED", 1016.0, 254.0,
     {"VCC": "+3V3", "GND": "GND", "SCK": "PICO_GP26", "SDA": "PICO_GP22"},
     footprint="Z80SBC:OLED_SSD1315_38x12mm_Socket",
@@ -712,6 +743,67 @@ add_component(
 add_component("#FLG01", "PWR_FLAG", "PWR_FLAG", 203.2, 50.8, {1: "VSYS"})
 add_component("#FLG02", "PWR_FLAG", "PWR_FLAG", 254.0, 50.8, {1: "+5V"})
 add_component("#FLG03", "PWR_FLAG", "PWR_FLAG", 254.0, 25.4, {1: "GND"})
+
+# Stage 11 sound engine on the OLED bus. The divider carries base drive
+# only. The fixed emitter resistor limits speaker current at every setting.
+add_component(
+    "U11", "ATTINY85", "ATtiny85-20PU", 751.84, 568.96,
+    {1: "SPK_RESET_N", 2: None, 3: None, 4: "GND", 5: "PICO_GP22",
+     6: "SPK_PWM", 7: "PICO_GP26", 8: "+3V3"},
+    footprint="Package_DIP:DIP-8_W7.62mm",
+    description="Stage 11 I2C sound engine at address 0x42; program before fitting",
+    datasheet="https://www.microchip.com/en-us/product/ATtiny85", assembly="hand",
+)
+add_component(
+    "RV1", "R_Potentiometer_Trim", "PVG3A102C01R00", 812.8, 568.96,
+    {1: "GND", 2: "SPK_LEVEL", 3: "SPK_PWM"},
+    footprint="Z80SBC:Potentiometer_Bourns_PVG3A_Vertical",
+    description="Bourns 1k 0.25W sealed top-adjust PWM level divider, 260C reflow; clockwise increases volume",
+    datasheet="https://www.bourns.com/docs/product-datasheets/pvg3.pdf",
+    lcsc="C5791694", assembly="jlc", field_x_offset=-12.7,
+)
+add_component(
+    "Q1", "Q_NPN_BEC", "MMBT3904", 904.24, 568.96,
+    {1: "SPK_BASE", 2: "SPK_EMITTER", 3: "SPK_SW"},
+    footprint="Package_TO_SOT_SMD:SOT-23",
+    description="Speaker driver, NPN with emitter current-limit resistor",
+    lcsc="C20526", assembly="jlc", field_x_offset=15.24,
+)
+add_component(
+    "D2", "D_Schottky", "SS14", 960.12, 614.68, {1: "+3V3", 2: "SPK_SW"},
+    footprint="Diode_SMD:D_SMA", description="Speaker flyback clamp, cathode to +3V3",
+    lcsc="C2480", assembly="jlc",
+)
+add_component(
+    "LS1", "Speaker", "1508 8R 0.5W", 960.12, 568.96,
+    {1: "+3V3", 2: "SPK_SW"},
+    footprint="Z80SBC:Speaker_1508",
+    description="GSPK1508P-8R1W dynamic speaker, 0.5 W rated, 1 W max; 15 mm body, 10 mm pitch",
+    datasheet="https://item.szlcsc.com/49134763.html", assembly="hand",
+)
+for ref, value, x, y, nets, lcsc, role in (
+    (43, "10k", 706.12, 568.96, ("SPK_RESET_N", "+3V3"), "C25804", "ATtiny85 reset pull-up"),
+    (44, "220R", 863.6, 568.96, ("SPK_LEVEL", "SPK_BASE"), "C23345", "Speaker base series resistor"),
+    (45, "10k", 863.6, 614.68, ("SPK_BASE", "GND"), "C25804", "Speaker base pull-down"),
+    (46, "47R", 909.32, 614.68, ("SPK_EMITTER", "GND"), "C105119", "Speaker current limit, 47R 1W"),
+):
+    package = "R_2512_6332Metric" if ref == 46 else "R_0603_1608Metric"
+    add_component(
+        f"R{ref}", "R", value, x, y, {1: nets[0], 2: nets[1]},
+        footprint=f"Resistor_SMD:{package}", description=role, lcsc=lcsc, assembly="jlc",
+        field_x_offset=7.62,
+    )
+for ref, value, x, y, lcsc, role in (
+    (12, "100n", 787.4, 614.68, "C14663", "ATtiny85 VCC bypass"),
+    (13, "100n", 828.04, 614.68, "C14663", "Speaker driver bypass"),
+    (14, "10u", 828.04, 650.24, "C15850", "Speaker driver local bulk"),
+):
+    package = "C_0805_2012Metric" if ref == 14 else "C_0603_1608Metric"
+    add_component(
+        f"C{ref}", "C", value, x, y, {1: "+3V3", 2: "GND"},
+        footprint=f"Capacitor_SMD:{package}", description=role, lcsc=lcsc, assembly="jlc",
+        field_x_offset=7.62,
+    )
 
 
 # Discrete 0603 pull resistors replace the Rev B bussed networks RN1-RN6.
@@ -747,7 +839,7 @@ for index, (net, rail, role) in enumerate(PULL_RESISTORS, start=1):
 CAPACITORS = [
     (1, "100n", "U1 Z80 bypass", "+5V"),
     (2, "100n", "U2 SRAM bypass", "+5V"),
-    (3, "100n", "U3 HCT32 bypass", "+5V"),
+    (3, "100n", "U3 AHCT32 bypass", "+5V"),
     (4, "100n", "U4 AHCT244 bypass", "+5V"),
     (5, "100n", "U7 LVC244 bypass", "+3V3"),
     (6, "100n", "U9 AHCT245 bypass", "+5V"),
@@ -883,7 +975,13 @@ for text, x in (("MEMORY", 152.4), ("CORE", 508.0), ("PERIPHERAL", 863.6)):
     ))
 schematic.texts.extend([
     Text(
-        text="J1: power-only USB-C receptacle (JLC C393939).\\nVBUS -> +5V directly; no regulator, eFuse or OVP.\\nCC1 and CC2 each 5.1k to GND (R41, R42).\\nD+/D-/SBU unconnected; shell to GND.\\nUse a regulated 5V USB supply only.\\nJ3 is auxiliary: only ONE supply at a time.\\nKeep D1 to Pico VSYS; never join Pico VBUS.",
+        text="SPEAKER  |  3.3 V I2C SOUND ENGINE (0x42)\\nProgram U11 before fitting. RV1 sets PWM drive; R46 limits speaker current.\\nThe OLED module supplies the shared bus pull-ups.",
+        position=pos(828.04, 538.48, 0),
+        effects=effects(1.27),
+        uuid=uid("text:speaker-note"),
+    ),
+    Text(
+        text="J1: power-only USB-C receptacle (JLC C393939).\\nVBUS -> +5V directly; no regulator, eFuse or OVP.\\nCC1 and CC2 each 5.1k to GND (R41, R42).\\nD+/D-/SBU unconnected; shell to GND.\\nUse a regulated 5V USB supply only.\\nKeep D1 to Pico VSYS; never join Pico VBUS.",
         position=pos(381.0, 25.4, 0),
         effects=effects(1.27),
         uuid=uid("text:usb-c-power-note"),
@@ -922,12 +1020,13 @@ schematic.texts.extend([
 
 
 required_endpoints = {
-    "+5V": {"J1.A4", "J1.A9", "J1.B4", "J1.B9", "J3.1", "D1.2"},
+    "+5V": {"J1.A4", "J1.A9", "J1.B4", "J1.B9", "D1.2"},
     "VSYS": {"D1.1", "A1.39"},
     "GND": {"J1.A1", "J1.A12", "J1.B1", "J1.B12", "J1.SH", "A1.38", "J2.4", "A2.GND", "R41.2", "R42.2"},
     "USB_CC1": {"J1.A5", "R41.1"},
     "USB_CC2": {"J1.B5", "R42.1"},
-    "+3V3": {"A1.36", "J2.3", "A2.VCC"},
+    "+3V3": {"A1.36", "J2.3", "A2.VCC", "U11.8", "D2.1", "LS1.1", "R43.2",
+              "C12.1", "C13.1", "C14.1"},
     "A0": {"U1.30", "U2.12", "U7.11", "R1.1"},
     "A8": {"U1.38", "U2.27", "R9.1"},
     "D0": {"U1.14", "U2.13", "U9.18", "U10.18"},
@@ -947,8 +1046,14 @@ for net, required in required_endpoints.items():
 for net, required in {
     "PICO_GP8": {"A1.11", "U4.17", "R40.1"},
     "SRAM_A16": {"U4.3", "U2.2"},
-    "PICO_GP22": {"A1.29", "J2.1", "A2.SDA"},
-    "PICO_GP26": {"A1.31", "J2.2", "A2.SCK"},
+    "PICO_GP22": {"A1.29", "J2.1", "A2.SDA", "U11.5"},
+    "PICO_GP26": {"A1.31", "J2.2", "A2.SCK", "U11.7"},
+    "SPK_RESET_N": {"U11.1", "R43.1"},
+    "SPK_PWM": {"U11.6", "RV1.3"},
+    "SPK_LEVEL": {"RV1.2", "R44.1"},
+    "SPK_BASE": {"Q1.1", "R44.2", "R45.1"},
+    "SPK_EMITTER": {"Q1.2", "R46.1"},
+    "SPK_SW": {"Q1.3", "D2.2", "LS1.2"},
     "USB_CC1": {"J1.A5", "R41.1"},
     "USB_CC2": {"J1.B5", "R42.1"},
 }.items():
@@ -984,7 +1089,10 @@ SymbolLib(
     generator="kicad_symbol_editor",
     symbols=[geometry.symbol for geometry in library_geometry.values()],
 ).to_file(str(SYMBOL_PATH))
-schematic.to_file(str(SCHEMATIC_PATH))
+schematic_source = schematic.to_sexpr().replace(
+    "  (lib_symbols\n", "  (lib_symbols\n" + "\n".join(stock_symbols) + "\n", 1,
+)
+SCHEMATIC_PATH.write_text(schematic_source, encoding="utf-8")
 print(f"Wrote {SCHEMATIC_PATH}")
 print(f"Wrote {SYMBOL_PATH}")
 print(f"Wrote {MANIFEST_PATH}")
