@@ -2,7 +2,7 @@
 	(version "E")
 	(design
 		(source "/Users/dave/GitHub/Z80ROMlessSBC/hardware/kicad-smt/z80_romless_sbc_smt.kicad_sch")
-		(date "2026-12-11T19:39:38")
+		(date "2026-12-11T19:53:30")
 		(tool "Eeschema 10.0.8")
 		(sheet
 			(number "1")

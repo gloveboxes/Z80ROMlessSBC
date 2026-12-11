@@ -35,6 +35,12 @@ BOARD_PATH = KICAD_DIR / "z80_romless_sbc_smt.kicad_pcb"
 PROJECT_PATH = KICAD_DIR / "z80_romless_sbc_smt.kicad_pro"
 DSN_PATH = KICAD_DIR / "reports" / "z80_romless_sbc_smt.dsn"
 SESSION_PATH = KICAD_DIR / "reports" / "z80_romless_sbc_smt.ses"
+SCHEMATIC_PATH = KICAD_DIR / "z80_romless_sbc_smt.kicad_sch"
+
+# Must match the schematic title block; check_board enforces it.
+REVISION = "SMT-B"
+DESIGN_DATE = "2026-12-11"
+DESIGNER = "Dave Glover | GitHub @gloveboxes"
 
 CORE_LEFT = 25.0
 SPEAKER_SECTION_WIDTH = 10.5
@@ -2161,7 +2167,11 @@ def build_board(
     for text, x, y in HEADER_PIN_LABELS:
         add_text(board, text, x, y, 0.8, 90)
     add_text(
-        board, "REV SMT-B", TITLE_BACK_POSITION[0] - 2.5,
+        board, f"REV {REVISION} | {DESIGN_DATE}", TITLE_BACK_POSITION[0] - 2.5,
+        TITLE_BACK_POSITION[1], 0.8, 90, layer=pcbnew.B_SilkS,
+    )
+    add_text(
+        board, DESIGNER, TITLE_BACK_POSITION[0] + 2.5,
         TITLE_BACK_POSITION[1], 0.8, 90, layer=pcbnew.B_SilkS,
     )
     # Front name stays visible with the Pico and OLED modules fitted.
@@ -2304,6 +2314,10 @@ def check_board(
     footprint_root: Path,
 ) -> None:
     check_stackup(board_path)
+    schematic = SCHEMATIC_PATH.read_text(encoding="utf-8")
+    if f'(rev "{REVISION}")' not in schematic or \
+            f'(date "{DESIGN_DATE}")' not in schematic:
+        raise SystemExit("PCB revision/date differ from the schematic title block")
     board = pcbnew.LoadBoard(str(board_path))
     check_3d_models(board)
     if not close_mm(board.GetDesignSettings().GetBoardThickness(), 1.6):

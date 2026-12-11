@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "date": "2026-12-11T19:39:52",
+    "date": "2026-12-11T19:53:45",
     "generator": "KiCad 10.0.8",
     "project": "z80_romless_sbc_smt",
     "board_name": "z80_romless_sbc_smt"
@@ -73,8 +73,8 @@
     {
       "count": 48,
       "shape": "Round",
-      "x_size": "1.0000 mm",
-      "y_size": "1.0000 mm",
+      "x_size": "0.8000 mm",
+      "y_size": "0.8000 mm",
       "plated": true,
       "source": "Pad",
       "start_layer": "F.Cu",
@@ -83,8 +83,8 @@
     {
       "count": 48,
       "shape": "Round",
-      "x_size": "0.8000 mm",
-      "y_size": "0.8000 mm",
+      "x_size": "1.0000 mm",
+      "y_size": "1.0000 mm",
       "plated": true,
       "source": "Pad",
       "start_layer": "F.Cu",
