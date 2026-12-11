@@ -6,7 +6,10 @@
 enum {
   Z80_CHAT_REQUEST_MAX = 8192,
   Z80_CHAT_RESPONSE_BYTES = 4096,
+  /* FAILED replaces EOF once error text is drained: the turn did not
+   * complete and the text is a diagnostic, not an assistant reply. */
   Z80_CHAT_EOF = 0, Z80_CHAT_WAITING = 1, Z80_CHAT_DATA_READY = 2,
+  Z80_CHAT_FAILED = 3,
 };
 
 typedef struct {

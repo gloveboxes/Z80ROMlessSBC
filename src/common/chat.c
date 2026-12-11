@@ -130,7 +130,9 @@ static bool load_settings(void) {
 static uint8_t status(void) {
   if (count || error_text[error_position])
     return Z80_CHAT_DATA_READY;
-  return active ? Z80_CHAT_WAITING : Z80_CHAT_EOF;
+  if (active)
+    return Z80_CHAT_WAITING;
+  return error_text[0] ? Z80_CHAT_FAILED : Z80_CHAT_EOF;
 }
 
 io_service_error_t z80_chat_service(const uint8_t *data, size_t length,

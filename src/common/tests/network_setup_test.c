@@ -222,6 +222,28 @@ int main(void) {
   type("3\r\n");
   finish();
   expect_value("CHAT_PROVIDER", "ollama");
+  type("3192.0.2.30\r\n");
+  finish();
+  expect_value("CHAT_ENDPOINT", "http://192.0.2.30:11434/v1/chat/completions");
+  assert(strstr(output, "Endpoint: http://192.0.2.30:11434/v1/"));
+  output_length = 0;
+  type("3");
+  assert(strstr(output, "Ollama server IP address") &&
+         strstr(output, "[192.0.2.30]: "));
+  type("\r\n");
+  finish();
+  expect_value("CHAT_ENDPOINT", "http://192.0.2.30:11434/v1/chat/completions");
+  type("3ollama.local:8080\r\n");
+  finish();
+  expect_value("CHAT_ENDPOINT", "http://ollama.local:8080/v1/chat/completions");
+  type("3bad host\r");
+  assert(step == SETUP_EDITING);
+  type("https://192.0.2.31/api/v1/chat/completions\r\n");
+  finish();
+  expect_value("CHAT_ENDPOINT", "https://192.0.2.31/api/v1/chat/completions");
+  type("2192.0.2.32\r");
+  assert(step == SETUP_EDITING);
+  type("\x1b");
   type("4phi4-mini:3.8b\r\n");
   finish();
   type("50\r1024\r\n");

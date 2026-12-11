@@ -209,7 +209,7 @@ static void print_menu(void) {
   case MENU_CHAT:
     printf("  1 - configure OpenAI\n"
            "  2 - configure OpenAI-compatible endpoint\n"
-           "  3 - configure Ollama (OpenAI-compatible /v1/chat/completions)\n"
+           "  3 - configure Ollama (server IP address)\n"
            "  4 - configure model\n  5 - configure maximum tokens\n"
            "  6 - configure temperature\n"
            "  7 - configure thinking (false, true, default)\n"
@@ -333,24 +333,77 @@ void z80_network_setup_usb_service(bool connected, bool running) {
   }
 }
 
+static bool ollama_edit(void) {
+  return edit_fields[0] == PROVIDER && !strcmp(editing[0], "ollama");
+}
+
+/* Ollama always serves /v1/chat/completions, by default on port 11434, so
+ * a bare host or host:port is expanded to the full URL. */
+static const char *ollama_endpoint(const char *text) {
+  static char url[sizeof(line) + 48];
+  if (!ollama_edit() || !*text || !strcmp(text, "-") || strchr(text, '/'))
+    return text;
+  int length = snprintf(url, sizeof(url), "http://%s%s/v1/chat/completions",
+                        text, strchr(text, ':') ? "" : ":11434");
+  if (length < 0 || (size_t)length >= sizeof(url))
+    line_overflow = true;
+  return url;
+}
+
+/* Shows a saved Ollama URL as the address that was typed for it. */
+static const char *ollama_address(const char *url, char *address) {
+  static const char prefix[] = "http://", path[] = "/v1/chat/completions",
+                    port[] = ":11434";
+  size_t length = strlen(url);
+  if (strncmp(url, prefix, sizeof(prefix) - 1) ||
+      length < sizeof(prefix) - 1 + sizeof(path) - 1 ||
+      strcmp(url + length - (sizeof(path) - 1), path))
+    return url;
+  length -= sizeof(prefix) - 1 + sizeof(path) - 1;
+  memcpy(address, url + sizeof(prefix) - 1, length);
+  address[length] = '\0';
+  if (strchr(address, '/'))
+    return url;
+  if (length > sizeof(port) - 1 &&
+      !strcmp(address + length - (sizeof(port) - 1), port))
+    address[length - (sizeof(port) - 1)] = '\0';
+  return address;
+}
+
 static void prompt(void) {
   memset(line, 0, sizeof(line));
   line_length = 0;
   line_overflow = false;
   unsigned field = edit_fields[edit_position];
+  if (field == ENDPOINT && ollama_edit()) {
+    char address[256];
+    printf("\nOllama server IP address (port 11434; IP:PORT for another) "
+           "[%s]: ",
+           values[field][0] ? ollama_address(values[field], address)
+                            : "not set");
+    return;
+  }
+  if (field == ENDPOINT)
+    printf("\nExample: http://192.168.1.50:1234/v1/chat/completions\n");
   printf("\n%s [%s]: ", fields[field].label,
          !values[field][0]      ? "not set"
          : fields[field].secret ? "set; hidden"
                                 : values[field]);
 }
 
-static void begin_edit(unsigned first, unsigned count, unsigned position) {
+static void begin_edit(unsigned first, unsigned count, unsigned position,
+                       const char *provider) {
   clear_edit();
   edit_count = count;
   edit_position = position;
   for (unsigned i = 0; i < count; ++i) {
     edit_fields[i] = first + i;
     strcpy(editing[i], values[first + i]);
+  }
+  if (provider) {
+    strcpy(editing[0], provider);
+    if (!strcmp(provider, "openai"))
+      editing[1][0] = '\0';
   }
   step = SETUP_EDITING;
   printf("\nEnter keeps the current value; '-' clears it "
@@ -392,33 +445,31 @@ static void menu_command(int command) {
   } else if (menu == MENU_MAIN && command >= '1' && command <= '5') {
     menu = (unsigned)(command - '0');
   } else if (menu == MENU_WIFI && command == 'C') {
-    begin_edit(SSID, 2, 0);
+    begin_edit(SSID, 2, 0, NULL);
     return;
   } else if ((menu == MENU_WIFI || menu == MENU_FS) && command == 'U') {
-    begin_edit(menu == MENU_WIFI ? SSID : SERVER, menu == MENU_WIFI ? 2 : 1, 0);
+    begin_edit(menu == MENU_WIFI ? SSID : SERVER, menu == MENU_WIFI ? 2 : 1, 0,
+               NULL);
     memset(editing, 0, sizeof(editing));
     save_edits();
     return;
   } else if (menu == MENU_FS && command == 'C') {
-    begin_edit(SERVER, 1, 0);
+    begin_edit(SERVER, 1, 0, NULL);
     return;
   } else if (menu == MENU_CHAT && command >= '1' && command <= '3') {
-    begin_edit(PROVIDER, command == '1' ? 3 : 2, command == '1' ? 2 : 1);
-    strcpy(editing[0], command == '1'   ? "openai"
-                       : command == '2' ? "compatible"
-                                        : "ollama");
-    if (command == '1') {
-      editing[1][0] = '\0';
-    }
+    begin_edit(PROVIDER, command == '1' ? 3 : 2, command == '1' ? 2 : 1,
+               command == '1'   ? "openai"
+               : command == '2' ? "compatible"
+                                : "ollama");
     return;
   } else if (menu == MENU_CHAT && command >= '4' && command <= '7') {
-    begin_edit(MODEL + (unsigned)(command - '4'), 1, 0);
+    begin_edit(MODEL + (unsigned)(command - '4'), 1, 0, NULL);
     return;
   } else if (menu == MENU_WEATHER && (command == 'C' || command == '1')) {
-    begin_edit(WEATHER_KEY, 3, 0);
+    begin_edit(WEATHER_KEY, 3, 0, NULL);
     return;
   } else if (menu == MENU_TIME && command == 'C') {
-    begin_edit(TIMEZONE, 1, 0);
+    begin_edit(TIMEZONE, 1, 0, NULL);
     return;
   } else if (command != '\r' && command != '\n') {
     printf("\n[config] Unknown command.\n");
@@ -452,6 +503,7 @@ bool z80_network_setup_input(uint8_t value) {
   if (value == '\r' || value == '\n') {
     const char *candidate = !line_length         ? editing[edit_position]
                             : !strcmp(line, "-") ? ""
+                            : field == ENDPOINT  ? ollama_endpoint(line)
                                                  : line;
     if (line_overflow || !valid_value(field, candidate)) {
       printf("\n[config] Invalid value or length (maximum %u bytes); retry.\n",
@@ -461,6 +513,8 @@ bool z80_network_setup_input(uint8_t value) {
     }
     if (*line)
       strcpy(editing[edit_position], candidate);
+    if (*line && candidate != line && *candidate)
+      printf("\n[config] Endpoint: %s", candidate);
     if (++edit_position == edit_count) {
       if (edit_fields[0] == PROVIDER && strcmp(editing[0], "openai") &&
           !editing[1][0]) {

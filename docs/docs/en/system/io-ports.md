@@ -262,8 +262,13 @@ All requests use group `0x50` through shared ports 2/3/4:
 | `[1, json_bytes...]` | Append 1-2047 bytes; COMPLETE, or explicit CAPACITY/BUSY/invalid-input error |
 | `[2]` | Cancel the connection and clear queued response/error text; COMPLETE; assembled request is retained |
 | `[3]` | Submit the assembled request asynchronously; COMPLETE, or BUSY/empty-request error |
-| `[4]` | One status byte: `0` EOF, `1` WAITING, `2` DATA_READY |
+| `[4]` | One status byte: `0` EOF, `1` WAITING, `2` DATA_READY, `3` FAILED |
 | `[5, maximum_u16]` | `[status, count_u16, text_bytes...]`, with status **after** removing the returned bytes |
+
+Errors are returned as `\nChat: <message>\n` text, after which the status is
+FAILED instead of EOF. CHATC11 shows the text but keeps neither it nor the
+unanswered user message in its history, so diagnostics never become model
+context.
 
 `maximum` is 1-2045, bounded by the 2048-byte service payload. CHATC11 requests
 256 bytes at a time and appends JSON in 2047-byte pieces. The assembled request

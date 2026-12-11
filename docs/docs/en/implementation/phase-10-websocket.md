@@ -119,7 +119,7 @@ Passwords and API keys are hidden during entry and masked on display.
     - **Saving:** each key is atomic, but a multi-field edit is not. After a failed save, reopen setup and retry affected fields. Unrelated keys are preserved.
     - **Disconnect:** unsaved edits are discarded; saved edits still require reboot when exiting setup. Viewing settings does not count as a change.
     - **ENV:** values are stored literally. Network ENV edits apply on reboot or setup reload; saved Wi-Fi edits can reconnect immediately.
-    - **Chat:** custom/Ollama endpoints need scheme, host and path, for example `http://192.168.1.26:11434/v1/chat/completions`. Only OpenAI receives `CHAT_OPENAI_KEY`; custom-provider authentication is unsupported. Model/options are consumed by the CP/M application. See [CHAT configuration](../system/io-ports.md#chat-application-openai-and-ollama).
+    - **Chat:** for Ollama, enter just the host or IPv4 address (optionally `:PORT`); the shell saves `http://HOST:11434/v1/chat/completions`. Compatible endpoints need scheme, host and path, for example `http://192.168.1.26:1234/v1/chat/completions`. Only OpenAI receives `CHAT_OPENAI_KEY`; custom-provider authentication is unsupported. Model/options are consumed by the CP/M application. See [CHAT configuration](../system/io-ports.md#chat-application-openai-and-ollama).
     - **Weather:** location can be `Sydney,AU` or `lat=-33.8&lon=151.2`; units are `metric`, `imperial` or `standard`.
     - **Timezone:** empty means UTC; `AEST-10AEDT,M10.1.0,M4.1.0/3` includes daylight saving. Use `TZ`, not `UTC_OFFSET`.
 
@@ -371,7 +371,7 @@ audible playback and Z80 wait latency require bench validation.
 | --- | --- | --- |
 | Wi-Fi | `WIFI_SSID`, `WIFI_PASSWORD` | Network name and password; empty password selects an open network |
 | Remote filesystem | `FS_SERVER` | Server IPv4 address; stored only, remote file access is not implemented |
-| Chat connection | `CHAT_PROVIDER`, `CHAT_ENDPOINT`, `CHAT_OPENAI_KEY` | `openai`, `compatible` or `ollama`; full URL for custom/local providers; API key for OpenAI only |
+| Chat connection | `CHAT_PROVIDER`, `CHAT_ENDPOINT`, `CHAT_OPENAI_KEY` | `openai`, `compatible` or `ollama`; full URL for compatible providers, or host/IPv4 for Ollama; API key for OpenAI only |
 | Chat options | `CHAT_MODEL`, `CHAT_MAX_TOKENS`, `CHAT_TEMPERATURE` | Model name, positive token limit and temperature `0`-`2` |
 | Chat thinking | `CHAT_THINK` | Chat menu **7**: `false` (off), `true` (on/medium) or `default` (server choice); CHAT 1.7-c11 compatible/Ollama requests only |
 | Weather | `OWM_KEY`, `OWM_LOCATION`, `OWM_UNITS` | API key, city/country or coordinates, and `metric` (default), `imperial` or `standard` |

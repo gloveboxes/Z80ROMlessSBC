@@ -213,6 +213,7 @@ static void expect_error(const char *text) {
   service();
   assert(!z80_chat_active() && !client && !pending);
   assert(drain().find(text) != std::string::npos);
+  assert(test_reply.data[0] == Z80_CHAT_FAILED);
 }
 static const std::string test_headers =
     "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n";
@@ -250,6 +251,7 @@ int main() {
   assert(drain() == "Hello\n");
   fragment("data: [DONE]\n\n");
   assert(!z80_chat_active() && !client && test_locks == 0);
+  assert(drain().empty() && test_reply.data[0] == Z80_CHAT_EOF);
 
   /* Stop consuming CP/M output while more chains arrive: every chain is
    * accepted and queued (altcp_tls would never redeliver a refused final
@@ -286,6 +288,7 @@ int main() {
   text = drain();
   assert(text.find(std::string(2048, 'x') + std::string(2048, 'y')) == 0);
   assert(text.substr(4096) == "\nChat: HTTP stream timed out (120 seconds)\n");
+  assert(test_reply.data[0] == Z80_CHAT_FAILED);
   assert(!z80_chat_active() && !client);
 
   request();
@@ -468,5 +471,16 @@ int main() {
   assert(z80_chat_active());
   operation(2);
   assert(test_locks == 0);
+
+  /* A failed turn ends FAILED, not EOF, so CHATC11 keeps it out of history;
+   * the next turn starts clean. */
+  z80_chat_network_poll(false, 7);
+  request();
+  assert(drain() == "\nChat: Wi-Fi unavailable\n");
+  assert(test_reply.data[0] == Z80_CHAT_FAILED);
+  operation(2);
+  operation(4);
+  assert(test_reply.data[0] == Z80_CHAT_EOF);
+  z80_chat_network_poll(true, 7);
   puts("PASS: actual CHAT worker/HTTP client, bounded writes, TCP backpressure, cancellation and TLS lifecycle");
 }
