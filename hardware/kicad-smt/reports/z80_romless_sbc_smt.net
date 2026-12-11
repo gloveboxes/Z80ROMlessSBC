@@ -2,7 +2,7 @@
 	(version "E")
 	(design
 		(source "/Users/dave/GitHub/Z80ROMlessSBC/hardware/kicad-smt/z80_romless_sbc_smt.kicad_sch")
-		(date "2026-12-11T19:24:33")
+		(date "2026-12-11T19:39:38")
 		(tool "Eeschema 10.0.8")
 		(sheet
 			(number "1")
@@ -11,8 +11,8 @@
 			(title_block
 				(title "Z80ROMlessSBC - Partial-SMT JLCPCB Assembly Variant")
 				(company "Z80ROMlessSBC")
-				(rev "SMT-A")
-				(date "2026-11-05")
+				(rev "SMT-B")
+				(date "2026-12-11")
 				(source "z80_romless_sbc_smt.kicad_sch")
 				(comment
 					(number "1")

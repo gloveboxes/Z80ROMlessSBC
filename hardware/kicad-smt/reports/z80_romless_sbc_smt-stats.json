@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "date": "2026-12-11T19:24:47",
+    "date": "2026-12-11T19:39:52",
     "generator": "KiCad 10.0.8",
     "project": "z80_romless_sbc_smt",
     "board_name": "z80_romless_sbc_smt"
@@ -73,8 +73,8 @@
     {
       "count": 48,
       "shape": "Round",
-      "x_size": "0.8000 mm",
-      "y_size": "0.8000 mm",
+      "x_size": "1.0000 mm",
+      "y_size": "1.0000 mm",
       "plated": true,
       "source": "Pad",
       "start_layer": "F.Cu",
@@ -83,8 +83,8 @@
     {
       "count": 48,
       "shape": "Round",
-      "x_size": "1.0000 mm",
-      "y_size": "1.0000 mm",
+      "x_size": "0.8000 mm",
+      "y_size": "0.8000 mm",
       "plated": true,
       "source": "Pad",
       "start_layer": "F.Cu",
@@ -96,16 +96,6 @@
       "x_size": "2.7000 mm",
       "y_size": "2.7000 mm",
       "plated": false,
-      "source": "Pad",
-      "start_layer": "F.Cu",
-      "stop_layer": "B.Cu"
-    },
-    {
-      "count": 2,
-      "shape": "Round",
-      "x_size": "1.2000 mm",
-      "y_size": "1.2000 mm",
-      "plated": true,
       "source": "Pad",
       "start_layer": "F.Cu",
       "stop_layer": "B.Cu"
@@ -135,6 +125,16 @@
       "shape": "Slot",
       "x_size": "0.8500 mm",
       "y_size": "1.7500 mm",
+      "plated": true,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 2,
+      "shape": "Round",
+      "x_size": "1.2000 mm",
+      "y_size": "1.2000 mm",
       "plated": true,
       "source": "Pad",
       "start_layer": "F.Cu",

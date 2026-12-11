@@ -6,8 +6,8 @@
 	(paper "A0")
 	(title_block
 		(title "Z80ROMlessSBC - Partial-SMT JLCPCB Assembly Variant")
-		(date "2026-11-05")
-		(rev "SMT-A")
+		(date "2026-12-11")
+		(rev "SMT-B")
 		(company "Z80ROMlessSBC")
 		(comment 1 "Partial-SMT variant of the Rev B schematic; JLC-assembled SMT parts carry LCSC numbers")
 	)

@@ -2161,7 +2161,7 @@ def build_board(
     for text, x, y in HEADER_PIN_LABELS:
         add_text(board, text, x, y, 0.8, 90)
     add_text(
-        board, "REV SMT-A", TITLE_BACK_POSITION[0] - 2.5,
+        board, "REV SMT-B", TITLE_BACK_POSITION[0] - 2.5,
         TITLE_BACK_POSITION[1], 0.8, 90, layer=pcbnew.B_SilkS,
     )
     # Front name stays visible with the Pico and OLED modules fitted.

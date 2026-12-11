@@ -430,8 +430,8 @@ schematic = Schematic(
     paper=PageSettings(paperSize="A0"),
     titleBlock=TitleBlock(
         title="Z80ROMlessSBC - Partial-SMT JLCPCB Assembly Variant",
-        date="2026-11-05",
-        revision="SMT-A",
+        date="2026-12-11",
+        revision="SMT-B",
         company="Z80ROMlessSBC",
         comments={1: "Partial-SMT variant of the Rev B schematic; JLC-assembled SMT parts carry LCSC numbers"},
     ),
