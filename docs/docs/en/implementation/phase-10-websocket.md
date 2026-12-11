@@ -98,7 +98,7 @@ you can edit from CP/M with **`C:ENV`**.
 | --- | --- |
 | **1 - Wi-Fi** | **C** sets SSID/password; **U** clears them |
 | **2 - Remote filesystem** | Stores `FS_SERVER` only; remote file access is not implemented or required for Wi-Fi |
-| **3 - Chat** | **1** OpenAI, **2** compatible endpoint, **3** Ollama; **4-6** model, token limit and temperature; **7** thinking |
+| **3 - Ollama chat** | Wizard: server IPv4 address, model picked from the server's list, token limit and temperature |
 | **4 - OpenWeatherMap** | **C** sets API key, location and units |
 | **5 - Timezone** | **C** sets POSIX `TZ`; for example, `AEST-10` means UTC+10 |
 
@@ -119,7 +119,7 @@ Passwords and API keys are hidden during entry and masked on display.
     - **Saving:** each key is atomic, but a multi-field edit is not. After a failed save, reopen setup and retry affected fields. Unrelated keys are preserved.
     - **Disconnect:** unsaved edits are discarded; saved edits still require reboot when exiting setup. Viewing settings does not count as a change.
     - **ENV:** values are stored literally. Network ENV edits apply on reboot or setup reload; saved Wi-Fi edits can reconnect immediately.
-    - **Chat:** for Ollama, enter just the host or IPv4 address (optionally `:PORT`); the shell saves `http://HOST:11434/v1/chat/completions`. Compatible endpoints need scheme, host and path, for example `http://192.168.1.26:1234/v1/chat/completions`. Only OpenAI receives `CHAT_OPENAI_KEY`; custom-provider authentication is unsupported. Model/options are consumed by the CP/M application. See [CHAT configuration](../system/io-ports.md#chat-application-openai-and-ollama).
+    - **Chat:** enter the Ollama server's IPv4 address (port 11434); the wizard then lists its models. Saving chat settings needs no reboot. See [CHAT configuration](../system/io-ports.md#chat-application-ollama).
     - **Weather:** location can be `Sydney,AU` or `lat=-33.8&lon=151.2`; units are `metric`, `imperial` or `standard`.
     - **Timezone:** empty means UTC; `AEST-10AEDT,M10.1.0,M4.1.0/3` includes daylight saving. Use `TZ`, not `UTC_OFFSET`.
 
@@ -371,9 +371,7 @@ audible playback and Z80 wait latency require bench validation.
 | --- | --- | --- |
 | Wi-Fi | `WIFI_SSID`, `WIFI_PASSWORD` | Network name and password; empty password selects an open network |
 | Remote filesystem | `FS_SERVER` | Server IPv4 address; stored only, remote file access is not implemented |
-| Chat connection | `CHAT_PROVIDER`, `CHAT_ENDPOINT`, `CHAT_OPENAI_KEY` | `openai`, `compatible` or `ollama`; full URL for compatible providers, or host/IPv4 for Ollama; API key for OpenAI only |
-| Chat options | `CHAT_MODEL`, `CHAT_MAX_TOKENS`, `CHAT_TEMPERATURE` | Model name, positive token limit and temperature `0`-`2` |
-| Chat thinking | `CHAT_THINK` | Chat menu **7**: `false` (off), `true` (on/medium) or `default` (server choice); CHAT 1.7-c11 compatible/Ollama requests only |
+| Ollama chat | `CHAT_SERVER_IP`, `CHAT_MODEL`, `CHAT_MAX_TOKENS`, `CHAT_TEMPERATURE` | Server IPv4 address, model name, positive token limit and temperature `0`-`2` or `default` |
 | Weather | `OWM_KEY`, `OWM_LOCATION`, `OWM_UNITS` | API key, city/country or coordinates, and `metric` (default), `imperial` or `standard` |
 | Local time | `TZ` | [POSIX timezone string](#network-time-and-clock-services); empty means UTC |
 
@@ -399,10 +397,10 @@ and timezone rules.
 - **USB menu:** exiting after saved changes safely reboots; save CP/M work first.
 - **C:ENV Wi-Fi settings:** reboot or reload the configuration shell.
 - **C:ENV timezone/weather:** timezone applies on the next request; weather reloads on the ENV commit, without reboot.
-- **C:ENV chat settings:** provider/endpoint/key and CHAT 1.7-c11 thinking settings apply on the next request/turn; restart CHAT after changing model, token limit or temperature.
+- **Chat settings:** `CHAT_SERVER_IP` applies on the next request; restart CHAT after changing model, token limit or temperature.
 
 Weather needs Wi-Fi and synchronized time; missing settings do not stop CP/M.
-For service-specific setup and errors, see [chat](../system/io-ports.md#chat-application-openai-and-ollama),
+For service-specific setup and errors, see [chat](../system/io-ports.md#chat-application-ollama),
 [weather](../system/io-ports.md#openweathermap-weather) and the
 [ENV command reference](../system/io-ports.md#persistent-environment-api).
 
@@ -459,7 +457,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     | `network_runtime.cpp` | Wi-Fi lifecycle, CYW43 polling, IPv4 publication and SNTP; no terminal queues |
     | `web_terminal.cpp` | HTTP/WebSocket sessions, heartbeat and flow control; no Wi-Fi configuration |
     | `network_services.c` | Schedules network, weather and chat services |
-    | `chat.c`, `chat_stream.c`, `chat_network.cpp` | Bounded chat ABI, HTTP/SSE parsing and asynchronous DNS/TCP/TLS; core boundary is the service mailbox |
+    | `chat.c`, `chat_stream.c`, `chat_network.cpp` | Bounded chat ABI, Ollama model listing, HTTP/SSE parsing and asynchronous TCP; core boundary is the service mailbox |
     | `terminal_queue.c` | Transport-neutral queues and ownership |
     | `usb_console.c` | Core-1 USB/alarm initialization and bounded stdout routing |
 

@@ -6,46 +6,26 @@
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 #include "lwip/altcp_tcp.h"
-#include "lwip/altcp_tls.h"
-#include "lwip/dns.h"
-#include "mbedtls/ssl.h"
-#include "mbedtls/platform_util.h"
-#include "chat_ca.h"
+#include "lwip/ip_addr.h"
 
 extern "C" {
 #include "../common/chat.h"
-#include "z80sbc/network_time.h"
 }
 
 namespace {
-constexpr uint32_t TIMEOUT_MS = 120000;
 constexpr size_t WORK_BYTES = 512;
 /* Unconsumed data is bounded by the TCP window (12 * MSS); this guard keeps
  * the chained pbuf's u16 tot_len valid. */
 constexpr size_t RECEIVE_MAX = 32768;
-altcp_tls_config *tls_config;
 altcp_pcb *client;
 pbuf *pending;
-const z80_chat_endpoint_t *endpoint;
-const char *body;
-size_t body_length, body_sent, header_length, header_sent;
-char header[768];
-uint32_t generation;
-bool initialized, active, handshake_ready, remote_closed;
+const char *header, *body;
+size_t header_length, header_sent, body_length, body_sent;
+uint32_t generation, timeout_seconds;
+bool initialized, active, connected_ready, remote_closed;
 const char *failure;
 absolute_time_t deadline;
-/* The last HTTPS session; resuming it skips certificate checks and ECDHE. */
-altcp_tls_session tls_session;
-bool tls_session_ready;
-char tls_session_host[sizeof(z80_chat_endpoint_t::host)];
-uint16_t tls_session_port;
-
-void forget_session() {
-  if (tls_session_ready)
-    altcp_tls_free_session(&tls_session);
-  altcp_tls_init_session(&tls_session);
-  tls_session_ready = false;
-}
+char timeout_text[48];
 
 void release_client() {
   altcp_pcb *pcb = client;
@@ -63,7 +43,6 @@ void release_client() {
     pbuf_free(pending);
     pending = nullptr;
   }
-  mbedtls_platform_zeroize(header, sizeof(header));
 }
 
 bool current(void *arg) {
@@ -74,13 +53,11 @@ void socket_error(void *arg, err_t) {
   if (!current(arg))
     return;
   client = nullptr;
-  if (!handshake_ready)
-    forget_session();
-  failure = "DNS/TCP/TLS connection failed";
+  failure = "Cannot connect to the Ollama server";
 }
 
 void send_request() {
-  if (!handshake_ready || failure)
+  if (!connected_ready || failure)
     return;
   const char *data = header_sent < header_length ? header + header_sent : body + body_sent;
   size_t remaining = header_sent < header_length ? header_length - header_sent :
@@ -105,21 +82,10 @@ void send_request() {
 err_t connected(void *arg, altcp_pcb *pcb, err_t error) {
   if (!current(arg) || pcb != client)
     return ERR_OK;
-  if (error != ERR_OK) {
-    forget_session();
-    failure = "TCP/TLS connection failed";
-    return ERR_OK;
-  }
-  if (endpoint->https) {
-    tls_session_ready = altcp_tls_get_session(pcb, &tls_session) == ERR_OK;
-    if (tls_session_ready) {
-      strcpy(tls_session_host, endpoint->host);
-      tls_session_port = endpoint->port;
-    } else {
-      forget_session();
-    }
-  }
-  handshake_ready = true;
+  if (error != ERR_OK)
+    failure = "Cannot connect to the Ollama server";
+  else
+    connected_ready = true;
   return ERR_OK;
 }
 
@@ -145,45 +111,13 @@ err_t receive(void *arg, altcp_pcb *pcb, pbuf *data, err_t error) {
     failure = "HTTP receive backlog exceeds 32768 bytes";
     return ERR_OK;
   }
-  /* Never refuse a chain: altcp_tls redelivers refused data only when more
-   * ciphertext decrypts, so a refused final segment would stall forever.
-   * TCP credit is returned only as the parser consumes bytes. */
+  /* Keep every chain; TCP credit is returned only as the parser consumes. */
   if (pending) {
     pbuf_cat(pending, data);
     return ERR_OK;
   }
   pending = data;
   return ERR_OK;
-}
-
-void resolved(const char *, const ip_addr_t *address, void *arg) {
-  if (!current(arg) || failure || !z80_chat_active())
-    return;
-  if (!address) {
-    failure = "DNS lookup failed";
-    return;
-  }
-  client = endpoint->https ? altcp_tls_new(tls_config, IPADDR_TYPE_V4) :
-                             altcp_tcp_new_ip_type(IPADDR_TYPE_V4);
-  if (!client) {
-    failure = "TCP/TLS allocation failed";
-    return;
-  }
-  if (endpoint->https) {
-    auto *ssl = static_cast<mbedtls_ssl_context *>(altcp_tls_context(client));
-    if (!ssl || mbedtls_ssl_set_hostname(ssl, endpoint->host) != 0) {
-      failure = "TLS hostname verification setup failed";
-      return;
-    }
-    if (tls_session_ready && tls_session_port == endpoint->port &&
-        strcmp(tls_session_host, endpoint->host) == 0)
-      altcp_tls_set_session(client, &tls_session);
-  }
-  altcp_arg(client, arg);
-  altcp_recv(client, receive);
-  altcp_err(client, socket_error);
-  if (altcp_connect(client, address, endpoint->port, connected) != ERR_OK)
-    failure = "TCP connection start failed";
 }
 
 void cancel() {
@@ -194,42 +128,33 @@ void cancel() {
   cyw43_arch_lwip_end();
 }
 
-bool start(const z80_chat_endpoint_t *target, const char *json, size_t length) {
+bool start(const char *address, const char *request_header, size_t request_header_length,
+           const char *request_body, size_t request_body_length, uint32_t timeout_ms) {
   cancel();
-  endpoint = target;
-  body = json;
-  body_length = length;
-  body_sent = header_sent = 0;
-  failure = nullptr;
-  remote_closed = handshake_ready = false;
-  int used = snprintf(header, sizeof(header),
-      "POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\n"
-      "Accept: text/event-stream\r\nAccept-Encoding: identity\r\n"
-      "Connection: close\r\nContent-Length: %u\r\n%s%s%s\r\n",
-      target->path, target->authority, static_cast<unsigned>(length),
-      target->key[0] ? "Authorization: Bearer " : "", target->key,
-      target->key[0] ? "\r\n" : "");
-  if (used <= 0 || static_cast<size_t>(used) >= sizeof(header))
+  ip_addr_t ip;
+  if (!ipaddr_aton(address, &ip))
     return false;
-  header_length = static_cast<size_t>(used);
+  header = request_header;
+  header_length = request_header_length;
+  body = request_body;
+  body_length = request_body_length;
+  header_sent = body_sent = 0;
+  failure = nullptr;
+  remote_closed = connected_ready = false;
+  timeout_seconds = timeout_ms / 1000;
   active = true;
-  deadline = make_timeout_time_ms(TIMEOUT_MS);
-  if (target->https && !z80_network_time(nullptr)) {
-    failure = "TLS needs synchronized SNTP time";
-    return true;
-  }
+  deadline = make_timeout_time_ms(timeout_ms);
   cyw43_arch_lwip_begin();
-  if (target->https && !tls_config)
-    tls_config = altcp_tls_create_config_client(
-        reinterpret_cast<const u8_t *>(CHAT_CA), sizeof(CHAT_CA));
-  if (target->https && !tls_config) {
-    failure = "TLS trust configuration failed";
+  client = altcp_tcp_new_ip_type(IPADDR_TYPE_V4);
+  if (!client) {
+    failure = "TCP allocation failed";
   } else {
-    ip_addr_t address;
     void *token = reinterpret_cast<void *>(static_cast<uintptr_t>(generation));
-    err_t result = dns_gethostbyname(target->host, &address, resolved, token);
-    if (result == ERR_OK) resolved(target->host, &address, token);
-    else if (result != ERR_INPROGRESS) failure = "DNS lookup start failed";
+    altcp_arg(client, token);
+    altcp_recv(client, receive);
+    altcp_err(client, socket_error);
+    if (altcp_connect(client, &ip, Z80_CHAT_PORT, connected) != ERR_OK)
+      failure = "TCP connection start failed";
   }
   cyw43_arch_lwip_end();
   return true;
@@ -239,15 +164,18 @@ bool start(const z80_chat_endpoint_t *target, const char *json, size_t length) {
 extern "C" void z80_chat_network_service(bool online, uint32_t network_generation) {
   if (!initialized) {
     z80_chat_init(start, cancel);
-    altcp_tls_init_session(&tls_session);
     initialized = true;
   }
   z80_chat_network_poll(online, network_generation);
   if (!active)
     return;
   cyw43_arch_lwip_begin();
-  if (z80_chat_active() && !failure && time_reached(deadline))
-    failure = "HTTP stream timed out (120 seconds)";
+  if (z80_chat_active() && !failure && time_reached(deadline)) {
+    snprintf(timeout_text, sizeof(timeout_text),
+             "Ollama server timed out (%u seconds)",
+             static_cast<unsigned>(timeout_seconds));
+    failure = timeout_text;
+  }
   if (z80_chat_active() && !failure && client)
     send_request();
   if (z80_chat_active() && !failure && pending) {
@@ -265,7 +193,7 @@ extern "C" void z80_chat_network_service(bool online, uint32_t network_generatio
     }
   }
   if (z80_chat_active() && remote_closed && !pending && !failure)
-    failure = "Chat stream closed before [DONE]";
+    z80_chat_closed();
   if (failure && z80_chat_active())
     z80_chat_error(failure);
   if (!z80_chat_active()) {

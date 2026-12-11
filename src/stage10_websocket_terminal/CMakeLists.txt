@@ -4,8 +4,6 @@ set(stage10_generated_dir ${CMAKE_CURRENT_BINARY_DIR}/generated)
 file(MAKE_DIRECTORY ${stage10_generated_dir})
 file(READ ${CMAKE_CURRENT_LIST_DIR}/weather_ca.pem weather_ca)
 configure_file(weather_ca.h.in ${stage10_generated_dir}/weather_ca.h @ONLY)
-file(READ ${CMAKE_CURRENT_LIST_DIR}/chat_ca.pem chat_ca)
-configure_file(chat_ca.h.in ${stage10_generated_dir}/chat_ca.h @ONLY)
 set(Z80_HTTP_CA_FILE "${CMAKE_CURRENT_LIST_DIR}/http_ca.pem" CACHE FILEPATH
   "PEM trust bundle for HTTPS file transfer (include private server roots here)")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${Z80_HTTP_CA_FILE}")

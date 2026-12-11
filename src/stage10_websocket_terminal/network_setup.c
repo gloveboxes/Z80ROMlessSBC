@@ -6,7 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../common/chat_endpoint.h"
+#include "../common/chat.h"
+#include "../common/ipv4_address.h"
 #include "../cpm/dcc_io_adapter/host/PortDrivers/environment_io.h"
 
 enum { SETTINGS_UNKNOWN, SETTINGS_MISSING, SETTINGS_READY, SETTINGS_ERROR };
@@ -15,21 +16,19 @@ enum {
   SETUP_LOADING,
   SETUP_MENU,
   SETUP_EDITING,
+  SETUP_FETCHING,
   SETUP_SAVING,
   SETUP_REBOOT
 };
-enum { MENU_MAIN, MENU_WIFI, MENU_FS, MENU_CHAT, MENU_WEATHER, MENU_TIME };
+enum { MENU_MAIN, MENU_WIFI, MENU_FS, MENU_WEATHER, MENU_TIME };
 enum {
   SSID,
   PASSWORD,
   SERVER,
-  PROVIDER,
-  ENDPOINT,
-  API_KEY,
+  CHAT_IP,
   MODEL,
   TOKENS,
   TEMPERATURE,
-  THINKING,
   WEATHER_KEY,
   LOCATION,
   UNITS,
@@ -47,13 +46,10 @@ static const struct {
     {"WIFI_SSID", "Wi-Fi SSID", 32, false},
     {"WIFI_PASSWORD", "Wi-Fi password", 64, true},
     {"FS_SERVER", "Remote FS server IPv4 (stored only)", 15, false},
-    {"CHAT_PROVIDER", "Chat provider", 15, false},
-    {"CHAT_ENDPOINT", "Full http(s) chat completions URL", 255, false},
-    {"CHAT_OPENAI_KEY", "OpenAI API key", 255, true},
-    {"CHAT_MODEL", "Chat model", 64, false},
+    {"CHAT_SERVER_IP", "Ollama server IPv4 address", 15, false},
+    {"CHAT_MODEL", "Model", Z80_CHAT_MODEL_NAME_MAX, false},
     {"CHAT_MAX_TOKENS", "Maximum tokens (positive integer)", 8, false},
-    {"CHAT_TEMPERATURE", "Temperature (0-2)", 8, false},
-    {"CHAT_THINK", "Thinking (false, true, default)", 7, false},
+    {"CHAT_TEMPERATURE", "Temperature (0-2, or default)", 8, false},
     {"OWM_KEY", "OpenWeatherMap API key", 40, true},
     {"OWM_LOCATION", "Location (city,country or lat=...&lon=...)", 64, false},
     {"OWM_UNITS", "Units (metric, imperial, standard)", 12, false},
@@ -69,32 +65,13 @@ static int result_status;
 static uint32_t settings_state;
 static z80_network_config_t config;
 static unsigned step, menu, edit_count, edit_position;
-static unsigned edit_fields[3];
+static unsigned edit_fields[4];
 static char values[FIELD_COUNT][256];
-static char editing[3][256];
+static char editing[4][256];
 static char line[256];
 static size_t line_length;
 static bool line_overflow, previous_cr, auto_prompted;
 static bool settings_loaded, changed, reboot_requested;
-
-static bool valid_server(const char *address) {
-  unsigned first = 0;
-  for (unsigned part = 0; part < 4; ++part) {
-    unsigned value = 0, digits = 0;
-    while (*address >= '0' && *address <= '9') {
-      value = value * 10 + (unsigned)(*address++ - '0');
-      if (++digits > 3 || value > 255)
-        return false;
-    }
-    if (!digits)
-      return false;
-    if (!part)
-      first = value;
-    if (part < 3 && *address++ != '.')
-      return false;
-  }
-  return *address == '\0' && first > 0 && first < 224 && first != 127;
-}
 
 static bool valid_password(const char *password) {
   size_t length = strlen(password);
@@ -142,30 +119,21 @@ static bool valid_value(unsigned field, const char *text) {
   case PASSWORD:
     return valid_password(text);
   case SERVER:
-    return valid_server(text);
-  case PROVIDER:
-    return !strcmp(text, "openai") || !strcmp(text, "compatible") ||
-           !strcmp(text, "ollama");
-  case ENDPOINT: {
-    z80_chat_endpoint_t parsed = {0};
-    return z80_chat_parse_endpoint(text, &parsed);
-  }
+  case CHAT_IP:
+    return z80_valid_ipv4(text);
   case TOKENS:
     for (const char *p = text; *p; ++p)
       if (!isdigit((unsigned char)*p))
         return false;
     return strtoul(text, NULL, 10) > 0;
   case TEMPERATURE:
-    return decimal(text, 0, 2);
-  case THINKING:
-    return !strcmp(text, "false") || !strcmp(text, "true") ||
-           !strcmp(text, "default");
+    return !strcmp(text, "default") || decimal(text, 0, 2);
   case LOCATION:
     return valid_location(text);
   case UNITS:
     return !strcmp(text, "metric") || !strcmp(text, "imperial") ||
            !strcmp(text, "standard");
-  case API_KEY:
+  case MODEL:
   case WEATHER_KEY:
   case TIMEZONE:
     for (const char *p = text; *p; ++p)
@@ -177,6 +145,9 @@ static bool valid_value(unsigned field, const char *text) {
   }
 }
 
+static void prompt(void);
+static void show_models(void);
+
 static void clear_edit(void) {
   memset(editing, 0, sizeof(editing));
   memset(line, 0, sizeof(line));
@@ -186,14 +157,13 @@ static void clear_edit(void) {
 
 static void print_menu(void) {
   static const char *titles[] = {
-      "System configuration", "Wi-Fi",
-      "Remote filesystem",    "OpenAI / Ollama / compatible chat",
-      "OpenWeatherMap",       "Timezone"};
+      "System configuration", "Wi-Fi", "Remote filesystem", "OpenWeatherMap",
+      "Timezone"};
   printf("\n%s\n", titles[menu]);
   switch (menu) {
   case MENU_MAIN:
     printf("  1 - Wi-Fi\n  2 - Remote filesystem\n"
-           "  3 - OpenAI / Ollama / compatible chat\n"
+           "  3 - Ollama chat\n"
            "  4 - OpenWeatherMap\n  5 - Timezone\n"
            "  S - show all settings (secrets masked)\n"
            "  Q - return to terminal\n");
@@ -205,17 +175,6 @@ static void print_menu(void) {
   case MENU_FS:
     printf("  C - configure server IPv4\n  U - clear server address\n"
            "  Remote FS I/O is not implemented.\n");
-    break;
-  case MENU_CHAT:
-    printf("  1 - configure OpenAI\n"
-           "  2 - configure OpenAI-compatible endpoint\n"
-           "  3 - configure Ollama (server IP address)\n"
-           "  4 - configure model\n  5 - configure maximum tokens\n"
-           "  6 - configure temperature\n"
-           "  7 - configure thinking (false, true, default)\n"
-           "  Thinking applies only to compatible/Ollama models that support it.\n"
-           "  Only OpenAI uses CHAT_OPENAI_KEY; it is never sent to other "
-           "providers.\n");
     break;
   case MENU_WEATHER:
     printf("  C - configure API key, location and units\n");
@@ -234,7 +193,6 @@ static void print_menu(void) {
 static bool in_menu(unsigned field) {
   return menu == MENU_MAIN || (menu == MENU_WIFI && field <= PASSWORD) ||
          (menu == MENU_FS && field == SERVER) ||
-         (menu == MENU_CHAT && field >= PROVIDER && field <= THINKING) ||
          (menu == MENU_WEATHER && field >= WEATHER_KEY && field <= UNITS) ||
          (menu == MENU_TIME && field == TIMEZONE);
 }
@@ -270,6 +228,8 @@ void z80_network_setup_request(void) {
     printf("\n[config] Operation in progress; please wait.\n");
     return;
   }
+  if (step == SETUP_FETCHING)
+    z80_chat_models_cancel();
   clear_edit();
   previous_cr = false;
   auto_prompted = true;
@@ -302,13 +262,21 @@ void z80_network_setup_usb_service(bool connected, bool running) {
     else if (saved)
       printf("\n[config] Settings saved in ENV.%s\n",
              changed ? " A reboot is required when you quit this shell."
-                     : " No changes; no reboot required.");
+                     : " No reboot required.");
     if (connected && running)
       print_menu();
   }
   if (step == SETUP_REBOOT)
     return;
+  if (step == SETUP_FETCHING && connected && running &&
+      z80_chat_models_state() != Z80_CHAT_MODELS_WAITING) {
+    show_models();
+    step = SETUP_EDITING;
+    prompt();
+  }
   if (!connected || !running) {
+    if (step == SETUP_FETCHING)
+      z80_chat_models_cancel();
     if (step != SETUP_SAVING && step != SETUP_LOADING) {
       if (connected && step != SETUP_IDLE)
         printf("\n[config] Cancelled: CP/M is stopping or stopped.\n");
@@ -333,83 +301,59 @@ void z80_network_setup_usb_service(bool connected, bool running) {
   }
 }
 
-static bool ollama_edit(void) {
-  return edit_fields[0] == PROVIDER && !strcmp(editing[0], "ollama");
-}
-
-/* Ollama always serves /v1/chat/completions, by default on port 11434, so
- * a bare host or host:port is expanded to the full URL. */
-static const char *ollama_endpoint(const char *text) {
-  static char url[sizeof(line) + 48];
-  if (!ollama_edit() || !*text || !strcmp(text, "-") || strchr(text, '/'))
-    return text;
-  int length = snprintf(url, sizeof(url), "http://%s%s/v1/chat/completions",
-                        text, strchr(text, ':') ? "" : ":11434");
-  if (length < 0 || (size_t)length >= sizeof(url))
-    line_overflow = true;
-  return url;
-}
-
-/* Shows a saved Ollama URL as the address that was typed for it. */
-static const char *ollama_address(const char *url, char *address) {
-  static const char prefix[] = "http://", path[] = "/v1/chat/completions",
-                    port[] = ":11434";
-  size_t length = strlen(url);
-  if (strncmp(url, prefix, sizeof(prefix) - 1) ||
-      length < sizeof(prefix) - 1 + sizeof(path) - 1 ||
-      strcmp(url + length - (sizeof(path) - 1), path))
-    return url;
-  length -= sizeof(prefix) - 1 + sizeof(path) - 1;
-  memcpy(address, url + sizeof(prefix) - 1, length);
-  address[length] = '\0';
-  if (strchr(address, '/'))
-    return url;
-  if (length > sizeof(port) - 1 &&
-      !strcmp(address + length - (sizeof(port) - 1), port))
-    address[length - (sizeof(port) - 1)] = '\0';
-  return address;
-}
-
 static void prompt(void) {
   memset(line, 0, sizeof(line));
   line_length = 0;
   line_overflow = false;
   unsigned field = edit_fields[edit_position];
-  if (field == ENDPOINT && ollama_edit()) {
-    char address[256];
-    printf("\nOllama server IP address (port 11434; IP:PORT for another) "
-           "[%s]: ",
-           values[field][0] ? ollama_address(values[field], address)
-                            : "not set");
-    return;
-  }
-  if (field == ENDPOINT)
-    printf("\nExample: http://192.168.1.50:1234/v1/chat/completions\n");
-  printf("\n%s [%s]: ", fields[field].label,
+  printf("\n%s%s [%s]: ",
+         field == MODEL && z80_chat_model_count() ? "Model number or name"
+                                                  : fields[field].label,
+         field == CHAT_IP ? " (port 11434)" : "",
          !values[field][0]      ? "not set"
          : fields[field].secret ? "set; hidden"
                                 : values[field]);
 }
 
-static void begin_edit(unsigned first, unsigned count, unsigned position,
-                       const char *provider) {
+static void begin_edit(unsigned first, unsigned count) {
   clear_edit();
   edit_count = count;
-  edit_position = position;
+  edit_position = 0;
   for (unsigned i = 0; i < count; ++i) {
     edit_fields[i] = first + i;
     strcpy(editing[i], values[first + i]);
-  }
-  if (provider) {
-    strcpy(editing[0], provider);
-    if (!strcmp(provider, "openai"))
-      editing[1][0] = '\0';
   }
   step = SETUP_EDITING;
   printf("\nEnter keeps the current value; '-' clears it "
          "(empty Wi-Fi password selects open network). ESC cancels unsaved "
          "edits.\n");
   prompt();
+}
+
+static void show_models(void) {
+  size_t total = z80_chat_model_count();
+  if (z80_chat_models_state() != Z80_CHAT_MODELS_READY)
+    printf("\n[config] Cannot list models: %s. Type the model name.\n",
+           z80_chat_models_error());
+  else if (!total)
+    printf("\n[config] No models installed; run 'ollama pull <model>' on "
+           "the server, or type a name.\n");
+  else {
+    printf("\nModels on %s:\n", editing[0]);
+    for (size_t i = 0; i < total; ++i)
+      printf("  %2u - %s\n", (unsigned)(i + 1), z80_chat_model(i));
+    if (z80_chat_models_truncated())
+      printf("  More models are installed; type a name to use one not "
+             "listed.\n");
+  }
+}
+
+/* A number picks a listed model; anything else is a model name. */
+static const char *model_choice(const char *text) {
+  if (strspn(text, "0123456789") != strlen(text))
+    return text;
+  unsigned long number = strtoul(text, NULL, 10);
+  return number ? z80_chat_model((size_t)number - 1) : NULL;
 }
 
 static void save_edits(void) {
@@ -442,34 +386,28 @@ static void menu_command(int command) {
         "\n[config] Cannot read ENV. Use Ctrl-] c to retry, or Q to quit.\n");
   } else if (command == 'S') {
     show_settings();
+  } else if (menu == MENU_MAIN && command == '3') {
+    printf("\nOllama chat setup\n");
+    begin_edit(CHAT_IP, 4);
+    return;
   } else if (menu == MENU_MAIN && command >= '1' && command <= '5') {
-    menu = (unsigned)(command - '0');
+    menu = (unsigned)(command - (command < '3' ? '0' : '1'));
   } else if (menu == MENU_WIFI && command == 'C') {
-    begin_edit(SSID, 2, 0, NULL);
+    begin_edit(SSID, 2);
     return;
   } else if ((menu == MENU_WIFI || menu == MENU_FS) && command == 'U') {
-    begin_edit(menu == MENU_WIFI ? SSID : SERVER, menu == MENU_WIFI ? 2 : 1, 0,
-               NULL);
+    begin_edit(menu == MENU_WIFI ? SSID : SERVER, menu == MENU_WIFI ? 2 : 1);
     memset(editing, 0, sizeof(editing));
     save_edits();
     return;
   } else if (menu == MENU_FS && command == 'C') {
-    begin_edit(SERVER, 1, 0, NULL);
-    return;
-  } else if (menu == MENU_CHAT && command >= '1' && command <= '3') {
-    begin_edit(PROVIDER, command == '1' ? 3 : 2, command == '1' ? 2 : 1,
-               command == '1'   ? "openai"
-               : command == '2' ? "compatible"
-                                : "ollama");
-    return;
-  } else if (menu == MENU_CHAT && command >= '4' && command <= '7') {
-    begin_edit(MODEL + (unsigned)(command - '4'), 1, 0, NULL);
+    begin_edit(SERVER, 1);
     return;
   } else if (menu == MENU_WEATHER && (command == 'C' || command == '1')) {
-    begin_edit(WEATHER_KEY, 3, 0, NULL);
+    begin_edit(WEATHER_KEY, 3);
     return;
   } else if (menu == MENU_TIME && command == 'C') {
-    begin_edit(TIMEZONE, 1, 0, NULL);
+    begin_edit(TIMEZONE, 1);
     return;
   } else if (command != '\r' && command != '\n') {
     printf("\n[config] Unknown command.\n");
@@ -480,7 +418,8 @@ static void menu_command(int command) {
 bool z80_network_setup_input(uint8_t value) {
   if (step == SETUP_IDLE)
     return false;
-  if (step == SETUP_SAVING || step == SETUP_LOADING || step == SETUP_REBOOT)
+  if (step == SETUP_SAVING || step == SETUP_LOADING || step == SETUP_REBOOT ||
+      (step == SETUP_FETCHING && value != 0x1b))
     return true;
   if (value == '\n' && previous_cr) {
     previous_cr = false;
@@ -488,6 +427,8 @@ bool z80_network_setup_input(uint8_t value) {
   }
   previous_cr = value == '\r';
   if (value == 0x1b) {
+    if (step == SETUP_FETCHING)
+      z80_chat_models_cancel();
     clear_edit();
     step = SETUP_MENU;
     printf("\n[config] Unsaved edits cancelled.\n");
@@ -503,27 +444,29 @@ bool z80_network_setup_input(uint8_t value) {
   if (value == '\r' || value == '\n') {
     const char *candidate = !line_length         ? editing[edit_position]
                             : !strcmp(line, "-") ? ""
-                            : field == ENDPOINT  ? ollama_endpoint(line)
+                            : field == MODEL     ? model_choice(line)
                                                  : line;
-    if (line_overflow || !valid_value(field, candidate)) {
+    if (line_overflow || !candidate || !valid_value(field, candidate)) {
       printf("\n[config] Invalid value or length (maximum %u bytes); retry.\n",
              fields[field].limit);
       prompt();
       return true;
     }
+    if (field == CHAT_IP && !*candidate) {
+      printf("\n[config] The Ollama server IPv4 address is required.\n");
+      prompt();
+      return true;
+    }
     if (*line)
       strcpy(editing[edit_position], candidate);
-    if (*line && candidate != line && *candidate)
-      printf("\n[config] Endpoint: %s", candidate);
+    if (field == MODEL && *candidate && candidate != line && line_length)
+      printf("\n[config] Model: %s", candidate);
     if (++edit_position == edit_count) {
-      if (edit_fields[0] == PROVIDER && strcmp(editing[0], "openai") &&
-          !editing[1][0]) {
-        printf("\n[config] A compatible/Ollama endpoint URL is required.\n");
-        edit_position = 1;
-        prompt();
-      } else {
-        save_edits();
-      }
+      save_edits();
+    } else if (field == CHAT_IP) {
+      printf("\n[config] Listing models on %s...\n", editing[0]);
+      z80_chat_models_start(editing[0]);
+      step = SETUP_FETCHING;
     } else {
       prompt();
     }
@@ -565,7 +508,7 @@ static int read_config(void) {
     if (valid)
       strcpy(config.password, value);
     found = environment_io_get("FS_SERVER", value, sizeof(value));
-    if (found && valid_server(value))
+    if (found && z80_valid_ipv4(value))
       strcpy(config.fs_server, value);
     memset(value, 0, sizeof(value));
     __atomic_store_n(&settings_state, valid ? SETTINGS_READY : SETTINGS_MISSING,
@@ -620,7 +563,8 @@ void z80_network_setup_core1_service(void) {
       status = editing[i][0] || field == PASSWORD
                    ? save_value(fields[field].key, editing[i])
                    : delete_value(fields[field].key);
-      if (status == 0)
+      /* Chat settings are read for each request; others need a reboot. */
+      if (status == 0 && (field < CHAT_IP || field > TEMPERATURE))
         changed = true;
     }
     int read_status = read_config();

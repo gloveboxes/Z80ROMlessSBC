@@ -158,9 +158,6 @@ if(EXISTS "${PICO_SDK_PATH}/lib/mbedtls/library/CMakeLists.txt")
   file(READ ../../stage10_websocket_terminal/weather_ca.pem weather_ca)
   configure_file(../../stage10_websocket_terminal/weather_ca.h.in
     weather_tls/weather_ca.h @ONLY)
-  file(READ ../../stage10_websocket_terminal/chat_ca.pem chat_ca)
-  configure_file(../../stage10_websocket_terminal/chat_ca.h.in
-    weather_tls/chat_ca.h @ONLY)
   set(Z80_HTTP_CA_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../stage10_websocket_terminal/http_ca.pem"
     CACHE FILEPATH "PEM trust bundle for HTTPS file transfer")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${Z80_HTTP_CA_FILE}")

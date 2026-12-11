@@ -12,25 +12,16 @@ extern "C" {
 
 static unsigned test_locks, test_writes, test_flushes, test_aborts, test_frees;
 static size_t test_credited;
-static bool test_time = true, test_allocate = true, test_configure = true, test_defer;
+static bool test_allocate = true, test_aton = true;
 static uint8_t test_env_error;
 static uint64_t test_now;
 static err_t test_write_result = ERR_OK, test_flush_result = ERR_OK;
-static err_t test_dns_result = ERR_OK, test_connect_result = ERR_OK;
-static int test_hostname_result;
+static err_t test_connect_result = ERR_OK;
 static std::string test_wire, test_host;
 static uint16_t test_port;
-static bool test_tls;
 static altcp_pcb test_pcb;
-static altcp_tls_config test_config;
-static mbedtls_ssl_context test_ssl;
-static ip_addr_t test_ip = {1};
-static dns_found_callback test_dns_callback;
-static std::vector<void *> test_dns_args;
 static std::map<std::string, std::string> test_env = {
-    {"CHAT_PROVIDER", "ollama"},
-    {"CHAT_ENDPOINT", "http://192.168.1.26:11434/v1/chat/completions"},
-    {"CHAT_OPENAI_KEY", "dummy-secret-never-send-to-ollama"},
+    {"CHAT_SERVER_IP", "192.168.1.26"},
 };
 
 void cyw43_arch_lwip_begin() { assert(test_locks++ == 0); }
@@ -38,8 +29,6 @@ void cyw43_arch_lwip_end() { assert(test_locks-- == 1); }
 uint64_t time_us_64() { return test_now; }
 absolute_time_t make_timeout_time_ms(uint32_t ms) { return test_now + ms * 1000ull; }
 bool time_reached(absolute_time_t t) { return test_now >= t; }
-time_t z80_network_time(time_t *) { return test_time ? 1792627200 : 0; }
-void mbedtls_platform_zeroize(void *p, size_t n) { memset(p, 0, n); }
 int environment_io_load_status() { return (int8_t)test_env_error; }
 bool environment_io_get(const char *key, char *out, size_t capacity) {
   auto found = test_env.find(key);
@@ -48,41 +37,15 @@ bool environment_io_get(const char *key, char *out, size_t capacity) {
   strcpy(out, found->second.c_str());
   return true;
 }
-altcp_tls_config *altcp_tls_create_config_client(const u8_t *ca, size_t length) {
-  assert(test_locks && length == sizeof(CHAT_CA) && memcmp(ca, CHAT_CA, length) == 0);
-  return test_configure ? &test_config : nullptr;
-}
-altcp_pcb *altcp_tls_new(altcp_tls_config *config, u8_t type) {
-  assert(test_locks && config == &test_config && type == IPADDR_TYPE_V4);
-  test_tls = true;
-  test_pcb = {};
-  return test_allocate ? &test_pcb : nullptr;
+int ipaddr_aton(const char *text, ip_addr_t *ip) {
+  test_host = text;
+  ip->address = 1;
+  return test_aton;
 }
 altcp_pcb *altcp_tcp_new_ip_type(u8_t type) {
   assert(test_locks && type == IPADDR_TYPE_V4);
-  test_tls = false;
   test_pcb = {};
   return test_allocate ? &test_pcb : nullptr;
-}
-static unsigned test_session_gets, test_session_frees;
-static int test_session_next = 1, test_session_offered;
-void altcp_tls_init_session(altcp_tls_session *s) { s->id = 0; }
-err_t altcp_tls_get_session(altcp_pcb *p, altcp_tls_session *s) {
-  assert(test_locks && p == &test_pcb && test_tls);
-  s->id = test_session_next++;
-  ++test_session_gets;
-  return ERR_OK;
-}
-err_t altcp_tls_set_session(altcp_pcb *p, altcp_tls_session *s) {
-  assert(test_locks && p == &test_pcb && test_tls && s->id);
-  test_session_offered = s->id;
-  return ERR_OK;
-}
-void altcp_tls_free_session(altcp_tls_session *s) { assert(s->id); s->id = 0; ++test_session_frees; }
-void *altcp_tls_context(altcp_pcb *pcb) { assert(pcb == &test_pcb); return &test_ssl; }
-int mbedtls_ssl_set_hostname(mbedtls_ssl_context *ssl, const char *host) {
-  assert(ssl == &test_ssl && std::string(host) == "api.openai.com");
-  return test_hostname_result;
 }
 void altcp_arg(altcp_pcb *p, void *arg) { p->arg = arg; }
 void altcp_recv(altcp_pcb *p, err_t (*fn)(void *, altcp_pcb *, pbuf *, err_t)) { p->recv = fn; }
@@ -155,16 +118,6 @@ pbuf *pbuf_free_header(pbuf *p, u16_t n) {
   }
   return p;
 }
-err_t dns_gethostbyname(const char *host, ip_addr_t *out,
-                        dns_found_callback callback, void *arg) {
-  assert(test_locks);
-  test_host = host;
-  *out = test_ip;
-  test_dns_callback = callback;
-  test_dns_args.push_back(arg);
-  return test_defer ? ERR_INPROGRESS : test_dns_result;
-}
-
 static io_service_result_t test_reply;
 static void operation(uint8_t op, const std::string &data = {}) {
   std::vector<uint8_t> request(1, op);
@@ -223,9 +176,8 @@ static std::string event(const std::string &text) {
 
 int main() {
   service();
-  test_time = false;
   request(std::string(8191, 'x'));
-  assert(test_host == "192.168.1.26" && test_port == 11434 && !test_tls);
+  assert(test_host == "192.168.1.26" && test_port == 11434);
   test_write_result = ERR_MEM;
   handshake();
   assert(test_wire.empty() && test_writes == 1);
@@ -241,6 +193,8 @@ int main() {
   assert(separator != std::string::npos);
   assert(test_wire.substr(separator + 4) == std::string(8191, 'x'));
   assert(test_wire.find("Content-Length: 8191\r\n") != std::string::npos);
+  assert(test_wire.find("POST /v1/chat/completions HTTP/1.1\r\n"
+                        "Host: 192.168.1.26:11434\r\n") == 0);
   assert(test_wire.find("Authorization") == std::string::npos);
   size_t accepted = test_wire.size();
   service();
@@ -254,8 +208,8 @@ int main() {
   assert(drain().empty() && test_reply.data[0] == Z80_CHAT_EOF);
 
   /* Stop consuming CP/M output while more chains arrive: every chain is
-   * accepted and queued (altcp_tls would never redeliver a refused final
-   * chain), credit returns only as bytes are consumed, nothing is lost. */
+   * accepted and queued, credit returns only as bytes are consumed and
+   * nothing is lost. */
   request();
   handshake();
   fragment(test_headers);
@@ -283,11 +237,11 @@ int main() {
   fragment(test_headers);
   fragment(event(std::string(2048, 'x')));
   fragment(event(std::string(2048, 'y')));
-  test_now += TIMEOUT_MS * 1000ull;
+  test_now += 120000 * 1000ull;
   service();
   text = drain();
   assert(text.find(std::string(2048, 'x') + std::string(2048, 'y')) == 0);
-  assert(text.substr(4096) == "\nChat: HTTP stream timed out (120 seconds)\n");
+  assert(text.substr(4096) == "\nChat: Ollama server timed out (120 seconds)\n");
   assert(test_reply.data[0] == Z80_CHAT_FAILED);
   assert(!z80_chat_active() && !client);
 
@@ -298,33 +252,13 @@ int main() {
   expect_error("closed before [DONE]");
   request();
   handshake();
-  fragment("HTTP/1.1 401 Unauthorized\r\n\r\n");
-  assert(drain().find("401/403") != std::string::npos && !client);
+  fragment("HTTP/1.1 404 Not Found\r\n\r\n");
+  assert(drain().find("Model not found on the Ollama server") != std::string::npos && !client);
 
-  test_defer = true;
+  test_aton = false;
   request();
-  void *stale = test_dns_args.back();
-  operation(2);
-  request();
-  cyw43_arch_lwip_begin();
-  test_dns_callback(test_host.c_str(), &test_ip, stale);
-  assert(!client);
-  test_dns_callback(test_host.c_str(), &test_ip, test_dns_args.back());
-  assert(client);
-  cyw43_arch_lwip_end();
-  test_now += TIMEOUT_MS * 1000ull;
-  expect_error("timed out");
-  stale = test_dns_args.back();
-  cyw43_arch_lwip_begin();
-  test_dns_callback(test_host.c_str(), &test_ip, stale);
-  cyw43_arch_lwip_end();
-  assert(!client);
-  test_defer = false;
-
-  test_dns_result = ERR_ABRT;
-  request();
-  expect_error("DNS lookup start failed");
-  test_dns_result = ERR_OK;
+  expect_error("Cannot start HTTP request");
+  test_aton = true;
   test_connect_result = ERR_ABRT;
   request();
   expect_error("connection start failed");
@@ -333,7 +267,7 @@ int main() {
   cyw43_arch_lwip_begin();
   test_pcb.connected(test_pcb.arg, &test_pcb, ERR_ABRT);
   cyw43_arch_lwip_end();
-  expect_error("TCP/TLS connection failed");
+  expect_error("Cannot connect to the Ollama server");
   request();
   test_write_result = ERR_ABRT;
   handshake();
@@ -388,7 +322,7 @@ int main() {
   old_error(old_arg, ERR_ABRT);  // lwIP has already freed the PCB.
   cyw43_arch_lwip_end();
   unsigned aborts_before = test_aborts;
-  expect_error("connection failed");
+  expect_error("Cannot connect to the Ollama server");
   assert(test_aborts == aborts_before);
   request();
   cyw43_arch_lwip_begin();
@@ -397,68 +331,19 @@ int main() {
   assert(client);
   operation(2);
 
-  test_env["CHAT_PROVIDER"] = "openai";
+  test_env.erase("CHAT_SERVER_IP");
   request();
-  expect_error("synchronized SNTP");
-  test_time = true;
-  test_configure = false;
-  request();
-  expect_error("trust configuration");
-  test_configure = true;
-  test_hostname_result = -1;
-  request();
-  expect_error("hostname verification");
-  test_hostname_result = 0;
-  request();
-  assert(test_tls && test_host == "api.openai.com" && test_port == 443);
-  handshake();
-  service();
-  assert(test_wire.find("Authorization: Bearer dummy-secret-never-send-to-ollama\r\n") != std::string::npos);
-  assert(test_wire.find("POST /v1/chat/completions HTTP/1.1\r\n") == 0);
-  operation(2);
-  assert(!client && header[0] == 0);
-  /* The next HTTPS request resumes the saved session; a failed handshake
-   * drops it so a rejected session is never offered again. */
-  assert(test_session_gets == 1 && test_session_offered == 0);
-  request();
-  assert(test_session_offered == 1);
-  handshake();
-  assert(test_session_gets == 2);
-  operation(2);
-  test_session_offered = 0;
-  request();
-  assert(test_session_offered == 2);
-  cyw43_arch_lwip_begin();
-  test_pcb.connected(test_pcb.arg, &test_pcb, ERR_ABRT);
-  cyw43_arch_lwip_end();
-  expect_error("TCP/TLS connection failed");
-  assert(test_session_frees == 1);
-  test_session_offered = 0;
-  request();
-  assert(test_session_offered == 0);
-  operation(2);
-  test_env["CHAT_OPENAI_KEY"] = "bad\r\ninjected";
-  request();
-  expect_error("Invalid CHAT_OPENAI_KEY");
-  test_env["CHAT_OPENAI_KEY"] = "";
-  request();
-  expect_error("Set CHAT_OPENAI_KEY");
-  test_env["CHAT_PROVIDER"] = "other";
-  request();
-  expect_error("CHAT_PROVIDER must be");
-  test_env["CHAT_PROVIDER"] = "compatible";
-  for (const char *url : {"http://user@host/v1", "ftp://host/v1", "http://host:65536/v1",
-                          "http://host:0/v1", "http://host:/v1", "http://host/v1\r\nx",
-                          "http://host", "http://host/v1#fragment"}) {
-    test_env["CHAT_ENDPOINT"] = url;
+  expect_error("Set the Ollama server");
+  for (const char *ip : {"ollama.local", "192.168.1", "192.168.1.256", "1.2.3.4 "}) {
+    test_env["CHAT_SERVER_IP"] = ip;
     request();
-    expect_error("Invalid CHAT_ENDPOINT");
+    expect_error("Invalid CHAT_SERVER_IP");
   }
   test_env_error = 254;
   request();
   expect_error("Cannot read CHAT ENV");
   test_env_error = 0;
-  test_env["CHAT_ENDPOINT"] = "http://192.168.1.26:11434/v1/chat/completions";
+  test_env["CHAT_SERVER_IP"] = "192.168.1.26";
   request();
   handshake();
   fragment(test_headers + event(std::string(1000, 'x')));
@@ -482,5 +367,88 @@ int main() {
   operation(4);
   assert(test_reply.data[0] == Z80_CHAT_EOF);
   z80_chat_network_poll(true, 7);
-  puts("PASS: actual CHAT worker/HTTP client, bounded writes, TCP backpressure, cancellation and TLS lifecycle");
+
+  /* Model listing: HTTP/1.0 GET, streamed id parse, READY on server close. */
+  test_wire.clear();
+  z80_chat_models_start("10.0.0.5");
+  assert(z80_chat_active() && z80_chat_models_state() == Z80_CHAT_MODELS_WAITING);
+  assert(test_host == "10.0.0.5" && test_port == 11434);
+  handshake();
+  service();
+  assert(test_wire == "GET /v1/models HTTP/1.0\r\nHost: 10.0.0.5:11434\r\n"
+                      "Accept-Encoding: identity\r\n\r\n");
+  operation(2);  // CHATC11 response reset must not cancel the fetch.
+  operation(1, "{}");
+  operation(3);
+  assert(drain().find("listing models") != std::string::npos);
+  assert(test_reply.data[0] == Z80_CHAT_FAILED);
+  std::string list = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
+      "{\"object\":\"list\",\"data\":[{\"id\":\"llama3.2:latest\",\"object\":\"model\"},"
+      "{\"id\":\"bad\\\"name\"},{\"id\":\"" + std::string(65, 'n') + "\"},"
+      "{\"id\":\"qwen3:8b\"}]}";
+  fragment(list.substr(0, 9));
+  fragment(list.substr(9, 50));
+  fragment(list.substr(59));
+  assert(z80_chat_active());
+  receive_buffer(nullptr);
+  service();
+  assert(!z80_chat_active() && !client);
+  assert(z80_chat_models_state() == Z80_CHAT_MODELS_READY);
+  assert(z80_chat_model_count() == 2 && !z80_chat_models_truncated());
+  assert(std::string(z80_chat_model(0)) == "llama3.2:latest");
+  assert(std::string(z80_chat_model(1)) == "qwen3:8b" && !z80_chat_model(2));
+
+  std::string many = "HTTP/1.0 200 OK\r\n\r\n{\"data\":[";
+  for (unsigned i = 0; i < Z80_CHAT_MODELS_MAX + 2; ++i)
+    many += "{\"id\":\"m" + std::to_string(i) + "\"},";
+  z80_chat_models_start("10.0.0.5");
+  handshake();
+  fragment(many + "]}");
+  receive_buffer(nullptr);
+  service();
+  assert(z80_chat_models_state() == Z80_CHAT_MODELS_READY);
+  assert(z80_chat_model_count() == Z80_CHAT_MODELS_MAX && z80_chat_models_truncated());
+
+  z80_chat_models_start("10.0.0.5");
+  handshake();
+  fragment("HTTP/1.1 404 Not Found\r\n\r\n");
+  assert(z80_chat_models_state() == Z80_CHAT_MODELS_FAILED && !z80_chat_active());
+  assert(std::string(z80_chat_models_error()) == "Ollama server replied HTTP 404");
+  service();
+  assert(!client);
+
+  z80_chat_models_start("10.0.0.5");
+  handshake();
+  fragment("HTTP/1.1 200 OK\r\n");
+  receive_buffer(nullptr);
+  service();
+  assert(std::string(z80_chat_models_error()) == "Invalid model list reply");
+
+  z80_chat_models_start("10.0.0.5");
+  test_now += 10000 * 1000ull;
+  service();
+  assert(std::string(z80_chat_models_error()) == "Ollama server timed out (10 seconds)");
+  assert(!client);
+
+  z80_chat_models_start("10.0.0.5");
+  z80_chat_models_cancel();
+  assert(!z80_chat_active() && z80_chat_models_state() == Z80_CHAT_MODELS_IDLE);
+  service();
+  assert(!client);
+  z80_chat_models_start("10.0.0.256");
+  assert(std::string(z80_chat_models_error()) == "Invalid IPv4 address");
+  z80_chat_network_poll(false, 7);
+  z80_chat_models_start("10.0.0.5");
+  assert(std::string(z80_chat_models_error()) == "Wi-Fi unavailable");
+  z80_chat_network_poll(true, 7);
+  request();
+  z80_chat_models_start("10.0.0.5");
+  assert(std::string(z80_chat_models_error()) == "A chat request is running; try again");
+  operation(2);
+  z80_chat_models_start("10.0.0.5");
+  z80_chat_network_poll(true, 8);
+  assert(z80_chat_models_state() == Z80_CHAT_MODELS_FAILED && !z80_chat_active());
+  service();
+  assert(!client && test_locks == 0);
+  puts("PASS: actual Ollama CHAT worker/HTTP client, model listing, bounded writes, TCP backpressure and cancellation");
 }

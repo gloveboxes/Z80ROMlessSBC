@@ -200,7 +200,7 @@ All integer request fields and binary results are little-endian.
 | Utility `0x21` | `[0]` random; `[1, selector]` system info; `[2, 0xA5]` confirmed reboot; `[3]` version; `[4, state]` set onboard LED; `[5]` read LED state | Two random bytes, text, COMPLETE, or one LED-state byte |
 | Environment `0x30` | Operations below | Text or COMPLETE |
 | Weather `0x40` | `[0, field_id]` reads text; `[1]` reads status | Phase 10 cached weather; Phase 9 UNAVAILABLE |
-| Chat `0x50` | Reset/append/submit/status/chunk operations below | Phase 10 streaming OpenAI/Ollama; Phase 9 UNAVAILABLE |
+| Chat `0x50` | Reset/append/submit/status/chunk operations below | Phase 10 streaming Ollama; Phase 9 UNAVAILABLE |
 | Sense HAT `0x60` | Recognized group without a Pico driver | UNAVAILABLE |
 | HTTP(S) `0x70` | `[1, name...]` open; `[3]` read; `[4]` close | COMPLETE or `[state, up to 256 file bytes]`; [details above](#http-and-https-file-transfer) |
 
@@ -243,14 +243,13 @@ rules are supported. Changes apply on the next request. `UTC_OFFSET` is unused.
 CLOCK’s weather display requires `OWM_KEY` and `OWM_LOCATION` in Phase 10;
 Phase 9 reports weather UNAVAILABLE.
 
-### CHAT application: OpenAI and Ollama
+### CHAT application: Ollama
 
 Phase 10 implements the framed ABI used by the ESP32 Altair dcc
-`Apps/CHAT/CHATC11.C` application. Use the existing CP/M application and its
-`CHAT.SYS` system-prompt file; no BIOS, pin or disk-layout change is needed.
-CHAT 1.7-c11 adds application-side thinking control as described below; earlier
-versions still work but leave thinking at the server default. Firmware builds
-do not install the application on a disk.
+`Apps/CHAT/CHATC11.C` application. CHAT 2.0-c11 talks to a local
+[Ollama](https://ollama.com) server over plain HTTP on the LAN; it reads its
+system prompt from `CHAT.SYS`. Firmware builds do not install the application
+on a disk.
 Do not use physical ports 120-124 for chat: this board's address decoding
 aliases them onto unrelated peripherals.
 
@@ -279,64 +278,31 @@ recovers safely after CHATC11 fills its local response buffer or times out.
 Operation 2 also cancels immediately. Shared transport RESET only invalidates
 the mailbox reply; as with ENV, it does not undo service side effects.
 
-#### Provider configuration
+#### Ollama configuration
 
-For a local Ollama server with its OpenAI-compatible API:
+Run the USB-shell wizard with **Ctrl-] c → 3 Ollama chat**:
 
-```text
-ENV CHAT_PROVIDER=compatible
-ENV CHAT_ENDPOINT=http://192.168.1.26:11434/v1/chat/completions
-ENV -I CHAT_MODEL=phi4-mini:3.8b
-ENV CHAT_MAX_TOKENS=1024
-ENV CHAT_TEMPERATURE=0.7
-```
+1. Enter the server's IPv4 address. The port is always 11434.
+2. Core 1 fetches `GET /v1/models` (10-second timeout) and lists up to 16
+   installed models. Pick one by number, or type any model name.
+3. Enter the maximum tokens and the temperature (0-2, or `default` to omit it).
 
-CHAT 1.7-c11 reads `CHAT_THINK` each turn for compatible/Ollama providers:
-`false` sends `reasoning_effort=none`, `true` sends `medium`, and `default`
-omits the field. Model/server support determines the effect. Missing/empty
-values default to `false`; invalid values fail submission. OpenAI requests
-omit this setting. CHAT binaries that do not send it retain server defaults.
+Enter keeps the current value and ESC cancels without saving. The wizard
+stores these ENV keys:
 
-The USB shell also offers **Ctrl-] c → 3 Chat → 7 configure thinking**.
-`CHAT_PROVIDER=ollama` aliases `compatible`. Use an installed model name;
-the example address/model is configuration, not a required endpoint.
+| Key | Example | Read by |
+| --- | --- | --- |
+| `CHAT_SERVER_IP` | `192.168.1.26` | Firmware, on every submission |
+| `CHAT_MODEL` | `phi4-mini:3.8b` | CHAT, at start |
+| `CHAT_MAX_TOKENS` | `1024` | CHAT, at start |
+| `CHAT_TEMPERATURE` | `0.7` | CHAT, at start |
 
-For OpenAI:
-
-```text
-ENV CHAT_PROVIDER=openai
-ENV -I CHAT_OPENAI_KEY=<your-api-key>
-ENV -I CHAT_MODEL=gpt-4o-mini
-ENV CHAT_MAX_TOKENS=1024
-ENV CHAT_TEMPERATURE=0.7
-```
-
-The ENV CLI evaluates `+`/`-` inside ordinary assignments as arithmetic.
-Use literal `-I` for API keys and model names; it only inserts absent keys.
-To replace an existing key, first use `ENV -D CHAT_MODEL` (or
-`ENV -D CHAT_OPENAI_KEY`), then its literal insert command. Do not paste real
-keys into logs or source control. ENV is plaintext onboard flash, not
-encrypted secret storage.
-
-An absent provider defaults to `openai`. OpenAI always uses
-`https://api.openai.com/v1/chat/completions`, ignoring `CHAT_ENDPOINT`.
-Only OpenAI requests carry `CHAT_OPENAI_KEY`; a saved OpenAI key is **never**
-forwarded to an Ollama/compatible endpoint. Authenticated third-party compatible
-providers are not supported. URLs require an explicit path and accept HTTP or
-HTTPS, a DNS name/IPv4 address, and an optional port 1-65535. User-info,
-fragments, whitespace and control characters are rejected. Limits are 95
-host bytes, 103 authority bytes, 159 path bytes, and 255 key bytes.
-
-Core 1 reads provider/endpoint/key from ENV on each submission.
-CHATC11 owns the JSON model, history, system prompt, token count, temperature
-and thinking parameter; restart CHAT after changing model/token/temperature
-settings. Thinking/provider changes are read at the next turn by CHAT 1.7-c11.
-HTTPS requires synchronized
-SNTP time and verifies certificate dates, chain and hostname using the bundled
-[GTS Root R4](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/stage10_websocket_terminal/chat_ca.pem).
-There is no insecure TLS fallback. Compatible HTTPS endpoints need a chain
-trusted by that root; arbitrary private/self-signed CAs are not supported.
-Plain HTTP Ollama works without SNTP but must remain on a trusted LAN.
+Saving chat settings never requires a reboot; restart CHAT to pick up a new
+model, token count or temperature. Core 1 sends
+`POST /v1/chat/completions` to `CHAT_SERVER_IP:11434`. CHATC11 owns the JSON
+body, history and system prompt, and always sends `stream:true` and
+`reasoning_effort:"none"`, so thinking is off. Requests carry no credentials;
+keep the server on a trusted LAN. ENV is plaintext onboard flash.
 
 #### Streaming and limits
 
@@ -352,9 +318,10 @@ JSON/UTF-8 are validated and converted to CP/M-safe 7-bit text. Limits are
 nesting levels.
 
 The firmware deadline is 120 seconds, including backpressure. Failures publish
-`Chat: ...` after queued text, then EOF; requests are not automatically replayed.
+`Chat: ...` after queued text, then FAILED; requests are not automatically
+replayed. HTTP 404 reports a model that is not installed on the server.
 CHATC11 also has a roughly 30-second no-content timeout and an 8191-byte answer
-limit, so it may stop first. Diagnostics omit credentials and conversation text.
+limit, so it may stop first. Diagnostics omit conversation text.
 
 ### OpenWeatherMap weather
 
