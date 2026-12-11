@@ -51,19 +51,18 @@ inputs facing the Z80 bus and 3.3 V outputs facing the Pico. U9 DIR is HIGH
 The board uses a 1.6 mm FR-4 stack, with 1 oz outer and 0.5 oz inner copper.
 Default signals are 0.30 mm with 0.20 mm clearance; the clock clearance is
 0.30 mm. The +5V/VSYS power netclass uses 0.60 mm tracks and +3V3 uses
-0.40 mm. USB-C CC tracks use 0.15 mm. Signal vias are 0.80 mm with 0.40 mm
-drills. Confirm the manufacturer's actual stack and capabilities.
+0.40 mm. USB-C CC tracks use 0.15 mm. Signal vias use 0.40 mm drills and
+0.80 mm pads. The `PICO_RD_N` via beside U7 pins 6 and 7 uses a 0.70 mm
+pad to clear their solder-mask openings.
 
-The Pico module is reflowed on its castellated pads. Its micro-USB end
-faces the bottom edge and its antenna lies above an enclosed copper/FR-4
-window. A **4 mm FR-4 bridge** retains the top edge, with a copper keepout.
+The Pico 2 W sits on two plated through-hole header rows. Its micro-USB
+end faces the bottom edge and its antenna lies above an enclosed cutout.
+A **4 mm FR-4 bridge** retains the top edge, with a copper keepout.
 Do not route across the antenna void or place metal, wiring or enclosure
 walls in its reserved space. Geometry does not qualify Wi-Fi performance.
 
-The generator retains the Pico underside landing pads as unconnected
-copper and keeps routed tracks clear of them. Low-profile SMT parts may
-sit below the OLED; verify the real module/socket height rather than
-treating a 3D render as a clearance measurement.
+Low-profile SMT parts may sit below the OLED. Verify the assembled
+module and socket height.
 
 ### Measured route lengths
 
@@ -72,17 +71,17 @@ records planar copper paths and layer changes, not measured flight times.
 
 | Source/receiver group | Path range |
 | --- | ---: |
-| Z80 to SRAM address | 27.01-81.10 mm |
-| Z80 to SRAM data | 25.05-43.44 mm |
-| Pico-write transceiver to SRAM | 43.99-84.51 mm |
-| SRAM to Pico-read transceiver | 35.53-77.73 mm |
-| Pico to U9 | 9.65-59.11 mm |
-| Pico to U10 | 9.17-44.33 mm |
+| Z80 to SRAM address | 25.22-92.46 mm |
+| Z80 to SRAM data | 23.76-44.45 mm |
+| Pico-write transceiver to SRAM | 42.11-92.45 mm |
+| SRAM to Pico-read transceiver | 35.22-77.96 mm |
+| Pico to U9 | 9.62-61.24 mm |
+| Pico to U10 | 10.08-41.08 mm |
 
 The Z80 clock path is 39.5 mm and via-free. SRAM CE#/OE#/WE# paths
-are 36.4/30.9/40.7 mm. Longer paths to inspect during qualification include
-buffered RD# from U4 to U3 at 88.4 mm with four layer changes, and U9-to-SRAM
-D0/D1 at 84.5/83.3 mm; D1 has six layer changes.
+are 36.5/31.3/38.6 mm. During qualification, inspect A12 from the Z80 to
+SRAM at 92.5 mm and D0/D1 from U9 to SRAM at 92.4/89.7 mm with four and six
+layer changes, respectively.
 Passing layout budgets is not timing or signal-integrity qualification.
 
 ## Assembly preview and mechanical checks
@@ -95,13 +94,13 @@ Its corrections are specific to the selected JLC component models:
 | SOIC/SOP ICs | +270 degrees | U2/U3/U4/U7/U9/U10 pin 1 |
 | SMT electrolytics | 0 degrees | C9 and C11 positive leads on +5V |
 | USB-C C393939 | 0 degrees, pad-centred position | Mouth toward board edge; CPL position 1.5 mm inboard of KiCad origin |
-| Pico 2 W C42394205 | +270 degrees | Micro-USB toward bottom edge, antenna over window |
 | SMA diode and 0603 parts | 0 degrees | D1 cathode toward VSYS; correct passive values |
 
 Dry-fit the purchased USB-C receptacle before ordering. Its four plated
 shell slots are 0.85 mm wide, with 1.9 mm or 1.75 mm lengths.
 Confirm that the quote includes these shell legs in the SMT assembly.
 Verify the OLED's socket-tail fit and 5.0 mm socket body.
+Check Pico header fit and micro-USB cable access with the module seated.
 
 Four 2.7 mm NPTH holes accept M2.5 fasteners, with centres 3.2 mm from the
 board edges and **91.9 x 53.6 mm** spacing. Check enclosure hardware,

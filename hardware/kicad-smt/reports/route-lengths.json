@@ -1,200 +1,200 @@
 {
   "nets": {
     "A0": {
-      "total_mm": 100.192,
-      "max_pad_path_mm": 71.569,
-      "max_path": "U2.12->U7.11",
-      "vias": 5
-    },
-    "A1": {
-      "total_mm": 83.475,
-      "max_pad_path_mm": 59.912,
-      "max_path": "U2.11->U7.13",
-      "vias": 5
-    },
-    "A2": {
-      "total_mm": 75.28,
-      "max_pad_path_mm": 57.455,
-      "max_path": "U2.10->U7.15",
+      "total_mm": 88.77,
+      "max_pad_path_mm": 64.178,
+      "max_path": "R1.1->U7.11",
       "vias": 2
     },
+    "A1": {
+      "total_mm": 90.402,
+      "max_pad_path_mm": 67.449,
+      "max_path": "R2.1->U7.13",
+      "vias": 3
+    },
+    "A2": {
+      "total_mm": 74.599,
+      "max_pad_path_mm": 55.755,
+      "max_path": "U2.10->U7.15",
+      "vias": 1
+    },
     "A3": {
-      "total_mm": 53.275,
-      "max_pad_path_mm": 53.275,
+      "total_mm": 51.196,
+      "max_pad_path_mm": 51.196,
       "max_path": "R4.1->U2.9",
       "vias": 1
     },
     "A4": {
-      "total_mm": 81.871,
-      "max_pad_path_mm": 76.535,
+      "total_mm": 91.694,
+      "max_pad_path_mm": 85.344,
       "max_path": "U2.8->U7.17",
-      "vias": 4
+      "vias": 6
     },
     "A5": {
-      "total_mm": 69.263,
-      "max_pad_path_mm": 67.885,
+      "total_mm": 58.329,
+      "max_pad_path_mm": 58.329,
       "max_path": "R6.1->U2.7",
-      "vias": 2
+      "vias": 0
     },
     "A6": {
-      "total_mm": 59.737,
-      "max_pad_path_mm": 59.737,
+      "total_mm": 71.125,
+      "max_pad_path_mm": 70.184,
       "max_path": "R7.1->U2.6",
-      "vias": 3
+      "vias": 4
     },
     "A7": {
-      "total_mm": 67.435,
-      "max_pad_path_mm": 63.604,
+      "total_mm": 87.647,
+      "max_pad_path_mm": 82.669,
       "max_path": "U1.37->U2.5",
-      "vias": 2
+      "vias": 4
     },
     "A8": {
-      "total_mm": 56.315,
-      "max_pad_path_mm": 56.315,
-      "max_path": "R9.1->U2.27",
+      "total_mm": 67.492,
+      "max_pad_path_mm": 66.385,
+      "max_path": "U1.38->U2.27",
       "vias": 2
     },
     "A9": {
-      "total_mm": 53.267,
-      "max_pad_path_mm": 53.267,
+      "total_mm": 52.708,
+      "max_pad_path_mm": 52.708,
       "max_path": "U1.39->U2.26",
-      "vias": 1
+      "vias": 4
     },
     "A10": {
-      "total_mm": 59.448,
-      "max_pad_path_mm": 59.448,
+      "total_mm": 62.4,
+      "max_pad_path_mm": 62.4,
       "max_path": "R11.1->U2.23",
-      "vias": 0
+      "vias": 1
     },
     "A11": {
-      "total_mm": 96.515,
-      "max_pad_path_mm": 96.515,
+      "total_mm": 81.997,
+      "max_pad_path_mm": 69.075,
       "max_path": "R12.1->U2.25",
-      "vias": 2
+      "vias": 0
     },
     "A12": {
-      "total_mm": 81.098,
-      "max_pad_path_mm": 81.098,
+      "total_mm": 97.722,
+      "max_pad_path_mm": 92.462,
       "max_path": "U1.2->U2.4",
-      "vias": 3
+      "vias": 0
     },
     "A13": {
-      "total_mm": 73.357,
-      "max_pad_path_mm": 60.278,
-      "max_path": "R14.1->U2.28",
+      "total_mm": 85.029,
+      "max_pad_path_mm": 83.923,
+      "max_path": "U1.3->U2.28",
       "vias": 2
     },
     "A14": {
-      "total_mm": 75.505,
-      "max_pad_path_mm": 74.317,
+      "total_mm": 74.19,
+      "max_pad_path_mm": 73.001,
       "max_path": "U1.4->U2.3",
       "vias": 2
     },
     "A15": {
-      "total_mm": 87.717,
-      "max_pad_path_mm": 87.717,
+      "total_mm": 116.473,
+      "max_pad_path_mm": 116.473,
       "max_path": "R16.1->U2.31",
-      "vias": 4
-    },
-    "D0": {
-      "total_mm": 90.741,
-      "max_pad_path_mm": 84.509,
-      "max_path": "U2.13->U9.18",
       "vias": 6
     },
+    "D0": {
+      "total_mm": 102.657,
+      "max_pad_path_mm": 92.446,
+      "max_path": "U2.13->U9.18",
+      "vias": 3
+    },
     "D1": {
-      "total_mm": 86.315,
-      "max_pad_path_mm": 83.339,
+      "total_mm": 89.734,
+      "max_pad_path_mm": 89.734,
       "max_path": "U2.14->U9.17",
       "vias": 5
     },
     "D2": {
-      "total_mm": 68.085,
-      "max_pad_path_mm": 68.085,
+      "total_mm": 71.343,
+      "max_pad_path_mm": 68.778,
       "max_path": "U2.15->U9.16",
-      "vias": 4
+      "vias": 7
     },
     "D3": {
-      "total_mm": 51.991,
-      "max_pad_path_mm": 43.993,
+      "total_mm": 48.704,
+      "max_pad_path_mm": 43.193,
       "max_path": "U2.17->U9.15",
-      "vias": 4
-    },
-    "D4": {
-      "total_mm": 57.488,
-      "max_pad_path_mm": 45.732,
-      "max_path": "U10.14->U2.18",
-      "vias": 5
-    },
-    "D5": {
-      "total_mm": 57.456,
-      "max_pad_path_mm": 47.7,
-      "max_path": "U2.19->U9.13",
-      "vias": 2
-    },
-    "D6": {
-      "total_mm": 70.714,
-      "max_pad_path_mm": 67.971,
-      "max_path": "U10.12->U2.20",
-      "vias": 1
-    },
-    "D7": {
-      "total_mm": 52.993,
-      "max_pad_path_mm": 52.993,
-      "max_path": "U2.21->U9.11",
-      "vias": 2
-    },
-    "PICO_D0": {
-      "total_mm": 37.772,
-      "max_pad_path_mm": 37.772,
-      "max_path": "R17.1->U9.2",
-      "vias": 0
-    },
-    "PICO_D1": {
-      "total_mm": 47.403,
-      "max_pad_path_mm": 44.333,
-      "max_path": "A1.15->U10.3",
       "vias": 3
     },
+    "D4": {
+      "total_mm": 50.916,
+      "max_pad_path_mm": 42.109,
+      "max_path": "U2.18->U9.14",
+      "vias": 1
+    },
+    "D5": {
+      "total_mm": 53.935,
+      "max_pad_path_mm": 43.324,
+      "max_path": "U2.19->U9.13",
+      "vias": 3
+    },
+    "D6": {
+      "total_mm": 56.739,
+      "max_pad_path_mm": 54.616,
+      "max_path": "U2.20->U9.12",
+      "vias": 3
+    },
+    "D7": {
+      "total_mm": 55.269,
+      "max_pad_path_mm": 54.316,
+      "max_path": "U2.21->U9.11",
+      "vias": 8
+    },
+    "PICO_D0": {
+      "total_mm": 48.37,
+      "max_pad_path_mm": 40.764,
+      "max_path": "R17.1->U9.2",
+      "vias": 2
+    },
+    "PICO_D1": {
+      "total_mm": 35.759,
+      "max_pad_path_mm": 35.759,
+      "max_path": "R18.1->U9.3",
+      "vias": 1
+    },
     "PICO_D2": {
-      "total_mm": 25.732,
-      "max_pad_path_mm": 25.732,
-      "max_path": "A1.16->U9.4",
+      "total_mm": 33.229,
+      "max_pad_path_mm": 28.773,
+      "max_path": "R19.1->U9.4",
       "vias": 2
     },
     "PICO_D3": {
-      "total_mm": 26.402,
-      "max_pad_path_mm": 21.827,
+      "total_mm": 38.397,
+      "max_pad_path_mm": 35.374,
       "max_path": "U10.5->U9.5",
-      "vias": 3
+      "vias": 4
     },
     "PICO_D4": {
-      "total_mm": 23.778,
-      "max_pad_path_mm": 20.303,
-      "max_path": "U10.6->U9.6",
+      "total_mm": 33.602,
+      "max_pad_path_mm": 29.119,
+      "max_path": "R21.1->U10.6",
       "vias": 2
     },
     "PICO_D5": {
-      "total_mm": 28.746,
-      "max_pad_path_mm": 25.974,
-      "max_path": "A1.20->U10.7",
-      "vias": 3
+      "total_mm": 40.552,
+      "max_pad_path_mm": 40.552,
+      "max_path": "U10.7->U9.7",
+      "vias": 1
     },
     "PICO_D6": {
-      "total_mm": 61.882,
-      "max_pad_path_mm": 55.239,
+      "total_mm": 58.076,
+      "max_pad_path_mm": 53.84,
       "max_path": "A1.21->U9.8",
-      "vias": 3
+      "vias": 0
     },
     "PICO_D7": {
-      "total_mm": 59.109,
-      "max_pad_path_mm": 59.109,
-      "max_path": "A1.22->U9.9",
-      "vias": 4
+      "total_mm": 85.905,
+      "max_pad_path_mm": 69.485,
+      "max_path": "U10.9->U9.9",
+      "vias": 3
     },
     "PICO_CLK": {
-      "total_mm": 13.484,
-      "max_pad_path_mm": 13.484,
+      "total_mm": 14.284,
+      "max_pad_path_mm": 14.284,
       "max_path": "A1.4->U4.2",
       "vias": 0
     },
@@ -205,33 +205,33 @@
       "vias": 0
     },
     "WAIT_N": {
-      "total_mm": 30.153,
-      "max_pad_path_mm": 30.153,
+      "total_mm": 28.072,
+      "max_pad_path_mm": 28.072,
       "max_path": "U1.24->U3.6",
-      "vias": 2
+      "vias": 1
     },
     "SRAM_CE_N": {
-      "total_mm": 36.36,
-      "max_pad_path_mm": 36.36,
+      "total_mm": 36.463,
+      "max_pad_path_mm": 36.463,
       "max_path": "U2.22->U4.12",
       "vias": 2
     },
     "SRAM_OE_N": {
-      "total_mm": 30.933,
-      "max_pad_path_mm": 30.933,
+      "total_mm": 31.279,
+      "max_pad_path_mm": 31.279,
       "max_path": "U2.24->U3.3",
-      "vias": 0
+      "vias": 2
     },
     "SRAM_WE_N": {
-      "total_mm": 40.679,
-      "max_pad_path_mm": 40.679,
+      "total_mm": 38.589,
+      "max_pad_path_mm": 38.589,
       "max_path": "U2.29->U4.9",
       "vias": 2
     }
   },
   "paths": {
     "Pico clock A1.4->U4.2": {
-      "length_mm": 13.484,
+      "length_mm": 14.284,
       "layer_changes": 0
     },
     "Z80 clock U4.18->U1.6": {
@@ -239,35 +239,35 @@
       "layer_changes": 0
     },
     "SRAM CE U4.12->U2.22": {
-      "length_mm": 36.36,
+      "length_mm": 36.463,
       "layer_changes": 2
     },
     "SRAM OE U3.3->U2.24": {
-      "length_mm": 30.933,
-      "layer_changes": 0
+      "length_mm": 31.279,
+      "layer_changes": 2
     },
     "SRAM WE U4.9->U2.29": {
-      "length_mm": 40.679,
+      "length_mm": 38.589,
       "layer_changes": 2
     },
     "WAIT U3.6->U1.24": {
-      "length_mm": 30.153,
-      "layer_changes": 2
+      "length_mm": 28.072,
+      "layer_changes": 1
     },
     "IORQ U1.20->U3.4": {
-      "length_mm": 63.864,
-      "layer_changes": 4
+      "length_mm": 72.828,
+      "layer_changes": 6
     },
     "RD U1.21->U4.13": {
-      "length_mm": 28.659,
-      "layer_changes": 0
+      "length_mm": 23.429,
+      "layer_changes": 1
     },
     "Buffered RD U4.7->U3.1": {
-      "length_mm": 88.429,
+      "length_mm": 68.767,
       "layer_changes": 4
     },
     "A16 U4.3->U2.2": {
-      "length_mm": 62.322,
+      "length_mm": 58.065,
       "layer_changes": 2
     },
     "Z80 bypass C1.1->U1.11 (plane)": {
@@ -303,268 +303,268 @@
     "Z80-to-SRAM address paths": {
       "nets": {
         "A0": {
-          "length_mm": 30.5,
-          "layer_changes": 2
-        },
-        "A1": {
-          "length_mm": 27.008,
-          "layer_changes": 2
-        },
-        "A2": {
-          "length_mm": 28.666,
+          "length_mm": 25.223,
           "layer_changes": 1
         },
+        "A1": {
+          "length_mm": 28.199,
+          "layer_changes": 1
+        },
+        "A2": {
+          "length_mm": 28.185,
+          "layer_changes": 0
+        },
         "A3": {
-          "length_mm": 33.341,
+          "length_mm": 38.592,
           "layer_changes": 1
         },
         "A4": {
-          "length_mm": 40.754,
+          "length_mm": 39.75,
           "layer_changes": 3
         },
         "A5": {
-          "length_mm": 49.334,
-          "layer_changes": 2
+          "length_mm": 39.826,
+          "layer_changes": 0
         },
         "A6": {
-          "length_mm": 41.923,
-          "layer_changes": 1
+          "length_mm": 54.689,
+          "layer_changes": 3
         },
         "A7": {
-          "length_mm": 63.604,
-          "layer_changes": 1
+          "length_mm": 82.669,
+          "layer_changes": 3
         },
         "A8": {
-          "length_mm": 44.619,
+          "length_mm": 66.385,
           "layer_changes": 1
         },
         "A9": {
-          "length_mm": 53.267,
-          "layer_changes": 1
+          "length_mm": 52.708,
+          "layer_changes": 4
         },
         "A10": {
-          "length_mm": 45.227,
-          "layer_changes": 0
-        },
-        "A11": {
-          "length_mm": 62.422,
+          "length_mm": 47.739,
           "layer_changes": 1
         },
+        "A11": {
+          "length_mm": 56.487,
+          "layer_changes": 0
+        },
         "A12": {
-          "length_mm": 81.098,
-          "layer_changes": 3
+          "length_mm": 92.462,
+          "layer_changes": 0
         },
         "A13": {
-          "length_mm": 56.096,
+          "length_mm": 83.923,
           "layer_changes": 1
         },
         "A14": {
-          "length_mm": 74.317,
+          "length_mm": 73.001,
           "layer_changes": 1
         },
         "A15": {
-          "length_mm": 49.141,
+          "length_mm": 67.014,
           "layer_changes": 4
         }
       },
-      "min_mm": 27.008,
-      "max_mm": 81.098,
-      "spread_mm": 54.09
+      "min_mm": 25.223,
+      "max_mm": 92.462,
+      "spread_mm": 67.239
     },
     "Z80-to-SRAM data paths": {
       "nets": {
         "D0": {
-          "length_mm": 43.441,
-          "layer_changes": 2
+          "length_mm": 44.446,
+          "layer_changes": 1
         },
         "D1": {
-          "length_mm": 35.728,
+          "length_mm": 39.44,
           "layer_changes": 1
         },
         "D2": {
-          "length_mm": 37.229,
-          "layer_changes": 1
+          "length_mm": 38.659,
+          "layer_changes": 3
         },
         "D3": {
-          "length_mm": 28.426,
-          "layer_changes": 3
+          "length_mm": 26.966,
+          "layer_changes": 1
         },
         "D4": {
-          "length_mm": 33.108,
-          "layer_changes": 3
+          "length_mm": 30.364,
+          "layer_changes": 1
         },
         "D5": {
-          "length_mm": 32.154,
+          "length_mm": 27.466,
           "layer_changes": 1
         },
         "D6": {
-          "length_mm": 36.982,
+          "length_mm": 26.774,
           "layer_changes": 1
         },
         "D7": {
-          "length_mm": 25.048,
-          "layer_changes": 1
+          "length_mm": 23.761,
+          "layer_changes": 3
         }
       },
-      "min_mm": 25.048,
-      "max_mm": 43.441,
-      "spread_mm": 18.393
+      "min_mm": 23.761,
+      "max_mm": 44.446,
+      "spread_mm": 20.685
     },
     "Pico-write-transceiver-to-SRAM data paths": {
       "nets": {
         "D0": {
-          "length_mm": 84.509,
+          "length_mm": 92.446,
           "layer_changes": 4
         },
         "D1": {
-          "length_mm": 83.339,
+          "length_mm": 89.734,
           "layer_changes": 6
         },
         "D2": {
-          "length_mm": 68.085,
-          "layer_changes": 4
+          "length_mm": 68.778,
+          "layer_changes": 8
         },
         "D3": {
-          "length_mm": 43.993,
-          "layer_changes": 4
+          "length_mm": 43.193,
+          "layer_changes": 2
         },
         "D4": {
-          "length_mm": 44.864,
-          "layer_changes": 4
+          "length_mm": 42.109,
+          "layer_changes": 2
         },
         "D5": {
-          "length_mm": 47.7,
+          "length_mm": 43.324,
           "layer_changes": 2
         },
         "D6": {
-          "length_mm": 54.161,
+          "length_mm": 54.616,
           "layer_changes": 2
         },
         "D7": {
-          "length_mm": 52.993,
-          "layer_changes": 2
+          "length_mm": 54.316,
+          "layer_changes": 8
         }
       },
-      "min_mm": 43.993,
-      "max_mm": 84.509,
-      "spread_mm": 40.516
+      "min_mm": 42.109,
+      "max_mm": 92.446,
+      "spread_mm": 50.337
     },
     "SRAM-to-Pico-read-transceiver data paths": {
       "nets": {
         "D0": {
-          "length_mm": 77.734,
-          "layer_changes": 6
+          "length_mm": 77.958,
+          "layer_changes": 4
         },
         "D1": {
-          "length_mm": 69.317,
+          "length_mm": 69.697,
           "layer_changes": 4
         },
         "D2": {
-          "length_mm": 51.684,
-          "layer_changes": 2
+          "length_mm": 53.389,
+          "layer_changes": 6
         },
         "D3": {
-          "length_mm": 36.425,
-          "layer_changes": 4
+          "length_mm": 36.316,
+          "layer_changes": 2
         },
         "D4": {
-          "length_mm": 45.732,
-          "layer_changes": 4
+          "length_mm": 39.17,
+          "layer_changes": 2
         },
         "D5": {
-          "length_mm": 40.208,
+          "length_mm": 38.077,
           "layer_changes": 2
         },
         "D6": {
-          "length_mm": 67.971,
+          "length_mm": 37.817,
           "layer_changes": 2
         },
         "D7": {
-          "length_mm": 35.531,
-          "layer_changes": 2
+          "length_mm": 35.221,
+          "layer_changes": 6
         }
       },
-      "min_mm": 35.531,
-      "max_mm": 77.734,
-      "spread_mm": 42.203
+      "min_mm": 35.221,
+      "max_mm": 77.958,
+      "spread_mm": 42.737
     },
     "Pico-to-U9 data paths": {
       "nets": {
         "PICO_D0": {
-          "length_mm": 34.297,
-          "layer_changes": 0
+          "length_mm": 36.489,
+          "layer_changes": 1
         },
         "PICO_D1": {
-          "length_mm": 27.832,
-          "layer_changes": 2
+          "length_mm": 31.484,
+          "layer_changes": 1
         },
         "PICO_D2": {
-          "length_mm": 25.732,
-          "layer_changes": 2
+          "length_mm": 24.498,
+          "layer_changes": 1
         },
         "PICO_D3": {
-          "length_mm": 18.123,
+          "length_mm": 18.972,
           "layer_changes": 2
         },
         "PICO_D4": {
-          "length_mm": 9.653,
-          "layer_changes": 0
+          "length_mm": 15.99,
+          "layer_changes": 1
         },
         "PICO_D5": {
-          "length_mm": 14.441,
-          "layer_changes": 2
+          "length_mm": 9.615,
+          "layer_changes": 0
         },
         "PICO_D6": {
-          "length_mm": 55.239,
-          "layer_changes": 2
+          "length_mm": 53.84,
+          "layer_changes": 0
         },
         "PICO_D7": {
-          "length_mm": 59.109,
-          "layer_changes": 4
+          "length_mm": 61.242,
+          "layer_changes": 3
         }
       },
-      "min_mm": 9.653,
-      "max_mm": 59.109,
-      "spread_mm": 49.456
+      "min_mm": 9.615,
+      "max_mm": 61.242,
+      "spread_mm": 51.627
     },
     "Pico-to-U10 data paths": {
       "nets": {
         "PICO_D0": {
-          "length_mm": 17.463,
-          "layer_changes": 0
+          "length_mm": 32.894,
+          "layer_changes": 1
         },
         "PICO_D1": {
-          "length_mm": 44.333,
-          "layer_changes": 2
+          "length_mm": 14.343,
+          "layer_changes": 1
         },
         "PICO_D2": {
-          "length_mm": 9.166,
-          "layer_changes": 0
+          "length_mm": 10.08,
+          "layer_changes": 1
         },
         "PICO_D3": {
-          "length_mm": 12.854,
+          "length_mm": 16.402,
           "layer_changes": 2
         },
         "PICO_D4": {
-          "length_mm": 17.6,
-          "layer_changes": 2
+          "length_mm": 24.538,
+          "layer_changes": 1
         },
         "PICO_D5": {
-          "length_mm": 25.974,
-          "layer_changes": 2
+          "length_mm": 30.937,
+          "layer_changes": 1
         },
         "PICO_D6": {
-          "length_mm": 43.396,
-          "layer_changes": 2
+          "length_mm": 40.504,
+          "layer_changes": 0
         },
         "PICO_D7": {
-          "length_mm": 38.727,
-          "layer_changes": 2
+          "length_mm": 41.083,
+          "layer_changes": 1
         }
       },
-      "min_mm": 9.166,
-      "max_mm": 44.333,
-      "spread_mm": 35.167
+      "min_mm": 10.08,
+      "max_mm": 41.083,
+      "spread_mm": 31.003
     }
   }
 }

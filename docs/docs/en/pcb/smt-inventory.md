@@ -11,7 +11,6 @@ contains only factory-assembled parts.
 
 | Ref | Exact part | Package / mounting | LCSC |
 | --- | --- | --- | --- |
-| A1 | Raspberry Pi Pico 2 W | Reflowed castellated module, `RaspberryPi_Pico_W_SMD` | C42394205 |
 | U2 | IS62C1024AL-35QLI | SOP-32, 450 mil, 1.27 mm pitch; 128K x 8, 35 ns | C397875 |
 | U3 | SN74HCT32DR | SOIC-14, 3.9 mm body | C6781 |
 | U4 | SN74AHCT244DWR | Wide SOIC-20, 7.5 mm body | C2675568 |
@@ -23,7 +22,7 @@ contains only factory-assembled parts.
 
 Do not substitute HCT, AHCT or LVC families, narrow SOIC packages, or the
 TSOP SRAM variant. Verify stock and the exact part against the uploaded
-BOM. No Pico socket strips are fitted to this design.
+BOM.
 
 ## Resistors
 
@@ -61,14 +60,18 @@ C9 provides local +5V bulk capacitance and C11 provides bulk capacitance at
 the supply entry. On both capacitors, positive pad 1 is +5V and negative
 pad 2 is GND.
 
-## Four hand-fitted items
+## Five hand-fitted items
 
 | Ref | Part to fit after PCBA | Requirement |
 | --- | --- | --- |
+| A1 | Raspberry Pi Pico 2 W and two straight 1x20 male headers | 2.54 mm pin pitch, 17.78 mm row spacing, 1.0 mm plated holes |
 | U1 | Z84C0020PEC Z80 | DIP-40, 15.24 mm pin-row spacing; hand-soldered directly to this board |
 | A2 | 0.91-inch SSD1315 128x32 OLED and female socket | 38 x 12 mm module; 1x4, 2.54 mm socket, 5.0 mm body; 3.3 V |
 | J2 | GPIO expansion header | 1x4, 2.54 mm: GP22/SDA, GP26/SCL, 3.3 V, GND |
 | J3 | Auxiliary power/probe header | 1x2, 2.54 mm: +5V, GND; use one source, J1 or J3 |
+
+Solder the headers to the Pico 2 W and then to the carrier PCB. Face the
+micro-USB port toward the bottom edge and position the antenna over the cutout.
 
 The OLED socket order is **GND, VCC, SCK/SCL, SDA**, bottom-to-top viewed
 from above. Verify socket-tail fit in the 1.0 mm holes and the module's

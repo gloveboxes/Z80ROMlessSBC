@@ -283,7 +283,7 @@ boundaries (next table) are stricter and decide whether files pass review.
 | Smallest package | 0402 | 0201 (01005 listed) | 0603 |
 | Minimum IC pin pitch | 0.4 mm | 0.35 mm | 0.5 mm (USB-C) |
 | Reflow | 255 ± 5 °C, fixed | 240 ± 5 °C | — |
-| X-ray | Certain parts only (for example BGA) | Same | Pico 2 W flagged for X-ray |
+| X-ray | Certain parts only (for example BGA) | Same | Confirm any inspection requirements in the quote |
 
 Design-rule minimums from the guide, with values measured on the SMT board:
 
@@ -334,16 +334,13 @@ Lessons from the DFM rounds:
 - **Round, do not truncate, when converting to internal units (`mm()`).**
   Truncation left route ends 1 nm off pad centres and created spurious
   near-misses.
-- **Gates must skip paste-only pads** (`IsOnCopperLayer()`). Module
-  footprints such as the Pico SMD carry paste-only and unconnected landing
-  pads (test points, SWD, USB shell legs). Routed copper must still clear
-  them.
+- **Copper geometry checks must skip paste-only pads** (`IsOnCopperLayer()`).
 - **Fine-pitch USB-C:**
   - Trim the signal pads 0.05 mm narrower to keep mask bridges at 0.16 mm or more.
   - Emit one mask/paste opening for each stacked pad pair.
   - Widen the shell slots outward so their inner edge stays at the stock position.
-- **Hand-soldered THT headers must stay more than 3.05 mm from SMT pads**,
-  including castellated module pads. Move the header, not the rule.
+- **Hand-soldered THT headers must stay more than 3.05 mm from SMT pads.**
+  Move the header to maintain the required spacing.
 - **Freerouting with the optimiser off is deterministic.** To meet a
   length budget or fix an unroutable net:
   1. Nudge a part 0.2 mm in x or y and reroute the variants in parallel
@@ -367,7 +364,6 @@ Every assembled footprint must match exactly one rule in
 | SOIC / SOP | +270° | Pin 1 dots matched |
 | `CP_Elec` (C150379, C346929) | 0° | The community +180° rule reversed the polarity |
 | HRO USB-C (C393939) | 0°, **placed at the copper pad centre** (`PAD_CENTRED`) | +180° pointed the mouth inward; the KiCad origin is 1.5 mm toward the mouth |
-| Pico 2 W SMD (C42394205) | +270° | There was no community rule; at 0° the USB end pointed left |
 | SMA, 0603 | 0° | Correct |
 
 If JLC's model centre differs from the KiCad origin, add the footprint to
@@ -396,7 +392,6 @@ the user uploads the ZIP, BOM and CPL, and **before any order is approved**:
    - The model is centred on its pads.
    - Pin 1 or polarity is on the highlighted pad.
    - The connector mouth faces the board edge.
-   - The module antenna sits over its window.
 
    Then cross-check the polarity pads' nets in the PCB:
    - Electrolytic pad 1 is +5V.
@@ -407,7 +402,8 @@ the user uploads the ZIP, BOM and CPL, and **before any order is approved**:
    until every part passes. Never assume that a CPL change worked without a
    fresh JLC image.
 5. Report each part as verified or wrong, with evidence, and list the
-   hand-soldered parts, which are intentionally missing from the preview.
+   hand-soldered parts. Check the Pico antenna against the carrier window
+   using the KiCad assembly drawing.
 
 ### SMT order notes
 
@@ -416,9 +412,8 @@ the user uploads the ZIP, BOM and CPL, and **before any order is approved**:
 - PCBA: top side only; the hand-soldered parts are absent from the BOM and CPL.
   At 60 mm tall, the single board is below Standard PCBA's 70 mm minimum:
   choose **Economic PCBA**, or panelise with rails and fiducials for Standard.
-- Check Extended-part fees and stock (U2 SRAM is low-stock). The Pico 2 W
-  (C42394205) is Extended, needs X-ray inspection, and may need to be
-  pre-ordered into the user's JLC parts library.
+- Check Extended-part fees and stock. Source the hand-soldered Pico 2 W
+  and its headers separately.
 - Validate the JLC BOM page line by line against the CSV. Quantities include
   JLC's attrition.
 

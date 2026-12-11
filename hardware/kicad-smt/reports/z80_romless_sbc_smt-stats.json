@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "date": "2026-12-10T10:09:33",
+    "date": "2026-12-10T13:50:30",
     "generator": "KiCad 10.0.8",
     "project": "z80_romless_sbc_smt",
     "board_name": "z80_romless_sbc_smt"
@@ -11,42 +11,42 @@
     "height": "60.0000 mm",
     "area": "5898.00 mm²",
     "front_component_density": "64.14",
-    "back_component_density": "3.36",
-    "front_copper_area": "1484.76 mm²",
-    "back_copper_area": "902.167 mm²",
-    "min_track_clearance": "0.2079 mm",
+    "back_component_density": "5.51",
+    "front_copper_area": "1339.509 mm²",
+    "back_copper_area": "974.509 mm²",
+    "min_track_clearance": "0.2116 mm",
     "min_track_width": "0.1500 mm",
     "min_drill_diameter": "0.4000 mm",
     "board_thickness": "1.6062 mm",
     "front_footprint_area": "3783.028 mm²",
-    "back_footprint_area": "198.048 mm²",
+    "back_footprint_area": "324.728 mm²",
     "front_footprint_density": "64.14",
-    "back_footprint_density": "3.36"
+    "back_footprint_density": "5.51"
   },
   "pads": {
-    "through_hole": 54,
-    "smd": 339,
+    "through_hole": 94,
+    "smd": 246,
     "connector": 0,
     "npth": 6,
     "castellated": 0,
     "press_fit": 0
   },
   "vias": {
-    "through": 247,
+    "through": 232,
     "blind": 0,
     "buried": 0,
     "micro": 0
   },
   "components": {
     "tht": {
-      "front": 4,
+      "front": 5,
       "back": 0,
-      "total": 4
+      "total": 5
     },
     "smd": {
-      "front": 60,
+      "front": 59,
       "back": 0,
-      "total": 60
+      "total": 59
     },
     "unspecified": {
       "front": 4,
@@ -61,7 +61,7 @@
   },
   "drill_holes": [
     {
-      "count": 247,
+      "count": 232,
       "shape": "Round",
       "x_size": "0.4000 mm",
       "y_size": "0.4000 mm",
@@ -71,20 +71,20 @@
       "stop_layer": "B.Cu"
     },
     {
-      "count": 40,
+      "count": 50,
       "shape": "Round",
-      "x_size": "0.8000 mm",
-      "y_size": "0.8000 mm",
+      "x_size": "1.0000 mm",
+      "y_size": "1.0000 mm",
       "plated": true,
       "source": "Pad",
       "start_layer": "F.Cu",
       "stop_layer": "B.Cu"
     },
     {
-      "count": 10,
+      "count": 40,
       "shape": "Round",
-      "x_size": "1.0000 mm",
-      "y_size": "1.0000 mm",
+      "x_size": "0.8000 mm",
+      "y_size": "0.8000 mm",
       "plated": true,
       "source": "Pad",
       "start_layer": "F.Cu",

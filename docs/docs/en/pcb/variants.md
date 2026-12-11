@@ -7,8 +7,7 @@ but use different component packages, SRAM parts and assembly methods.
 The **dual in-line package (DIP) / through-hole PCB** is intended for hand
 assembly with socketed ICs. The **partial surface-mount technology (SMT)
 PCB** is intended for JLCPCB assembly of the surface-mount parts, leaving
-four items to hand-solder. It is not an all-SMT board: the Z80 remains a
-DIP-40 device.
+five items to hand-solder.
 
 ## Compare the two designs
 
@@ -20,10 +19,10 @@ DIP-40 device.
 | Z80 | Z84C0020PEC, socketed DIP-40 | Z84C0020PEC, hand-soldered DIP-40 |
 | SRAM | AS6C1008-55PCN, DIP-32, 55 ns | IS62C1024AL-35QLI, SOP-32, 35 ns |
 | Logic ICs | Socketed DIP packages | JLC-assembled SOIC packages |
-| Pico 2 W | Plug-in headers/socket strips | JLC-reflowed castellated module |
+| Pico 2 W | Plug-in headers/socket strips | Hand-soldered on two 1x20 headers |
 | Pull resistors | Six bussed arrays, 40 branches | Forty individual 10k 0603 resistors |
 | USB-C power entry | Six-pin breakout module | Onboard receptacle and two 5.1k CC pull-downs |
-| Assembly | Hand assembly | Top-side SMT assembly plus Z80, OLED socket and J2/J3 |
+| Assembly | Hand assembly | Top-side SMT assembly plus Pico 2 W, Z80, OLED socket and J2/J3 |
 | Manufacturing files | Gerber/drill ZIP and full bill of materials (BOM) | Separate Gerber/drill ZIP, full BOM, JLC BOM and component placement list (CPL) |
 
 **Choose the documentation and manufacturing package for the same design.**

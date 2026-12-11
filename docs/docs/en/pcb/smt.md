@@ -1,8 +1,8 @@
 # Partial-SMT PCB
 
 This is the **98.3 x 60 mm**, four-layer design in `hardware/kicad-smt/`.
-JLCPCB assembles the top-side surface-mount parts, including the Pico 2 W.
-The Z80, OLED socket and J2/J3 headers are hand-soldered.
+JLCPCB assembles the top-side surface-mount parts. The Pico 2 W, Z80,
+OLED socket and J2/J3 headers are hand-soldered.
 
 For a single machine with lower assembly outlay and socketed ICs, consider
 the [DIP / through-hole PCB](index.md). See [Choose a PCB design](variants.md)
@@ -10,7 +10,7 @@ for the assembly and cost comparison.
 
 | Page | Covers |
 | --- | --- |
-| [Inventory and assembly](smt-inventory.md) | Exact SMT parts and LCSC numbers, passives and the four hand-fitted items |
+| [Inventory and assembly](smt-inventory.md) | Exact SMT parts and LCSC numbers, passives and the five hand-fitted items |
 | [Design considerations](smt-design-considerations.md) | Replacement SRAM, layout, power sequencing, mechanical fit and placement-preview checks |
 | [Shared pin map](../hardware/pin-mapping.md) | Signal connections and SRAM-control logic; use the SMT inventory for package suffixes |
 | [Shared firmware](../system/firmware-build.md) | Pico firmware and CP/M provisioning; physical qualification remains board-specific |
@@ -27,7 +27,7 @@ not prove purchased-part fit, connector clearance or assembled height.*
 The SMT schematic has **64 components, 73 real nets and 321 connected
 endpoints**, excluding ERC-only power markers. The PCB includes those
 64 footprints and four additional mechanical mounting-hole footprints.
-The assembly BOM includes **60 JLC-assembled parts**.
+The assembly BOM includes **59 JLC-assembled parts**.
 
 The schematic and routed board pass the maintained connectivity,
 ERC/DRC and generation checks. **This is not hardware qualification.**
@@ -99,9 +99,7 @@ non-plated drill files.
   would require a panel with edge rails and fiducials.
 - Upload the matching SMT ZIP, JLC BOM and JLC CPL, then review every
   component's [rotation and polarity](smt-design-considerations.md#assembly-preview-and-mechanical-checks).
-- Check current part availability and any required Pico 2 W X-ray
-  inspection in the quote. Pre-order the module into your JLC parts
-  library if necessary.
+- Check current stock for the factory-assembled parts in the quote.
 
 The five-board bare-PCB batch and the PCBA assembly quantity are separate;
 check both in the quote. Include assembly and component-loading charges

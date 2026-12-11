@@ -18598,7 +18598,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Module:RaspberryPi_Pico_W_SMD"
+		(property "Footprint" "Module:RaspberryPi_Pico_Common_THT"
 			(at 863.6 152.4 0)
 			(hide yes)
 			(show_name no)
@@ -18620,7 +18620,7 @@
 				)
 			)
 		)
-		(property "Description" "Raspberry Pi Pico 2 W, castellated SMD module (JLC assembly)"
+		(property "Description" "Raspberry Pi Pico 2 W, two 1x20 2.54 mm headers (hand soldered)"
 			(at 863.6 152.4 0)
 			(hide yes)
 			(show_name no)
@@ -18631,7 +18631,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C42394205"
+		(property "LCSC" ""
 			(at 863.6 152.4 0)
 			(hide yes)
 			(show_name no)

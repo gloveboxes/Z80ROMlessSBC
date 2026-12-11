@@ -1,5 +1,5 @@
 Ref,Val,Package,PosX,PosY,Rot,Side
-"A1","Raspberry Pi Pico 2 W","RaspberryPi_Pico_W_SMD",23.110000,-38.070000,180.000000,top
+"A1","Raspberry Pi Pico 2 W","RaspberryPi_Pico_Common_THT",32.000000,-62.200000,180.000000,top
 "A2","0.91in SSD1315 128X32 I2C OLED","OLED_SSD1315_38x12mm_Socket",49.600000,-63.350000,90.000000,top
 "C1","100n","C_0603_1608Metric",52.650000,-29.900000,90.000000,top
 "C2","100n","C_0603_1608Metric",78.300000,-61.600000,0.000000,top

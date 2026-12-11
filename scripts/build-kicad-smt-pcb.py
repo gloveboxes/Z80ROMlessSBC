@@ -45,16 +45,13 @@ BOARD_BOTTOM = BOARD_TOP + BOARD_HEIGHT
 # Pico 2 W: rotated 180 degrees, pin 1's module hole centre at this point,
 # USB flush with the bottom edge and the antenna end over an enclosed window.
 # A full-width FR4 bridge along the top edge keeps the board rigid; it
-# carries no copper. The JLC-assembled SMD footprint's origin is the module
-# centre, and its castellated pads extend 0.8 mm beyond the hole rows.
+# carries no copper. The through-hole footprint's origin is pin 1.
 PICO_X = BOARD_LEFT + 27.0
 PICO_Y = BOARD_BOTTOM - 2.8
-PICO_FOOTPRINT = "RaspberryPi_Pico_W_SMD"
-PICO_PIN1_OFFSET = (8.89, 24.13)
-# Library zones that suggest an RF board edge; the enclosed antenna window
-# and bridge keepout replace them.
-PICO_DROPPED_ZONES = {"RF Copper Keep Out", "Board Keep Out Suggestion RF"}
-_DETACHED_ITEMS: list[object] = []
+PICO_PIN_PITCH = 2.54
+PICO_ROW_PITCH = 17.78
+PICO_DRILL = 1.0
+PICO_MODEL = "RaspberryPi_Pico_W_AddedHeaders_H2.54mm.step"
 ANTENNA_LEFT = PICO_X - 16.30
 ANTENNA_RIGHT = PICO_X - 1.50
 ANTENNA_BRIDGE = 4.0
@@ -354,6 +351,14 @@ def write_3d_models() -> None:
 
 
 def assign_3d_model(footprint: pcbnew.FOOTPRINT) -> None:
+    if footprint.GetReference() == "A1":
+        for model in footprint.Models():
+            if Path(model.m_Filename).name == PICO_MODEL:
+                model.m_Show = True
+                footprint.Models().clear()
+                footprint.Models().push_back(model)
+                return
+        raise SystemExit("THT Pico footprint is missing its wireless 3D model")
     name = str(footprint.GetFPID().GetLibItemName())
     if name not in GENERATED_MODELS:
         return
@@ -372,6 +377,11 @@ def check_3d_models(board: pcbnew.BOARD) -> None:
     for footprint in board.GetFootprints():
         name = str(footprint.GetFPID().GetLibItemName())
         files = [str(model.m_Filename) for model in footprint.Models()]
+        if footprint.GetReference() == "A1":
+            visible = [Path(model.m_Filename).name for model in footprint.Models()
+                       if model.m_Show]
+            if visible != [PICO_MODEL]:
+                raise SystemExit("A1 must show the wireless Pico model with headers")
         if name in GENERATED_MODELS:
             if files != [model_path(name)]:
                 raise SystemExit(f"{footprint.GetReference()} 3D model is stale")
@@ -395,25 +405,6 @@ def load_footprint(root: Path, library_id: str) -> pcbnew.FOOTPRINT:
     if footprint is None:
         raise SystemExit(f"cannot load footprint {library_id}")
     return footprint
-
-
-def prepare_pico_footprint(footprint: pcbnew.FOOTPRINT, root: Path) -> None:
-    # The SMD library footprint has no USB cable envelope; reuse the THT
-    # footprint's, shifted from its pin-1 origin to the module centre. Load
-    # it before removing zones: SWIG frees removed items on collection,
-    # which corrupts the next library load, so keep them referenced.
-    tht = load_footprint(root, "Module:RaspberryPi_Pico_Common_THT")
-    usb = [zone for zone in tht.Zones() if str(zone.GetZoneName()) == "USB Cable"]
-    if len(usb) != 1:
-        raise SystemExit("THT Pico footprint has no USB cable envelope")
-    for zone in list(footprint.Zones()):
-        if str(zone.GetZoneName()) in PICO_DROPPED_ZONES:
-            footprint.Remove(zone)
-            _DETACHED_ITEMS.append(zone)
-    envelope = pcbnew.ZONE(usb[0])
-    envelope.Move(vec(-PICO_PIN1_OFFSET[0], -PICO_PIN1_OFFSET[1]))
-    footprint.Add(envelope)
-    _DETACHED_ITEMS.append(tht)
 
 
 def merge_stacked_pad_openings(footprint: pcbnew.FOOTPRINT) -> None:
@@ -444,11 +435,10 @@ def rel(x: float, y: float, rotation: float = 0) -> tuple[float, float, float]:
 def pico_pin_y(pin: int) -> float:
     # Board-relative y of a Pico pad (A1 rotated 180 degrees).
     row = pin - 1 if pin <= 20 else 40 - pin
-    return round(PICO_Y - BOARD_TOP - row * 2.54, 3)
+    return round(PICO_Y - BOARD_TOP - row * PICO_PIN_PITCH, 3)
 
 
-# J2/J3 hug the left edge to keep their plated pads > 3.05 mm from the
-# Pico castellations (JLCDFM THT-to-SMD).
+# J2/J3 hug the left edge to leave space for the Pico header labels.
 HEADER_X = 2.85
 CHANNEL_X = 32.1        # Pico-side pull resistors, between Pico and buffers
 BUFFER_X = 40.8         # SOIC-20W buffer column
@@ -476,8 +466,7 @@ GRID_PULLS = [f"R{index}" for index in range(1, 17)] + [
 
 def placement_table() -> dict[str, tuple[float, float, float]]:
     table = {
-        "A1": (round(PICO_X - PICO_PIN1_OFFSET[0], 3),
-               round(PICO_Y - PICO_PIN1_OFFSET[1], 3), 180),
+        "A1": (PICO_X, PICO_Y, 180),
         "J3": rel(HEADER_X, 13.0),
         "J2": rel(HEADER_X, pico_pin_y(29)),
         "D1": rel(3.2, 47.0, 90),
@@ -520,7 +509,7 @@ TITLE_FRONT_POSITION = rel(58.0, 57.6)[:2]
 # Pin-1 dot offset from pad 1's outer edge and centre line; U3, U7 and U10 sit
 # above the pad where routed vias leave room.
 PIN1_DOT_OFFSETS = {
-    "U3": (0.0, -0.85), "U7": (0.0, -1.0), "U10": (-0.4, -0.8),
+    "U3": (0.0, -0.85), "U7": (0.0, -1.0), "U10": (-0.4, -1.4),
 }
 # Back silkscreen behind the Pico body, below the antenna notch, where the
 # routed board leaves no vias or plated holes.
@@ -536,7 +525,7 @@ def mounting_hole_table() -> dict[str, tuple[float, float]]:
     }
 
 
-# Vertical pin labels between the 2.54 mm headers and the Pico castellations.
+# Vertical pin labels between the edge headers and the Pico module.
 HEADER_PIN_LABELS = tuple(
     (text, rel(5.55, pico_pin_y(29) + index * 2.54)[0],
      rel(5.55, pico_pin_y(29) + index * 2.54)[1])
@@ -575,7 +564,7 @@ def ic_label_text(reference: str) -> str:
 REFERENCE_POSITIONS: dict[str, tuple[float, float]] = {}
 
 # The Z80 label sits in the via-free stretch between the DIP rows.
-IC_LABEL_OFFSETS: dict[str, tuple[float, float]] = {"U1": (0.5, 7.75)}
+IC_LABEL_OFFSETS: dict[str, tuple[float, float]] = {"U1": (1.4, 7.75)}
 
 
 
@@ -1461,8 +1450,7 @@ USB_C_SLOT_WIDTH = 0.85
 USB_C_SLOT_RING = 0.20
 USB_C_SLOT_LENGTHS = {1.7: 1.9, 1.2: 1.75}  # stock slot length -> new length
 # JLCDFM "THT to SMD": danger < 2.03 mm, warning 2.03-3.05 mm, good > 3.05 mm,
-# measured between a plated hole's pad and another part's SMD pad. The Pico's
-# left castellations sit 3.12 mm from the J2/J3 header pads.
+# measured between a plated hole's pad and another part's SMD pad.
 THT_SMD_CLEARANCE = 3.07
 
 
@@ -1703,7 +1691,6 @@ def add_plane_fanouts(board: pcbnew.BOARD) -> None:
         (pad, str(pad.GetNetname()), pad_rect(pad))
         for footprint in board.GetFootprints()
         for pad in footprint.Pads()
-        # Paste-only apertures (Pico castellations) carry no copper.
         if pad.IsOnCopperLayer()
     ]
     tracks = [
@@ -1982,12 +1969,10 @@ def build_board(
         if not footprint_id:
             raise SystemExit(f"{reference} has no footprint")
         footprint = load_footprint(footprint_root, footprint_id)
-        if reference == "A1":
-            prepare_pico_footprint(footprint, footprint_root)
         merge_stacked_pad_openings(footprint)
-        assign_3d_model(footprint)
         footprint.SetReference(reference)
         footprint.SetValue(detail["value"])
+        assign_3d_model(footprint)
         x, y, rotation = placements[reference]
         footprint.SetPosition(vec(x, y))
         footprint.SetOrientationDegrees(rotation)
@@ -2499,6 +2484,25 @@ def check_board(
         if actual_zone_outline != expected_zone_outline:
             raise SystemExit(f"{zone_name} outline is stale")
     pico = footprints["A1"]
+    pads = list(pico.Pads())
+    if len(pads) != 40 or {str(pad.GetNumber()) for pad in pads} != {
+        str(pin) for pin in range(1, 41)
+    }:
+        raise SystemExit("Pico must have exactly 40 numbered header pads")
+    for pad in pads:
+        pin = int(pad.GetNumber())
+        x = PICO_X if pin <= 20 else PICO_X - PICO_ROW_PITCH
+        if (
+            pad.GetAttribute() != pcbnew.PAD_ATTRIB_PTH
+            or pad.GetDrillSize() != vec(PICO_DRILL, PICO_DRILL)
+            or pad.GetPosition() != vec(x, BOARD_TOP + pico_pin_y(pin))
+            or not all(pad.IsOnLayer(layer) for layer in (
+                pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.F_Mask, pcbnew.B_Mask
+            ))
+            or pad.IsOnLayer(pcbnew.F_Paste)
+            or pad.IsOnLayer(pcbnew.B_Paste)
+        ):
+            raise SystemExit(f"A1.{pin} has incorrect plated header geometry")
     antenna_zones = [
         zone for zone in pico.Zones()
         if str(zone.GetZoneName()) == "Antenna Copper Keep Out"

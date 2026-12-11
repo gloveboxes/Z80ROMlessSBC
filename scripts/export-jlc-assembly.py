@@ -37,10 +37,6 @@ ROTATION_CORRECTIONS = (
     (r"^USB_C_Receptacle_HRO_TYPE-C-31-M-12$", 0),
     (r"^D_SMA$", 0),
     (r"^[RC]_0603_1608Metric$", 0),
-    # C42394205 has no community rule. At 0 degrees JLC's model points its
-    # USB end left, 90 degrees counter-clockwise from KiCad's USB-up
-    # footprint (seen in the JLC placement preview).
-    (r"^RaspberryPi_Pico_W_SMD$", 270),
 )
 
 # JLC centres these models on their pad pattern, while the KiCad origin is
