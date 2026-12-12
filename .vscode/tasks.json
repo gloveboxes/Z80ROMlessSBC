@@ -296,7 +296,10 @@
 				"panel": "dedicated"
 			},
 			"problemMatcher": [],
-			"group": "build"
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			}
 		},
 		{
 			"label": "Refresh CP/M container and session disks",
