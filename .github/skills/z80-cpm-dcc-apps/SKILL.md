@@ -1,366 +1,232 @@
 ---
 name: z80-cpm-dcc-apps
-description: 'Write, build, test, and debug dcc C applications for Z80 CP/M. Use the Altair interactive CP/M emulator in the Apple container for application runtime tests, including VT100 console and DXSVC behavior. Covers the 16-bit target, dccmake, DCCRTL, and project disk images.'
+description: 'Write, build, test, and debug dcc C applications for Z80 CP/M. Use dcc language support and dccmake options, application-specific host/ntvcm regressions, and the project Apple container or debug host when integration testing is needed. Covers the 16-bit target, DCCRTL, DXSVC, VT100 console behavior, and project disk images.'
 argument-hint: 'Describe the C CP/M-Z80 task (write, build, test or debug)'
 ---
 
-# dcc C for CP/M 2.2 / Z80
+# dcc C for Z80 CP/M 2.2 Apps
 
-dcc is a cross-compiler (runs on the host) that emits Z80 assembly for CP/M 2.2.
-The runtime is
-[DCCRTL.MAC](https://github.comdavidly/dcc/blob/main/DCCRTL.MAC);
-programs run on real hardware or in the shared Z80 CP/M Apple container.
+## Contract and sources
 
-**Assume standard C89 plus dcc's first-class `_Bool` scalar type and
-target-appropriate C99/C11 front-end compatibility.** dcc is not a hosted
-desktop C implementation: the CP/M 2.2 runtime, Z80 data model, and DCCRTL
-library subset are part of the compiler contract. Anything not listed here
-should be treated as ordinary C89/C99/C11, but CP/M/Z80 limits always win over
-host ABI expectations.
+- Target C is **C89 plus DCC's documented C99/C11 additions**. Do not assume
+  hosted-C or unlisted standard features.
+- Resolve the runtime as `${DCC_DIR}/DCCRTL.MAC`; `dccmake` can also use
+  `dcc-runtime`, `DCC_RUNTIME`, a local `DCCRTL.MAC`, or `DCCRTL.MAC` on `PATH`.
+- Consult the current local DCC checkout for details:
+  `docs/docs/en/01-c-conformance.md`,
+  `docs/docs/en/03-types-and-conventions.md`,
+  `docs/docs/en/standard-lib/05-stdio.md`, and
+  `docs/dcc-c89-reference-guide.md`.
+- Use `dccmake -help` as the authoritative option list. DCC runs on the host
+  and emits Z80 assembly for CP/M 2.2; the final code runs on hardware or a
+  CP/M emulator.
 
-## Compiler conformance level
+## Project integration
 
-- C89 is the baseline language, except where the Z80 data model makes a hosted
-  assumption impossible (`double`, `long long`, host-sized `int`, and host ABI
-  macros are not part of the target contract).
-- Target-appropriate C99/C11 front-end compatibility is supported when tested and
-  documented below.
-- Not-yet-implemented C99/C11/GNU front-end features are candidates for future
-  support, not permanent target exclusions.
-- True target/runtime exceptions are: `double`/`long double`, `long long`/64-bit
-  integers, host ABI assumptions, host-sized integer expectations, hosted
-  byte-stream stdio behavior, wide-character Unicode runtime behavior, POSIX,
-  locale, signal, time, threads, and atomics.
+### DXSVC
 
-## When to use
+Read [DXSVC.H](../../../Apps/COMMON/DXSVC.H) before service I/O and include
+`../../COMMON/DXSVC.C` in the app's `dcc-input`.
 
-- Writing, porting, or reviewing C89/C99/C11 code compiled by `dcc`.
-- Building with `dccmake`, testing in the Altair interactive CP/M emulator,
-  or debugging in the Apple container.
-- Using the repository's ROMLESS-SVC client (`Apps/COMMON/DXSVC.H` / `DXSVC.C`).
-- CP/M file I/O, VT100/ANSI console UIs, or DCCRTL work.
+- Prefer `svc_operation_send(...)` for one operation or `svc_call_service(...)`
+  for an assembled request; treat negative returns as errors and note that the
+  generic client resets the channel after transport/service errors.
+- Use timers 0-2 through `svc_start_timer(id, milliseconds)` and
+  `svc_timer_active(id)` so waits can remain responsive to `kbhit()`. Timer
+  helper errors are fatal.
+- Decode `svc_access_stopwatch()` as an unsigned little-endian 32-bit value.
+- Confirm that the selected firmware/emulator implements the operation.
+  Encoding an operation does not guarantee a backend supports it.
+- Do not duplicate the transport or poll status ports when a helper exists.
+  Direct `inp`/`outp` is for protocols not exposed by DXSVC.
 
-## Shared DXSVC service and timer helpers
+### Game console I/O
 
-For applications in this repository, read
-[DXSVC.H](../../../Apps/COMMON/DXSVC.H) before issuing hardware or host-service
-I/O. Add `../../COMMON/DXSVC.C` to the app's `dccmake.txt` inputs when using
-these helpers, and include the header from the C source. This provides the
-shared ROMLESS-SVC transport without each app reimplementing command framing,
-response polling, error draining, and channel reset.
+Use nonblocking `bdos(6, 0xff)` input and a bounded game-local unsigned-byte
+output buffer drained with `bios(4, byte)`. Avoid normal stdout rendering for
+games because BDOS 2/9 Ctrl-S handling can consume movement keys. Preserve
+ANSI, `$`, and every byte value; flush before the buffer fills.
 
-- Prefer `svc_operation_send(group, operation, payload, payload_length,
-  response, response_capacity)` for one operation with a small payload, or
-  `svc_call_service` for an already assembled request. Check for a negative
-  return; generic calls report transport/service errors and reset the channel.
-- Use `svc_start_timer(id, milliseconds)` and `svc_timer_active(id)` for
-  millisecond delays (timer IDs 0–2). Polling these dedicated timers does not
-  occupy the shared service channel, so an app can check `kbhit()` while it
-  waits and handle Escape/Ctrl+C responsively. Timer helper errors are fatal.
-- Use `svc_access_stopwatch` when elapsed time is needed. Decode its four-byte
-  result as an unsigned little-endian 32-bit count.
-- The generic client can encode any operation number; that does not mean a
-  firmware or emulator backend implements it. Check the corresponding service
-  dispatcher before using an operation. For example, the BLINK.BAS
-  utility operation 4 is not implemented by the current utility service.
+Read [RAW-CONSOLE.md](../../../Apps/COMMON/RAW-CONSOLE.md) before changing a
+game console path.
 
-Do not duplicate the DXSVC inline-assembly transport or poll service status
-ports directly when a matching helper exists. Use direct `inp`/`outp` only for
-device protocols that are not exposed by DXSVC, and document their framing and
-error handling.
+## Target model
 
-## Responsive game console I/O
+| Feature | DCC behavior | Practical rule |
+| --- | --- | --- |
+| `char` | signed 8-bit | Use `unsigned char`/`uint8_t` for bytes >= 0x80 |
+| `int`, `short` | signed 16-bit | Use `long` for wider values |
+| pointers, `size_t` | 16-bit | Flat 64 KiB address space |
+| `long` | 32-bit | Use `l` format modifiers |
+| `_Bool`/`bool` | 8-bit, normalized to 0/1 | Include `stdbool.h` for aliases |
+| `float` | 32-bit, only floating type | No distinct `double`; integers above 2^24 may round |
+| `FILE` | `int` | Not a hosted byte stream |
+| `atof`, `strtod` | return `float` | No double fallback |
 
-For games, pair nonblocking `bdos(6, 0xff)` input with a bounded game-local
-unsigned-byte output buffer drained by the existing `bios(4, byte)` helper.
-Do not use normal stdout rendering: dcc's BDOS 2/9 output path can apply Ctrl-S
-flow control (Left Arrow here) and consume other movement keys into look-ahead.
-Flush visible updates and drain before storing into a full buffer; preserve
-ANSI, `$` and all byte values. Keep the fix local, not in the runtime or firmware.
+Multi-byte values are little-endian. Permanent exceptions include 64-bit
+integers, host ABI assumptions, hosted stdio, POSIX, Unicode runtime behavior,
+threads, and atomics. DCC's locale, signal, and time surfaces are
+CP/M-specific defaults/stubs, not hosted services.
 
-Read the [lessons and reference writer](../../../Apps/COMMON/RAW-CONSOLE.md)
-before adding or changing a game's console path. It covers buffer sizing,
-reserved BDOS 6 input selectors, dcc `static inline` byte-load patterns,
-CPU-overhead trade-offs, and input-during-drawing/buffer-boundary tests.
+## C99/C11 subset
 
-## Deviations from standard C
+Supported:
 
-**Types — a 16-bit machine:**
+- `//`, for-init/mixed declarations, block scopes, trailing enum commas,
+  forward enums, unnamed parameters.
+- `_Bool`, `bool`, forward enum declarations, C11 `_Noreturn`, anonymous
+  struct/union members, and initialization through them.
+- Variadic macros, empty variadic arguments, `_Pragma`, designated struct/array
+  initializers, and `_Static_assert`/`static_assert`.
+- Selected compound literals: file-scope constant initializers and address-taken
+  block literals. Full block-value/copy semantics are partial.
+- `__attribute__((...))` in supported declaration positions is ignored.
+- VLAs with a run-time outermost dimension and constant inner dimensions, such
+  as `a[n]` or `a[n][3]`. Storage is reclaimed at block exit, including loop,
+  `break`, `continue`, `return`, and exits by `goto`; whole-VLA `sizeof` works.
+- `const`, `volatile`, and `restrict` are accepted without hosted memory/alias
+  semantics. `register` is an allocation hint; `auto` is a no-op.
 
-| Type | dcc | Note |
-| ---- | --- | ---- |
-| `int` / `short` | 16-bit | overflow at ±32767; use `long` + `%ld` for range |
-| `long` | 32-bit | |
-| `float` | 32-bit | **the only floating type** |
-| `double` / `long double` | — | **not supported as a distinct type; use `float`** |
-| `_Bool` / `bool` | 8-bit | First-class scalar type; `stdbool.h` aliases `bool` to `_Bool`; nonzero `_Bool` stores/casts/initializers/parameter loads/returns normalize to `1` |
-| pointer / `size_t` / `ptrdiff_t` / `wchar_t` | 16-bit | flat 64 KB space |
-| `char` | 8-bit **signed** | use `unsigned char` for bytes ≥ 0x80 / table indices |
-| `FILE` | `int` | |
+Unsupported: `long long`, `_Generic`, `_Atomic`, `_Thread_local`, statement
+expressions, `__builtin_expect`, GNU range designators, flexible-array
+initialization, variable inner VLA dimensions, jumps into VLA scopes, and full
+compound-literal value semantics.
 
-Multi-byte values are little-endian (Z80-native).
+K&R definitions remain accepted; prefer prototypes. External names remain
+distinct beyond C89's six-character minimum, but make one-file helpers `static`
+when very long identical prefixes could collide at link time.
 
-**Floating point is single-precision only:**
+### Prefer `static inline`
 
-- Write `float`; unsuffixed constants (`3.14`) are already `float`, not `double`.
-- No `float`→`double` promotion in varargs (there is no double), so
-  `printf("%f", x)` consumes a 32-bit `float` directly — but **requires the
-  `-ffloatio` build flag**; without it `%f` silently does nothing.
-- `<math.h>` provides the full single-precision set (`sinf`/`expf`/`powf`/… each
-  with an unsuffixed alias that stays single-precision), but the transcendentals
-  are ~5–6-digit polynomial approximations.
-- `atof` is a dcc extension returning `float` (not `double`); `strtod` is absent.
+`static inline` is the inline form DCC acts on; plain `inline` remains
+out-of-line. Use it for small byte loads, arithmetic, member accessors, and
+simple void helpers. Helpers may mutate globals but must not mutate parameters.
+If inlining is unsafe or unsupported, DCC retains a private function.
 
-**The library is a subset.** A missing function is a **link** error
-(`unresolved external`), not a compile error, so check the actual DCC headers
-and nearby application usage before assuming one exists.
-Notably absent: `strtod`, `<locale.h>`/`<signal.h>`/`<time.h>`, and
-some stdio entries (`fgetc`, `ungetc`, `rename`, …).
+Inlining duplicates code at call sites. Compare `dcc-peep=false` `.COM` sizes
+and use a real function when repeated inlining reduces heap headroom.
 
-**printf/scanf are a subset.** No `+`/space/`#` flags and no `*`
-width/precision; scanf is integer/string only (no `%f`, scansets, `%n`, `%p`).
-Conversion tables in library.md.
+## Runtime and memory rules
 
-**No stack/heap guard.** Heap and stack share memory and can collide silently.
-Size the stack with `-stack N` (default 512); keep big buffers `static`/global.
+- The DCC library and `printf`/`scanf` are subsets. Check the local headers
+  before using uncommon calls. A missing runtime symbol fails at link time.
+- `scanf` has no `%f`, scansets, `%n`, or `%p`; `printf` lacks `+`, space, `#`,
+  and `*` width/precision support.
+- Stack and heap share the CP/M transient area. Keep large buffers
+  static/global, size `-stack N` deliberately (default 512), and use
+  `dcc-stack-check=true`/`-fstack-check` for deep paths and VLAs.
+- Inputs and outputs must be 8.3-clean and uppercase-safe.
+- An unfound `<header.h>` is silently skipped, causing implicit-`int` calls;
+  a call can link if DCCRTL supplies its symbol. An unfound `"header.h"` is
+  fatal. Verify prototypes came from the intended include path.
+- Supported pragmas: `#pragma once`, `stack_check(on|off)`,
+  `push_macro("NAME")`, and `pop_macro("NAME")`. Unknown pragmas are ignored.
 
-**Source filenames MUST be 8.3 and uppercase-safe** (≤ 8-char base, ≤ 3-char
-extension, no extra dots). `foo.c` → `FOO.COM`. A source
-whose name violates 8.3 (e.g. `my_long_name.c`, `parse.test.c`) won't build —
-ntvcm reports `argument is not a valid CP/M 8.3 filename`; rename the file when
-you see that error.
+## Build with `dccmake`
 
-**Missing `<...>` headers are silently ignored** — calls fall back to implicit
-`int` and still link via the runtime, with no type-checking. A missing
-`"..."` header is fatal. If standard calls compile but misbehave, check that
-`-I` actually resolves the dcc headers.
-
-## C99/C11 front-end compatibility dcc accepts (beyond C89)
-
-These behave as standard C99: `for`-init declarations with loop scope, `//` line
-comments, and block-scoped declarations (inner blocks shadow outer names).
-`const`/`volatile`/`register`/`auto` are accepted but mostly inert (`const`
-constant-folds initializers only — not read-only memory).
-K&R function definitions are still accepted; prefer prototypes for new code.
-
-`static inline` is the supported inline form for small helper functions, e.g.
-`static inline int iabs(int v) { return v < 0 ? -v : v; }` (see
-`Apps/disk-c-apps/CHESS/CHESS.C`). dcc's conformance table lists it as
-"supported for a useful subset"; the `inline` keyword alone is accepted but
-emitted as an ordinary function, and C99 external-`inline` linkage is not
-implemented. dcc can
-inline simple return-expression helpers, early-return `if` chains lowered to
-conditional expressions, simple struct/pointer member accessors,
-statement-context `void` helpers made of one or more expression statements such
-as `*dst = value`, and scalar
-`int`/pointer/`long`/`float` expression helpers. A value-returning `if`-branch
-(or the top-level body) may also have side-effecting statements ahead of its
-`return`, e.g. `if (tp >= tend) return 0; return tc[tp++];` or
-`if (k > 0) { n++; return 1; } return 0;` — these are folded into comma
-expressions rather than requiring a bare `return`. `++`/`--` inside an inlined
-return expression is only allowed on operands that don't reach a parameter
-(globals are fine; incrementing a parameter verbatim would mutate the caller's
-argument expression once substituted). A guard `if` with no `return` and no
-`else`, e.g. `if (sp <= 0) die("empty");` ahead of a later `return`, or as a
-standalone statement in a `void` body, is also supported - the side effect
-runs conditionally but the surrounding code executes unconditionally either
-way. `void` helpers inline only when
-called as a statement; their assignment/store expressions may contain ordinary
-helper calls such as `*dst = clamp((long)*dst + v)`. When every call site inlines
-and the function address is not taken,
-the private out-of-line static helper body is removed; if a call cannot be
-inlined safely, or if the function address is used, dcc keeps and calls that
-private fallback body. Hidden
-caller-frame temporaries preserve single evaluation for multi-use 16-bit
-parameters such as `max(i++, j++)`; multi-use `long`/`float` parameters with
-side-effecting arguments, inline bodies with local declarations, and unsupported
-statement bodies fall back. Plain externally linked `inline` is parsed
-for source compatibility but does not yet have C99 external-inline linkage
-semantics or call-site inlining.
-
-Inlining a helper called from many sites (e.g. a bytecode VM's per-opcode
-memory accessor invoked from a dozen `switch` cases) duplicates its body at
-each call site; on CP/M's small fixed address space this can grow a `nopeep`
-(unoptimized) binary enough to shrink the room left for the program's own
-heap, so a memory-hungry workload can start failing with an out-of-memory
-error that has nothing to do with the inlined code's logic. This only
-showed up in the harness's `nopeep` build - the `fast` (peephole-optimized)
-build stayed small enough to pass - so treat a `nopeep`-only failure after
-adding `static inline` as a size regression to check, not necessarily a
-correctness bug: compare `.COM` size with and without the change, and
-prefer leaving a many-call-site helper as a real function if inlining it
-doesn't leave enough headroom.
-
-dcc has a first-class C99-style `_Bool` scalar type: it is 1 byte wide, and
-nonzero values normalize to `1` on `_Bool` stores, casts, initializers,
-parameter loads, and returns. Include `stdbool.h` for the portable spellings
-`bool`, `true`, and `false`. dcc also accepts practical front-end compatibility
-used by common C99-era code: forward enum declarations are parsed as `int`-sized
-enum types, including inside function prototypes and function-pointer
-declarators such as `int (*member)(enum E value)`. C11 anonymous struct and
-union members are accepted; members of anonymous aggregates are promoted for
-ordinary member access, including nested forms, and aggregate initialization
-through anonymous struct/union members is supported. GNU
-`__attribute__((...))` annotations are skipped when they appear in supported
-declaration positions.
-
-Not implemented yet, but plausible front-end scope: C99 designated initializers,
-C99 array designators, C99 compound literals, C99 variadic macros, GNU statement
-expressions, `__builtin_expect`, and C11 `_Generic` for target-supported types.
-
-Target-inapplicable or runtime-inapplicable exceptions: `double`/`long double`,
-`long long`, 64-bit integer typedefs/operations, host ABI checks,
-host-sized-int expectations, hosted byte-stream stdio behavior, wide-character
-Unicode library behavior, POSIX services, locale, signal, time, C11 threads, and
-C11 atomics.
-
-Automatic one-dimensional VLAs with a simple identifier bound, such as
-`char buf[n]`, are supported by reserving stack space at runtime. Keep them
-small: heap and stack still share the CP/M transient program area and have no
-guard beyond explicit stack checking.
-
-**Identifiers:** full internal significance; externals stay distinct well past
-C89's 6-char minimum (verified to ~13 chars), and only ~16+ identical leading
-characters can silently collide at link time — make such a one-file helper
-`static` if it ever matters. (This is *not* BDS C's 7-char rule.)
-
-## Build and run
-
-The standard build helper is `dccmake`, which runs the full CP/M pipeline.
-Reserve `ntvcm` for build steps that explicitly invoke it, such as running
-emulated M80 or L80.
-
-**Build/run one program** (compile → peephole → strip runtime → M80 → L80):
+Normal pipeline: compile with `dcc` -> optionally `dccpeep` -> strip DCCRTL ->
+assemble with `m80c` -> link with `l80c`. Do not hand-edit generated
+`RTLMIN.MAC`.
 
 ```sh
 dccmake foo.c dcc-output=FOO dcc-peep=true
+"${NTVCM_DIR}/ntvcm" build/FOO.COM
 ```
 
-### Test in the Altair interactive CP/M emulator
-
-Use the Altair interactive emulator in the shared Apple container for runtime
-verification. This exercises the project's CP/M, BIOS, terminal input/output,
-and I/O adapter together. On first use, initialize the
-`external/z80-cpm-container` submodule and follow its
-[container setup](../../../external/z80-cpm-container/README.md).
-
-1. Build the app with `dccmake` from its directory. Use
-   `python3 Apps/build-cpm-app-disks.py -d src/disks/native` from the repo root
-   when the test needs a full application-disk build and installation.
-2. For a single `.COM`, use the native installer. This example stages `FOO`
-   on drive C. Use the drive assigned by the app's folder and substitute the
-   actual build output. Install into a temporary copy or a saved source image,
-   not the active `build/cpm-session/` directory.
-
-   ```sh
-   python3 scripts/cpm-install-native.py \
-     --image src/disks/native/drive_c_escape.img \
-     --host-file Apps/disk-c-apps/FOO/build/FOO.COM \
-     --cpm-file 0:FOO.COM
-   ```
-
-3. Launch the VS Code task
-   **09 - Run interactive CP/M emulator**, or run
-   `python3 scripts/z80_container.py start` from the repo root. After `A>`
-   appears, switch to the target drive with `C:` and run `FOO`. Use the task
-   terminal or open `http://127.0.0.1:8080/` for the browser terminal. The
-   browser takes over input and output while connected.
-4. Exercise the changed behavior and check its observable result. For a
-   terminal app, check relevant keys, screen output, and return to the CP/M
-   prompt. For DXSVC calls, check outcomes on this adapter. Error 5 means the
-   requested service is unavailable on that backend.
-
-For isolated or automated tests, use temporary copies of all four 512 KiB
-images. Install the test binary into its target copy, then launch
-`python3 external/z80-cpm-container/docker/start.py --disk-dir /path/to/copies`.
-Pass `--skip-build` when the shared image is already prepared, and use distinct
-`--web-port`, `--sound-port`, and `--console-port` values if the normal session
-is running. The repo wrapper prepares writable session disks under
-`build/cpm-session/`; isolated runs should supply their own `--disk-dir`.
-Drive the isolated session through the launcher terminal or the browser and
-stop it when finished.
-
-For source debugging, use **DCC CP/M: Debug active C file in Apple container**.
-It builds with `-g` and installs the debug binary on a private snapshot of
-drive B. Open `http://127.0.0.1:8081/` for debug target I/O.
-
-**Persistent base disks.**
-
-The normal start task regenerates writable session images in
-`build/cpm-session/` from `src/disks/native/`. Stop the emulator with Ctrl+]
-before refreshing the session. To keep session changes, save the selected
-drive with `python3 src/disks/save_session_disk.py D` (substitute A-C). Ctrl+C
-goes to CP/M for application interrupts. The canonical source and preparation
-workflow is in
-[the disk media guide](../../../src/disks/README.md).
-
-**Compiler options.**
-
-Use `dcc-peep=false` for an unoptimized build. `dccmake` also accepts common dcc
-options and settings, for example:
-
-```sh
-dccmake foo.c dcc-output=FOO dcc-stack-bytes=768
-dccmake foo.c bar.c dcc-output=FOO
-dccmake foo.c dcc-output=FOO dcc-floatio=true
-dccmake foo.c dcc-output=FOO dcc-include-directory=include dcc-define=DEBUG=1
-```
-
-For repeatable local builds, put settings in `dccmake.txt`:
+Project builds use `dccmake.txt`:
 
 ```text
 dcc-input=foo.c, bar.c
 dcc-output=FOO
-dcc-peep=true
 dcc-stack-bytes=768
+dcc-runtime=${DCC_DIR}/DCCRTL.MAC
+dcc-include-directory=${DCC_DIR}, ../COMMON
 ```
 
-> The source and output names used by `dccmake` must be 8.3-clean (base ≤ 8
-> chars, extension ≤ 3, no extra dots). ntvcm reports
-> `argument is not a valid CP/M 8.3 filename` for a non-conforming name —
-> rename the file when you see it.
+Command-line `key=value` arguments override the file. Values may contain
+`${NAME}` environment references. Uppercase `-I <dir>` is repeatable for
+additional header directories:
 
-**Useful `dcc` options:** `-o file` (output .mac), `-c`/`-module` (linkable
-module), `-f`/`-ffloatio` (float printf), `-stack N`/`-s N`/`--stack N` (reserve
-stack; default 512 — heap and stack share memory, **no guard**), `-I dir` (or
-joined `-Idir`; repeatable), `-Dname[=v]`,
-`-Uname`, `-v`, `-h`. `_DCC_=1` is always predefined.
+```sh
+dccmake -I "${DCC_DIR}" -I ../COMMON -I ../MYLIB
+```
 
-**Finding the standard headers (`-I`).** dcc resolves `#include <stdio.h>` by
-checking the current directory first, then each `-I` directory in order. The
-bundled headers (`stdio.h`, `stdlib.h`, `string.h`, `math.h`, …) live in the
-**dcc repo root**, so:
+`dcc-input`/positional `.c` inputs add linked C modules; `-I` adds only header
+search paths. Tools on `PATH` do not automatically establish the C include path.
 
-- Building **inside** the dcc repo: they're found
-  automatically via the current directory — no `-I` needed.
-- Building **elsewhere**: point dcc at the repo, e.g.
-  `dcc -I /path/to/dcc myapp.c -o myapp.mac` (repeat `-I` for more dirs).
+### Complete `dccmake.txt` option inventory
 
-Gotcha: a `<...>` header that isn't found is **silently ignored** (you lose its
-prototypes and fall back to implicit `int`, so calls still compile and link via
-the runtime but without type-checking); a missing `"..."` header is a fatal
-error. If standard calls compile yet misbehave, check that `-I` actually
-resolves the dcc headers.
+`dccmake -help` remains authoritative. Current settings are:
 
-Notes: M80 needs CRLF (`dccmake` handles this). `RTLMIN.MAC` is generated per-app by
-`dccrtlstrip` during the build — don't hand-edit it.
+| Group | Settings |
+| --- | --- |
+| Sources/projects | `dcc-input`, `dcc-projects` |
+| Output | `dcc-output`, `dcc-output-format`, `dcc-build-dir`, `dcc-strip-unused` |
+| Fixed-address libraries | `dcc-exports`, `dcc-library-api`, `dcc-contract-only`, `dcc-library-host-dir`, `dcc-library-linker` |
+| Stack/optimization | `dcc-stack-bytes`, `dcc-stack-check`, `dcc-no-narrow`, `dcc-peep`, `dcc-peep-debug`, `dcc-debug` |
+| Compiler inputs | `dcc-include-directory` (`dcc-include`), `dcc-define` (`dcc-defines`), `dcc-undefine` (`dcc-undefines`) |
+| Format overrides | `dcc-floatio`, `dcc-no-floatio`, `dcc-flongio`, `dcc-no-longio`, `dcc-hexio`, `dcc-no-hexio`, `dcc-octio`, `dcc-no-octio` |
+| Host tools | `dcc-tool`, `dccpeep-tool`, `dccrtlstrip-tool`, `m80c-tool`, `l80c-tool`, `dcc-runtime` |
+| Emulated tools | `dcc-use-emulated-m80`, `dcc-use-emulated-l80`, `m80-command`, `l80-command`, `ntvcm-tool`, `ntvcm-args` |
+
+Useful CLI aliases include `-fstack-check`, `-stack N`, `-I`, `-D`, `-U`, `-g`,
+`-gline`, and `-femulated-m80`/`-femulated-l80`.
+
+### Composite projects
+
+A root file contains only `dcc-projects`; each child directory has its own
+`dccmake.txt`. Children run in listed order and stop on the first failure;
+relative paths resolve from each child.
+
+```text
+dcc-projects=lib, doctor, docgen
+```
+
+For ISAM, the `lib` child generates its typed bank library and host API before
+`doctor` and `docgen` compile `B1HOST.C` plus BANKSDK modules. `dcc-projects`
+must remain in the root config, not a command-line override.
+
+## Test and debug
+
+Use the narrowest check that proves the changed behavior:
+
+1. Read the app's README, `dccmake.txt`, and existing tests.
+2. Run host/unit tests for separable logic.
+3. Run `dccmake` and verify `build/<OUTPUT>.COM`.
+4. Use the app's `ntvcm` regression or checked-in target script.
+5. Use the project Apple-container CP/M environment only when testing repository
+   BIOS, DXSVC, terminal/browser I/O, or disk integration.
+
+For system regressions after emulator, BIOS, BDOS, or banked-memory changes:
+
+```sh
+python3 scripts/z80_container.py test
+```
+
+This is not an app-specific regression.
+
+For manual integration, build with `dccmake`, use
+`Apps/build-cpm-app-disks.py` for full disk updates or install a single `.COM`
+into a temporary/source disk, then run
+`python3 scripts/z80_container.py start`. Never write into the active
+`build/cpm-session/`. Check keys/output/service results and a clean CP/M prompt.
+Stop the session before refreshing disks; persist deliberate changes with
+`src/disks/save_session_disk.py`.
+
+For isolated integration, use temporary copies of all four 512 KiB images and
+distinct ports when another session is running. Stop the session when done;
+Ctrl+] exits the launcher and Ctrl+C interrupts a CP/M application.
+
+For source debugging, use **DCC CP/M: Debug active C file in Apple container**.
+Keep matching `.COM` and `.DBG` outputs together; target I/O is available at
+`http://127.0.0.1:8081/`.
 
 ## Top pitfalls
 
-The deviations above are the common pitfalls: single-precision `float`,
-`%f`/`-ffloatio`, 16-bit overflow, signed `char`, CP/M 8.3 names, ignored
-missing angle-bracket headers, and stack/heap collision. Verify less common
-library calls against the DCC headers and a link build.
+Avoid 16-bit overflow, signed-byte mistakes, host-sized `int` assumptions,
+double precision, stack/heap collision, non-8.3 names, missing-header false
+confidence, unsupported library/stdio behavior, plain `inline`, and inlining
+code into a `.COM` too large for its workload.
 
-## Workflow
-
-1. **Plan for the deviations.** Floating point → single precision (no `double`);
-   decimal parsing → a `float` parser (no `atof`); `time`/`signal`/`locale` →
-   don't exist.
-2. **Check the library** in the DCC headers before calling anything unverified —
-   a missing function is a link error, not a compile error.
-3. **Match repo conventions.** Read a nearby working program first. In the dcc
-   repo, the current reference is
-   [docs/compiler-coverage.md](https://github.comdavidly/dcc/blob/main/docs/compiler-coverage.md).
-4. **Build and test** in the [Altair interactive CP/M emulator](#test-in-the-altair-interactive-cpm-emulator).
-   Set `dcc-floatio=true` if you use `%f`.
+When behavior is unverified, check the local DCC headers, a nearby working app,
+and a complete `dccmake` link build—not compilation alone.
