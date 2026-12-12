@@ -45,8 +45,8 @@ the implementation and hardware checks.
 
 ## System architecture
 
-The Pico 2 W is a multicore I/O controller: core 0 configures the nominal
-20 MHz Z80 clock and owns assisted SRAM loading and Z80 I/O. Phases 9 and 10
+The Pico 2 W is a multicore I/O controller: core 0 configures the Z80 clock
+and owns assisted SRAM loading and Z80 I/O. Phases 9 and 10
 generate the clock and complete every Z80 I/O cycle in PIO, including SRAM
 bank selects. Core 1
 owns USB, runtime storage, Wi-Fi and network clients. Bounded console rings
@@ -61,7 +61,18 @@ USB interrupts and endpoint operations remain on core 1.
 The diagram follows the maintained Phase 10 implementation, which compiles
 the Phase 9 automatic-loader application with networking enabled.
 
-## Working and tested breadboard implementation
+## Physical implementations
+
+Z80-Nexus has been manufactured as a PCB and built on breadboards.
+
+### JLCPCB-manufactured PCB implementation
+
+The [partial-SMT PCB design](pcb/smt.md) has been manufactured by JLCPCB
+and is clocked at 26 MHz.
+
+[![Z80 ROMless SBC PCB manufactured by JLCPCB](images/z80-nexus-pcb.jpeg)](images/z80-nexus-pcb.jpeg)
+
+### Working and tested breadboard implementation
 
 The breadboard implementation shown below has been built and tested, running
 the Z80 at 20 MHz with CP/M executing from SRAM. It brings together the Z80,
