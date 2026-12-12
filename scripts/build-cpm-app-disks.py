@@ -198,6 +198,8 @@ def build_asm(job, dcc_dir, ntvcm):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('-d', '--destination', type=Path, required=True,
+                        help='directory containing the four native disk images to update')
     parser.add_argument('--assembly-only', action='store_true')
     parser.add_argument('--list-only', action='store_true')
     parser.add_argument('--dcc-directory', type=Path, default=os.environ.get('DCC_DIR'))
@@ -213,10 +215,18 @@ def main():
         for job in jobs:
             print(f'{job.kind:10} {job.output:30} {job.targets:4} {job.source}')
         return
-    defaults = ['drive_a_cpm63k.img', 'drive_b_bdsc.img', 'drive_c_escape.img', 'drive_d_blank.img']
-    disks = [(getattr(args, f'disk_{drive}') or ROOT / 'src/disks/native' / name).resolve(strict=True) for drive, name in zip('abcd', defaults)]
-    if len(set(disks)) != 4 or any(not p.is_file() or p.stat().st_size != 524288 for p in disks):
-        raise ValueError('Expected four distinct 512 KiB disk images')
+    destination = args.destination.expanduser().resolve()
+    if not destination.is_dir():
+        raise ValueError(f'Disk destination is not a directory: {destination}')
+    names = ('drive_a_cpm63k.img', 'drive_b_bdsc.img', 'drive_c_escape.img', 'drive_d_blank.img')
+    disks = []
+    for drive, name in zip('abcd', names):
+        path = (getattr(args, f'disk_{drive}') or destination / name).expanduser().resolve()
+        if not path.is_file() or path.stat().st_size != 524288:
+            raise ValueError(f'Expected an existing 512 KiB image for drive {drive.upper()}: {path}')
+        disks.append(path)
+    if len(set(disks)) != 4:
+        raise ValueError('Expected four distinct disk images')
     dccmake = str(args.dcc_directory / ('dccmake.exe' if os.name == 'nt' else 'dccmake')) if args.dcc_directory and args.dccmake == 'dccmake' else args.dccmake
     dccmake = shutil.which(dccmake)
     ntvcm = shutil.which(args.ntvcm)

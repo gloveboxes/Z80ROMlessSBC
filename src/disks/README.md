@@ -27,8 +27,8 @@ Stop the emulator and save any wanted session edits. From the repository root:
 
 ```sh
 git submodule update --init --recursive
-python3 scripts/build-cpm-app-disks.py  # macOS or Linux
-py -3 scripts/build-cpm-app-disks.py     # Windows
+python3 scripts/build-cpm-app-disks.py -d src/disks/native  # macOS or Linux
+py -3 scripts/build-cpm-app-disks.py -d src/disks/native     # Windows
 ```
 
 In VS Code, choose **Tasks: Run Task → Build CP/M application disks**.
@@ -45,9 +45,10 @@ Install Python 3.9+, the DCC toolchain with `M80.COM` and
 `fsck.cpm`) or Apple Container on macOS. Start its service with
 `container system start` if using the container.
 
-Add `--list-only` to preview the app destinations. Use
-`--dcc-directory` and `--ntvcm` to select tools, or `--disk-a` through `--disk-d`
-to target other existing 512 KiB images.
+`-d` (`--destination`) is required. It points to the directory holding the
+four existing 512 KiB images named in the table above. Add `--list-only` to
+preview app destinations. Use `--dcc-directory` and `--ntvcm` to select tools,
+or `--disk-a` through `--disk-d` to override individual image paths.
 
 The emulator and Pico disk tasks read the resulting `native/` images.
 They prepare working copies, updating A with this checkout's CP/M, BDOS,

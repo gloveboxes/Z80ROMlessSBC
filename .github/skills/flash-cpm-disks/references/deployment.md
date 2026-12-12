@@ -103,19 +103,19 @@ run the following command to update application files in `src/disks/native/`:
 === "Linux"
 
     ```sh
-    python3 scripts/build-cpm-app-disks.py
+    python3 scripts/build-cpm-app-disks.py -d src/disks/native
     ```
 
 === "macOS"
 
     ```sh
-    python3 scripts/build-cpm-app-disks.py
+    python3 scripts/build-cpm-app-disks.py -d src/disks/native
     ```
 
 === "Windows"
 
     ```powershell
-    py -3 scripts/build-cpm-app-disks.py
+    py -3 scripts/build-cpm-app-disks.py -d src/disks/native
     ```
 
 Local builds do not deploy to the Pico.

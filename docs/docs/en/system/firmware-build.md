@@ -87,21 +87,22 @@ from the repository root is:
 === "Linux"
 
     ```sh
-    python3 scripts/build-cpm-app-disks.py
+    python3 scripts/build-cpm-app-disks.py -d src/disks/native
     ```
 
 === "macOS"
 
     ```sh
-    python3 scripts/build-cpm-app-disks.py
+    python3 scripts/build-cpm-app-disks.py -d src/disks/native
     ```
 
 === "Windows"
 
     ```powershell
-    py -3 scripts/build-cpm-app-disks.py
+    py -3 scripts/build-cpm-app-disks.py -d src/disks/native
     ```
 
+Pass `-d` with the directory containing the four existing disk images.
 See the [disk media README](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/disks/README.md#building-application-disks)
 for submodule setup and tool requirements. Run **Refresh CP/M container and
 session disks** to use the rebuilt apps in an emulator session. The Pico disk
