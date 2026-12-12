@@ -58,16 +58,16 @@ deploy; tasks containing **Flash** or **Build and run Pico** access hardware.
 
 | Task | Effect |
 | --- | --- |
-| **Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Update breadboard 20 MHz PIO firmware only |
-| **Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Update PCB 26 MHz PIO firmware only |
-| **Build and flash Pico - Phase 10 20 MHz firmware and disks (Breadboard)** | Replace all flash with the breadboard 20 MHz firmware, including disks and ENV |
-| **Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)** | Replace all flash with the PCB 26 MHz firmware, including disks and ENV |
-| **Build and flash Pico - CP/M system and Drive A** | Rebuild and replace matching boot package and Drive A; preserve firmware, B–D, journal, and ENV |
-| **Flash Pico - All disks (A-D)** | Validate `src/disks/native/`, rebuild A's current system, and replace all disks plus matching boot package; preserve firmware and ENV |
-| **Flash Pico - Drive A** | Regenerate native system disk; check installed boot compatibility; replace A only |
-| **Flash Pico - Drive B** | Replace B from the native BDS C disk |
-| **Flash Pico - Drive C** | Replace C from the native Escape disk |
-| **Flash Pico - Drive D** | Replace D from the native blank disk |
+| **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Update PCB 26 MHz PIO firmware only |
+| **02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)** | Replace all flash with the PCB 26 MHz firmware, including disks and ENV |
+| **03 - Build and flash Pico - CP/M system and Drive A** | Rebuild and replace matching boot package and Drive A; preserve firmware, B–D, journal, and ENV |
+| **04 - Flash Pico - All disks (A-D)** | Validate `src/disks/native/`, rebuild A's current system, and replace all disks plus matching boot package; preserve firmware and ENV |
+| **05 - Flash Pico - Drive A** | Regenerate native system disk; check installed boot compatibility; replace A only |
+| **06 - Flash Pico - Drive B** | Replace B from the native BDS C disk |
+| **07 - Flash Pico - Drive C** | Replace C from the native Escape disk |
+| **08 - Flash Pico - Drive D** | Replace D from the native blank disk |
+| **16 - Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Update Breadboard 20 MHz PIO firmware only |
+| **17 - Build and flash Pico - Phase 10 20 MHz firmware and disks (Breadboard)** | Replace all flash with the Breadboard 20 MHz firmware, including disks and ENV |
 
 Firmware-only tasks preserve the boot package, disks, journal, and ENV.
 Pico tasks automatically create `.venv-flash` and install its requirements
@@ -81,10 +81,10 @@ Disk and full-flash replacements create no backups.
 
 | Task | Effect |
 | --- | --- |
-| **Build CP/M application disks** | Build the apps in `Apps/` and replace their user-0 files on drives A–D in `src/disks/native/`. Other files and system tracks are preserved. |
+| **12 - Build CP/M application disks** | Build the apps in `Apps/` and replace their user-0 files on drives A–D in `src/disks/native/`. Other files and system tracks are preserved. |
 
 Stop the emulator and save any session edits you want to keep. Open
-**Tasks: Run Task → Build CP/M application disks**. The terminal equivalent
+**Tasks: Run Task → 12 - Build CP/M application disks**. The terminal equivalent
 from the repository root is:
 
 === "Linux"
@@ -107,7 +107,7 @@ from the repository root is:
 
 Pass `-d` with the directory containing the four existing disk images.
 See the [disk media README](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/disks/README.md#building-application-disks)
-for submodule setup and tool requirements. Run **Refresh CP/M container and
+for submodule setup and tool requirements. Run **10 - Refresh CP/M container and
 session disks** to use the rebuilt apps in an emulator session. The Pico disk
 tasks read the same native images when preparing disks for deployment.
 
@@ -118,9 +118,9 @@ Pico. DCC builds run on the host; Z80 tools and execution run in the container.
 
 | Task | Effect |
 | --- | --- |
-| **Refresh CP/M container and session disks** | Prepare the interactive emulator without starting it: build the shared container and host audio client; assemble this checkout's CP/M, BDOS and BIOS; replace emulator disks in `build/cpm-session/`. |
-| **Run interactive CP/M emulator** | Use and debug CP/M by hand. Performs the same refresh, then starts CP/M with console/browser I/O and audio. Ctrl+] in the task terminal stops it; Ctrl+C goes to CP/M. |
-| **Test CP/M system and banked memory in emulator** | Automated pass/fail regressions: CP/M and production boot, bank-1 BDOS, banked memory/BANKSDK, emulator instructions and FT transfer. Run after changing Z80 code, BIOS/BDOS, banked services, port drivers or the emulator. Builds fixtures with host DCC and runs the tests in an isolated workspace; session disks are untouched. |
+| **09 - Run interactive CP/M emulator** | Use and debug CP/M by hand. Performs the same refresh, then starts CP/M with console/browser I/O and audio. Ctrl+] in the task terminal stops it; Ctrl+C goes to CP/M. |
+| **10 - Refresh CP/M container and session disks** | Prepare the interactive emulator without starting it: build the shared container and host audio client; assemble this checkout's CP/M, BDOS and BIOS; replace emulator disks in `build/cpm-session/`. |
+| **11 - Test CP/M system and banked memory in emulator** | Automated pass/fail regressions: CP/M and production boot, bank-1 BDOS, banked memory/BANKSDK, emulator instructions and FT transfer. Run after changing Z80 code, BIOS/BDOS, banked services, port drivers or the emulator. Builds fixtures with host DCC and runs the tests in an isolated workspace; session disks are untouched. |
 
 Stop the emulator and save wanted session changes before refreshing or starting:
 both replace session disks from `src/disks/native/`. Drive A gets current system
@@ -137,8 +137,8 @@ Identify the board and check wiring/power before accepting the prompt.
 
 | Task | Effect |
 | --- | --- |
-| **Build and run Pico - Stage 11 ATtiny85 ISP** | Deploy the Pico 2 W ISP programmer; type `P` in its console to program the connected ATtiny85. |
-| **Build and run Pico - Stage 11 ATtiny85 test** | Deploy the Pimoroni Pico Plus 2 W I2C test; the sound/status test starts automatically. Do not attach ISP wiring to this board. |
+| **13 - Build and run Pico - Stage 11 ATtiny85 ISP** | Deploy the Pico 2 W ISP programmer; type `P` in its console to program the connected ATtiny85. |
+| **14 - Build and run Pico - Stage 11 ATtiny85 test** | Deploy the Pimoroni Pico Plus 2 W I2C test; the sound/status test starts automatically. Do not attach ISP wiring to this board. |
 
 Follow the maintained [ISP wiring and programming procedure](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/src/stage11_extension_board/flash_ATTiny85)
 and [sound-test procedure](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/src/stage11_extension_board/test_ATTiny85).
@@ -147,7 +147,7 @@ and [sound-test procedure](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main
 
 | Task | Effect |
 | --- | --- |
-| **Build KiCad - SMT JLCPCB fabrication and assembly** | Validate the partial-SMT board (ERC, netlist, DRC, route lengths and silk) and rebuild the Gerber ZIP, JLC BOM and CPL in `hardware/kicad-smt/fabrication/`. Does not change the DIP board or submit an order. |
+| **15 - Build KiCad - SMT JLCPCB fabrication and assembly** | Validate the partial-SMT board (ERC, netlist, DRC, route lengths and silk) and rebuild the Gerber ZIP, JLC BOM and CPL in `hardware/kicad-smt/fabrication/`. Does not change the DIP board or submit an order. |
 
 Save and close the SMT project in KiCad first. See the
 [SMT build procedure](../pcb/smt.md).
@@ -251,10 +251,10 @@ and [device selection and diagnostics](#device-selection-and-diagnostics) below.
 
 | Change | Procedure / VS Code task | Replaced data |
 | --- | --- | --- |
-| Firmware only | **Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Firmware; preserves CP/M, disks, journal, and ENV |
+| Firmware only | **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Firmware; preserves CP/M, disks, journal, and ENV |
 | Selected disks | [VS Code disk tasks](#system-and-storage-deployment) | Selected drives only |
-| CP/M assembly | **Build and flash Pico - CP/M system and Drive A** | Matching boot package and Drive A, including its files |
-| Initial provisioning | **Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)** | Entire flash, including disks and ENV |
+| CP/M assembly | **03 - Build and flash Pico - CP/M system and Drive A** | Matching boot package and Drive A, including its files |
+| Initial provisioning | **02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)** | Entire flash, including disks and ENV |
 
 Selective storage updates require matching `z80sbc-storage:` firmware metadata
 and compatible BIOS geometry. For an existing 512 KiB installation without
@@ -264,7 +264,7 @@ Updating the boot package alone leaves stale system records on Drive A.
 ### Full provisioning
 
 Save required disks/settings first; full provisioning replaces all 4 MiB
-without backups. Use **Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)**,
+without backups. Use **02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)**,
 or the Breadboard 20 MHz task.
 Follow the task’s device-selection and power prompts.
 

@@ -17,107 +17,7 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Build KiCad - SMT JLCPCB fabrication and assembly",
-			"detail": "Save and close the SMT project in KiCad first. Validates the partial-SMT board (ERC, netlist, DRC, route lengths, silk audit) and rebuilds the Gerber ZIP, JLC BOM and CPL in hardware/kicad-smt/fabrication. Does not touch hardware/kicad.",
-			"type": "shell",
-			"command": "./scripts/build-kicad-smt.sh",
-			"options": {
-				"cwd": "${workspaceFolder}",
-				"env": {
-					"PYTHON": ".venv-kicad/bin/python"
-				}
-			},
-			"presentation": {
-				"reveal": "always",
-				"focus": true,
-				"panel": "dedicated",
-				"showReuseMessage": false,
-				"clear": true
-			},
-			"problemMatcher": []
-		},
-		{
-			"label": "Build and run Pico - Stage 11 ATtiny85 ISP",
-			"detail": "Discover the spare Pico in BOOTSEL or normal SDK USB mode, build and flash the Pico 2 W ISP, then open USB console. Running firmware is interrupted after confirmation. Type P to program the ATtiny85. Never select the Z80 supervisor.",
-			"type": "shell",
-			"command": "if [ \"$STAGE11_CONFIRM\" != \"Run ISP on spare Pico\" ]; then printf '%s\\n' 'Stage 11 cancelled; no hardware touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_stage11.py isp --confirmed",
-			"dependsOn": "Setup Pico flash environment",
-			"options": {
-				"cwd": "${workspaceFolder}",
-				"env": {
-					"STAGE11_CONFIRM": "${input:picoStage11IspSafety}"
-				}
-			},
-			"presentation": {
-				"reveal": "always",
-				"focus": true,
-				"panel": "dedicated",
-				"showReuseMessage": false,
-				"clear": true
-			},
-			"problemMatcher": ["$gcc"]
-		},
-		{
-			"label": "Build and run Pico - Stage 11 ATtiny85 test",
-			"detail": "Discover the testing Pico in BOOTSEL or normal SDK USB mode, build and flash the Pimoroni Pico Plus 2 W I2C test, then open USB console. Running firmware is interrupted after confirmation. No ISP wiring on this board.",
-			"type": "shell",
-			"command": "if [ \"$STAGE11_CONFIRM\" != \"Run test on spare Pico\" ]; then printf '%s\\n' 'Stage 11 cancelled; no hardware touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_stage11.py test --confirmed",
-			"dependsOn": "Setup Pico flash environment",
-			"options": {
-				"cwd": "${workspaceFolder}",
-				"env": {
-					"STAGE11_CONFIRM": "${input:picoStage11TestSafety}"
-				}
-			},
-			"presentation": {
-				"reveal": "always",
-				"focus": true,
-				"panel": "dedicated",
-				"showReuseMessage": false,
-				"clear": true
-			},
-			"problemMatcher": ["$gcc"]
-		},
-		{
-			"label": "Build and flash Pico - CP/M system and Drive A",
-			"detail": "Requires Phase 10 firmware built from the same source revision (bank-1 BDOS, loader and allocator). Flash the Phase 10 firmware task first, then replace the matching CP/M boot package and Drive A. No backups; preserves firmware, B-D, journal and ENV. Force entry with journal and read-back checks.",
-			"type": "shell",
-			"command": "if [ \"${input:picoCpmSystemSafety}\" != \"Replace CP/M and drive A\" ]; then printf '%s\\n' 'CP/M update cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/z80_container.py images --output-dir build/cpm-system-update && python scripts/pico_flash.py system --boot-package build/cpm-system-update/z80boot.pkg --drive-a build/cpm-system-update/drive_a_cpm63k-z80.img --power-confirmed --force",
-			"dependsOn": "Setup Pico flash environment",
-			"options": {
-				"cwd": "${workspaceFolder}"
-			},
-			"presentation": {
-				"reveal": "always",
-				"focus": true,
-				"panel": "dedicated",
-				"showReuseMessage": false,
-				"clear": true
-			},
-			"problemMatcher": []
-		},
-		{
-			"label": "Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)",
-			"detail": "Breadboard 20 MHz configuration. Builds the 20 MHz PIO banking firmware; force flashes firmware only, preserving CP/M boot, disks and ENV.",
-			"type": "shell",
-			"command": "if [ \"${input:picoFlashSafety}\" != \"Proceed\" ]; then printf '%s\\n' 'Flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal && python scripts/pico_flash.py firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal.uf2 --power-confirmed --force",
-			"dependsOn": "Setup Pico flash environment",
-			"options": {
-				"cwd": "${workspaceFolder}"
-			},
-			"presentation": {
-				"reveal": "always",
-				"focus": true,
-				"panel": "dedicated",
-				"showReuseMessage": false,
-				"clear": true
-			},
-			"problemMatcher": [
-				"$gcc"
-			]
-		},
-		{
-			"label": "Build and flash Pico - Phase 10 26 MHz firmware (PCB)",
+			"label": "01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)",
 			"detail": "PCB 26 MHz configuration. Builds the 26 MHz Z80 / 156 MHz Pico firmware; force flashes firmware only, preserving CP/M boot, disks and ENV.",
 			"type": "shell",
 			"command": "if [ \"${input:picoFlashSafety}\" != \"Proceed\" ]; then printf '%s\\n' 'Flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_26mhz && python scripts/pico_flash.py firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_26mhz.uf2 --power-confirmed --force",
@@ -137,25 +37,7 @@
 			]
 		},
 		{
-			"label": "Build and flash Pico - Phase 10 20 MHz firmware and disks (Breadboard)",
-			"detail": "Breadboard 20 MHz configuration. Provision the 512 KiB disk layout: replace ALL flash including firmware, CP/M boot package, A-D and ENV. No backups; save existing disks/settings before running.",
-			"type": "shell",
-			"command": "if [ \"${input:picoProvisionSafety}\" != \"Replace all flash\" ]; then printf '%s\\n' 'Provisioning cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal && python scripts/z80_container.py images --output-dir build/cpm-layout-upgrade --firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal.bin && picotool info --ser \"${input:picoUsbSerial}\" -F && picotool load --ser \"${input:picoUsbSerial}\" -v build/cpm-layout-upgrade/z80romless-flash.bin -t bin -o 0x10000000 && picotool reboot --ser \"${input:picoUsbSerial}\"",
-			"dependsOn": "Setup Pico flash environment",
-			"options": {
-				"cwd": "${workspaceFolder}"
-			},
-			"presentation": {
-				"reveal": "always",
-				"focus": true,
-				"panel": "dedicated",
-				"showReuseMessage": false,
-				"clear": true
-			},
-			"problemMatcher": []
-		},
-		{
-			"label": "Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)",
+			"label": "02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)",
 			"detail": "PCB 26 MHz configuration. Provision the 512 KiB disk layout: replace ALL flash including firmware, CP/M boot package, A-D and ENV. No backups; save existing disks/settings before running.",
 			"type": "shell",
 			"command": "if [ \"${input:picoProvisionSafety}\" != \"Replace all flash\" ]; then printf '%s\\n' 'Provisioning cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_26mhz && python scripts/z80_container.py images --output-dir build/cpm-layout-upgrade-26mhz --firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_26mhz.bin && picotool info --ser \"${input:picoUsbSerial}\" -F && picotool load --ser \"${input:picoUsbSerial}\" -v build/cpm-layout-upgrade-26mhz/z80romless-flash.bin -t bin -o 0x10000000 && picotool reboot --ser \"${input:picoUsbSerial}\"",
@@ -173,7 +55,25 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Flash Pico - All disks (A-D)",
+			"label": "03 - Build and flash Pico - CP/M system and Drive A",
+			"detail": "Requires Phase 10 firmware built from the same source revision (bank-1 BDOS, loader and allocator). Flash the Phase 10 firmware task first, then replace the matching CP/M boot package and Drive A. No backups; preserves firmware, B-D, journal and ENV. Force entry with journal and read-back checks.",
+			"type": "shell",
+			"command": "if [ \"${input:picoCpmSystemSafety}\" != \"Replace CP/M and drive A\" ]; then printf '%s\\n' 'CP/M update cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/z80_container.py images --output-dir build/cpm-system-update && python scripts/pico_flash.py system --boot-package build/cpm-system-update/z80boot.pkg --drive-a build/cpm-system-update/drive_a_cpm63k-z80.img --power-confirmed --force",
+			"dependsOn": "Setup Pico flash environment",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"reveal": "always",
+				"focus": true,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"problemMatcher": []
+		},
+		{
+			"label": "04 - Flash Pico - All disks (A-D)",
 			"detail": "Use src/disks/native, the same sources as the interactive emulator. Validate A-D, patch A with current CP/M, BDOS, BIOS and AUTORUN, then replace all disks and matching boot package. No backups; firmware, ENV and native sources are preserved. Save work before force entry.",
 			"type": "shell",
 			"command": "if [ \"${input:picoAllDiskFlashSafety}\" != \"Replace all disks\" ]; then printf '%s\\n' 'Disk flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/z80_container.py images --output-dir build/cpm-disk-update && python scripts/pico_flash.py disks --boot-package build/cpm-disk-update/z80boot.pkg --drive A=build/cpm-disk-update/drive_a_cpm63k-z80.img --drive B=build/cpm-disk-update/drive_b_bdsc.img --drive C=build/cpm-disk-update/drive_c_escape.img --drive D=build/cpm-disk-update/drive_d_blank.img --power-confirmed --force",
@@ -191,7 +91,7 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Flash Pico - Drive A",
+			"label": "05 - Flash Pico - Drive A",
 			"detail": "Validate native source and prepared disks; patch A with current CP/M, BDOS, BIOS and AUTORUN, then replace only A. Check compatibility with the installed boot package. No backups; save work before force entry.",
 			"type": "shell",
 			"command": "if [ \"${input:picoDiskFlashSafety}\" != \"Replace selected disks\" ]; then printf '%s\\n' 'Disk flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/z80_container.py images --output-dir build/cpm-disk-update && python scripts/pico_flash.py disks --drive A=build/cpm-disk-update/drive_a_cpm63k-z80.img --power-confirmed --force",
@@ -209,7 +109,7 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Flash Pico - Drive B",
+			"label": "06 - Flash Pico - Drive B",
 			"detail": "Validate native source and prepared disks in the container, then replace only B with the unchanged source contents. Read-back verification; no backups. Force entry; save work first.",
 			"type": "shell",
 			"command": "if [ \"${input:picoDiskFlashSafety}\" != \"Replace selected disks\" ]; then printf '%s\\n' 'Disk flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/z80_container.py images --output-dir build/cpm-disk-update && python scripts/pico_flash.py disks --drive B=build/cpm-disk-update/drive_b_bdsc.img --power-confirmed --force",
@@ -227,7 +127,7 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Flash Pico - Drive C",
+			"label": "07 - Flash Pico - Drive C",
 			"detail": "Validate native source and prepared disks in the container, then replace only C with the unchanged source contents. Read-back verification; no backups. Force entry; save work first.",
 			"type": "shell",
 			"command": "if [ \"${input:picoDiskFlashSafety}\" != \"Replace selected disks\" ]; then printf '%s\\n' 'Disk flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/z80_container.py images --output-dir build/cpm-disk-update && python scripts/pico_flash.py disks --drive C=build/cpm-disk-update/drive_c_escape.img --power-confirmed --force",
@@ -245,7 +145,7 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Flash Pico - Drive D",
+			"label": "08 - Flash Pico - Drive D",
 			"detail": "Validate native source and prepared disks in the container, then replace only D with the unchanged source contents. Read-back verification; no backups. Force entry; save work first.",
 			"type": "shell",
 			"command": "if [ \"${input:picoDiskFlashSafety}\" != \"Replace selected disks\" ]; then printf '%s\\n' 'Disk flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/z80_container.py images --output-dir build/cpm-disk-update && python scripts/pico_flash.py disks --drive D=build/cpm-disk-update/drive_d_blank.img --power-confirmed --force",
@@ -263,7 +163,42 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "Test CP/M system and banked memory in emulator",
+			"label": "09 - Run interactive CP/M emulator",
+			"detail": "Use and debug CP/M by hand: refresh session disks from src/disks/native with current CP/M, BDOS, BIOS and AUTORUN, then start CP/M. Save session changes first.",
+			"type": "shell",
+			"command": "python3 scripts/z80_container.py start",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"reveal": "always",
+				"focus": true,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"problemMatcher": []
+		},
+		{
+			"label": "10 - Refresh CP/M container and session disks",
+			"type": "shell",
+			"detail": "Validate src/disks/native, patch A with current CP/M, BDOS, BIOS and AUTORUN, and replace build/cpm-session disks. Build container/audio but do not start CP/M or access the Pico. Stop the emulator and save wanted session edits first.",
+			"command": "python3 scripts/z80_container.py prepare",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"reveal": "always",
+				"focus": false,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "11 - Test CP/M system and banked memory in emulator",
 			"detail": "Regression suite: CP/M boot, bank-1 BDOS, banked memory/BANKSDK, emulator instructions and FT transfer. Run after Z80, BIOS/BDOS or emulator changes. Pico and session disks untouched.",
 			"type": "process",
 			"command": "python3",
@@ -279,7 +214,7 @@
 			"group": "test"
 		},
 		{
-			"label": "Build CP/M application disks",
+			"label": "12 - Build CP/M application disks",
 			"detail": "Build apps from the Apps submodule and update their files on the four src/disks/native images. Stop the emulator and save wanted session edits first.",
 			"type": "process",
 			"command": "python3",
@@ -302,28 +237,93 @@
 			}
 		},
 		{
-			"label": "Refresh CP/M container and session disks",
+			"label": "13 - Build and run Pico - Stage 11 ATtiny85 ISP",
+			"detail": "Discover the spare Pico in BOOTSEL or normal SDK USB mode, build and flash the Pico 2 W ISP, then open USB console. Running firmware is interrupted after confirmation. Type P to program the ATtiny85. Never select the Z80 supervisor.",
 			"type": "shell",
-			"detail": "Validate src/disks/native, patch A with current CP/M, BDOS, BIOS and AUTORUN, and replace build/cpm-session disks. Build container/audio but do not start CP/M or access the Pico. Stop the emulator and save wanted session edits first.",
-			"command": "python3 scripts/z80_container.py prepare",
+			"command": "if [ \"$STAGE11_CONFIRM\" != \"Run ISP on spare Pico\" ]; then printf '%s\\n' 'Stage 11 cancelled; no hardware touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_stage11.py isp --confirmed",
+			"dependsOn": "Setup Pico flash environment",
+			"options": {
+				"cwd": "${workspaceFolder}",
+				"env": {
+					"STAGE11_CONFIRM": "${input:picoStage11IspSafety}"
+				}
+			},
+			"presentation": {
+				"reveal": "always",
+				"focus": true,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"problemMatcher": ["$gcc"]
+		},
+		{
+			"label": "14 - Build and run Pico - Stage 11 ATtiny85 test",
+			"detail": "Discover the testing Pico in BOOTSEL or normal SDK USB mode, build and flash the Pimoroni Pico Plus 2 W I2C test, then open USB console. Running firmware is interrupted after confirmation. No ISP wiring on this board.",
+			"type": "shell",
+			"command": "if [ \"$STAGE11_CONFIRM\" != \"Run test on spare Pico\" ]; then printf '%s\\n' 'Stage 11 cancelled; no hardware touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_stage11.py test --confirmed",
+			"dependsOn": "Setup Pico flash environment",
+			"options": {
+				"cwd": "${workspaceFolder}",
+				"env": {
+					"STAGE11_CONFIRM": "${input:picoStage11TestSafety}"
+				}
+			},
+			"presentation": {
+				"reveal": "always",
+				"focus": true,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"problemMatcher": ["$gcc"]
+		},
+		{
+			"label": "15 - Build KiCad - SMT JLCPCB fabrication and assembly",
+			"detail": "Save and close the SMT project in KiCad first. Validates the partial-SMT board (ERC, netlist, DRC, route lengths, silk audit) and rebuilds the Gerber ZIP, JLC BOM and CPL in hardware/kicad-smt/fabrication. Does not touch hardware/kicad.",
+			"type": "shell",
+			"command": "./scripts/build-kicad-smt.sh",
+			"options": {
+				"cwd": "${workspaceFolder}",
+				"env": {
+					"PYTHON": ".venv-kicad/bin/python"
+				}
+			},
+			"presentation": {
+				"reveal": "always",
+				"focus": true,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"problemMatcher": []
+		},
+		{
+			"label": "16 - Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)",
+			"detail": "Breadboard 20 MHz configuration. Builds the 20 MHz PIO banking firmware; force flashes firmware only, preserving CP/M boot, disks and ENV.",
+			"type": "shell",
+			"command": "if [ \"${input:picoFlashSafety}\" != \"Proceed\" ]; then printf '%s\\n' 'Flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal && python scripts/pico_flash.py firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal.uf2 --power-confirmed --force",
+			"dependsOn": "Setup Pico flash environment",
 			"options": {
 				"cwd": "${workspaceFolder}"
 			},
 			"presentation": {
 				"reveal": "always",
-				"focus": false,
+				"focus": true,
 				"panel": "dedicated",
 				"showReuseMessage": false,
 				"clear": true
 			},
-			"problemMatcher": [],
-			"group": "test"
+			"problemMatcher": [
+				"$gcc"
+			]
 		},
 		{
-			"label": "Run interactive CP/M emulator",
-			"detail": "Use and debug CP/M by hand: refresh session disks from src/disks/native with current CP/M, BDOS, BIOS and AUTORUN, then start CP/M. Save session changes first.",
+			"label": "17 - Build and flash Pico - Phase 10 20 MHz firmware and disks (Breadboard)",
+			"detail": "Breadboard 20 MHz configuration. Provision the 512 KiB disk layout: replace ALL flash including firmware, CP/M boot package, A-D and ENV. No backups; save existing disks/settings before running.",
 			"type": "shell",
-			"command": "python3 scripts/z80_container.py start",
+			"command": "if [ \"${input:picoProvisionSafety}\" != \"Replace all flash\" ]; then printf '%s\\n' 'Provisioning cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal && python scripts/z80_container.py images --output-dir build/cpm-layout-upgrade --firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal.bin && picotool info --ser \"${input:picoUsbSerial}\" -F && picotool load --ser \"${input:picoUsbSerial}\" -v build/cpm-layout-upgrade/z80romless-flash.bin -t bin -o 0x10000000 && picotool reboot --ser \"${input:picoUsbSerial}\"",
+			"dependsOn": "Setup Pico flash environment",
 			"options": {
 				"cwd": "${workspaceFolder}"
 			},

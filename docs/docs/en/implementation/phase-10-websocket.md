@@ -30,14 +30,14 @@ Open the Command Palette, run **Tasks: Run Task**, then choose:
 
 | Update | Exact task name | What changes |
 | --- | --- | --- |
-| 20 MHz firmware | **Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Preserves disks and ENV settings |
-| 26 MHz firmware | **Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Preserves disks and ENV settings |
-| CP/M system | **Build and flash Pico - CP/M system and Drive A** | Rebuilds CP/M; replaces boot package and Drive A; preserves firmware, B-D and ENV |
-| All disks | **Flash Pico - All disks (A-D)** | Uses `src/disks/native/`, matching the emulator; rebuilds A's system and replaces boot package and A-D, including D's database; preserves firmware and ENV |
-| CP/M system disk | **Flash Pico - Drive A** | Replaces A with a regenerated native image; checks boot compatibility |
-| BDS C disk | **Flash Pico - Drive B** | Replaces B only |
-| Escape disk | **Flash Pico - Drive C** | Replaces C only |
-| Blank disk | **Flash Pico - Drive D** | Replaces D only |
+| 20 MHz firmware | **16 - Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Preserves disks and ENV settings |
+| 26 MHz firmware | **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Preserves disks and ENV settings |
+| CP/M system | **03 - Build and flash Pico - CP/M system and Drive A** | Rebuilds CP/M; replaces boot package and Drive A; preserves firmware, B-D and ENV |
+| All disks | **04 - Flash Pico - All disks (A-D)** | Uses `src/disks/native/`, matching the emulator; rebuilds A's system and replaces boot package and A-D, including D's database; preserves firmware and ENV |
+| CP/M system disk | **05 - Flash Pico - Drive A** | Replaces A with a regenerated native image; checks boot compatibility |
+| BDS C disk | **06 - Flash Pico - Drive B** | Replaces B only |
+| Escape disk | **07 - Flash Pico - Drive C** | Replaces C only |
+| Blank disk | **08 - Flash Pico - Drive D** | Replaces D only |
 
 - Firmware confirmation: **Proceed**. Single-disk confirmation: **Replace selected disks**.
   All-disks confirmation: **Replace all disks**. All default to **Cancel**.

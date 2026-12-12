@@ -72,10 +72,10 @@ first bringing up Phase 9, use its
 and complete its tests before moving on to Phase 10.
 
 1. Open the **Z80ROMlessSBC project folder in VS Code** and run
-   **Run interactive CP/M emulator** to use the native disks. The launcher
+   **09 - Run interactive CP/M emulator** to use the native disks. The launcher
    validates them and patches A with this checkout's CP/M, BDOS, BIOS and AUTORUN.
    B-D are copied unchanged. No import step is needed.
-2. For PCB hardware deployment, use **Build and flash Pico - Phase 10 26 MHz firmware (PCB)**
+2. For PCB hardware deployment, use **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)**
    or the Breadboard 20 MHz task from the same checkout
    before flashing the matching CP/M disks and boot package. Firmware-only
    deployment preserves storage.
@@ -100,11 +100,11 @@ use `src/disks/native/` for all-disk and individual-drive deployment:
 
 | Task | Disks replaced | Source image |
 | --- | --- | --- |
-| **Flash Pico - All disks (A-D)** | A: through D: | A-D from `src/disks/native/`; A's system tracks rebuilt |
-| **Flash Pico - Drive A** | A: | `drive_a_cpm63k.img` (system tracks rebuilt) |
-| **Flash Pico - Drive B** | B: | `drive_b_bdsc.img` |
-| **Flash Pico - Drive C** | C: | `drive_c_escape.img` |
-| **Flash Pico - Drive D** | D: | `drive_d_blank.img` |
+| **04 - Flash Pico - All disks (A-D)** | A: through D: | A-D from `src/disks/native/`; A's system tracks rebuilt |
+| **05 - Flash Pico - Drive A** | A: | `drive_a_cpm63k.img` (system tracks rebuilt) |
+| **06 - Flash Pico - Drive B** | B: | `drive_b_bdsc.img` |
+| **07 - Flash Pico - Drive C** | C: | `drive_c_escape.img` |
+| **08 - Flash Pico - Drive D** | D: | `drive_d_blank.img` |
 
 The A: tasks
 regenerate the board-native boot disk; the B:–D: tasks flash the selected

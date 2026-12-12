@@ -12,13 +12,13 @@ container system start
 ```
 
 In VS Code, select **Interactive CP/M emulator** under Run and Debug, or run
-**Run interactive CP/M emulator**. The equivalent command is:
+**09 - Run interactive CP/M emulator**. The equivalent command is:
 
 ```sh
 python3 scripts/z80_container.py start
 ```
 
-Run the VS Code task **Refresh CP/M container and session disks** to rebuild
+Run the VS Code task **10 - Refresh CP/M container and session disks** to rebuild
 the container and session disks without starting CP/M. The launcher also
 prepares them when starting an interactive or debugging session. Preparation
 generates disks in `build/cpm-session/` from `src/disks/native/` and this
@@ -27,7 +27,7 @@ all other application files are preserved. It replaces the session disks: stop
 the emulator first and save any changes you want to keep with
 `python3 src/disks/save_session_disk.py D`, substituting A–D.
 
-Use **Build CP/M application disks** to rebuild the apps in
+Use **12 - Build CP/M application disks** to rebuild the apps in
 `src/disks/native/`, then refresh the session to use them. See
 [shared application disks](../system/firmware-build.md#shared-application-disks).
 
