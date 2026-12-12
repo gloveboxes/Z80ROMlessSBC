@@ -49,19 +49,19 @@ in VS Code or run the following command from the SBC root:
 === "Linux"
 
     ```sh
-    python3 scripts/build-cpm-app-disks.py -d src/disks/native
+    python3 Apps/build-cpm-app-disks.py -d src/disks/native
     ```
 
 === "macOS"
 
     ```sh
-    python3 scripts/build-cpm-app-disks.py -d src/disks/native
+    python3 Apps/build-cpm-app-disks.py -d src/disks/native
     ```
 
 === "Windows"
 
     ```powershell
-    py -3 scripts/build-cpm-app-disks.py -d src/disks/native
+    py -3 Apps/build-cpm-app-disks.py -d src/disks/native
     ```
 
 The Apps submodule supplies the sources. The build replaces only named

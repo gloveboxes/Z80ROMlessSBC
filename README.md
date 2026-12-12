@@ -23,6 +23,10 @@ directory:
 git submodule update --init --recursive
 ```
 
+If you plan to edit the shared apps, run `git -C Apps switch main` from the
+project root. Commit app changes in `Apps/`, then record the updated
+submodule commit in this repository.
+
 On Windows, enable Developer Mode and run `git config --global core.symlinks true`
 before cloning. Then open the `Z80ROMlessSBC` directory in a terminal or VS Code.
 

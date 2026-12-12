@@ -4,7 +4,7 @@ import sys
 import tempfile
 import unittest
 
-spec = importlib.util.spec_from_file_location('build_cpm_app_disks', Path(__file__).with_name('build-cpm-app-disks.py'))
+spec = importlib.util.spec_from_file_location('build_cpm_app_disks', Path(__file__).resolve().parents[1] / 'Apps/build-cpm-app-disks.py')
 builder = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = builder
 spec.loader.exec_module(builder)

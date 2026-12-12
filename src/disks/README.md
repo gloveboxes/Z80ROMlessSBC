@@ -27,8 +27,8 @@ Stop the emulator and save any wanted session edits. From the repository root:
 
 ```sh
 git submodule update --init --recursive
-python3 scripts/build-cpm-app-disks.py -d src/disks/native  # macOS or Linux
-py -3 scripts/build-cpm-app-disks.py -d src/disks/native     # Windows
+python3 Apps/build-cpm-app-disks.py -d src/disks/native  # macOS or Linux
+py -3 Apps/build-cpm-app-disks.py -d src/disks/native     # Windows
 ```
 
 In VS Code, choose **Tasks: Run Task → Build CP/M application disks**.

@@ -87,19 +87,19 @@ from the repository root is:
 === "Linux"
 
     ```sh
-    python3 scripts/build-cpm-app-disks.py -d src/disks/native
+    python3 Apps/build-cpm-app-disks.py -d src/disks/native
     ```
 
 === "macOS"
 
     ```sh
-    python3 scripts/build-cpm-app-disks.py -d src/disks/native
+    python3 Apps/build-cpm-app-disks.py -d src/disks/native
     ```
 
 === "Windows"
 
     ```powershell
-    py -3 scripts/build-cpm-app-disks.py -d src/disks/native
+    py -3 Apps/build-cpm-app-disks.py -d src/disks/native
     ```
 
 Pass `-d` with the directory containing the four existing disk images.

@@ -239,10 +239,10 @@
 			"detail": "Build apps from the Apps submodule and update their files on the four src/disks/native images. Stop the emulator and save wanted session edits first.",
 			"type": "process",
 			"command": "python3",
-			"args": ["${workspaceFolder}/scripts/build-cpm-app-disks.py", "-d", "${workspaceFolder}/src/disks/native"],
+			"args": ["${workspaceFolder}/Apps/build-cpm-app-disks.py", "-d", "${workspaceFolder}/src/disks/native"],
 			"windows": {
 				"command": "py",
-				"args": ["-3", "${workspaceFolder}/scripts/build-cpm-app-disks.py", "-d", "${workspaceFolder}/src/disks/native"]
+				"args": ["-3", "${workspaceFolder}/Apps/build-cpm-app-disks.py", "-d", "${workspaceFolder}/src/disks/native"]
 			},
 			"options": {
 				"cwd": "${workspaceFolder}"

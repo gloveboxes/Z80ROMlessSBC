@@ -180,6 +180,10 @@ cd Z80ROMlessSBC
 ```
 
 Existing checkout: `git submodule update --init --recursive`.
+To edit the shared apps, run `git -C Apps switch main` from the project root.
+Commit app changes inside `Apps/`, then record the updated submodule commit
+in this repository.
+
 Install the [Pico SDK](https://github.com/raspberrypi/pico-sdk) with submodules,
 then configure from the project root:
 
