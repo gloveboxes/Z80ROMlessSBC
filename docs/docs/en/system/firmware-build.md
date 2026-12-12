@@ -84,9 +84,23 @@ Stop the emulator and save any session edits you want to keep. Open
 **Tasks: Run Task → Build CP/M application disks**. The terminal equivalent
 from the repository root is:
 
-```sh
-pwsh ./scripts/build-cpm-app-disks.ps1
-```
+=== "Linux"
+
+    ```sh
+    python3 scripts/build-cpm-app-disks.py
+    ```
+
+=== "macOS"
+
+    ```sh
+    python3 scripts/build-cpm-app-disks.py
+    ```
+
+=== "Windows"
+
+    ```powershell
+    py -3 scripts/build-cpm-app-disks.py
+    ```
 
 See the [disk media README](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/disks/README.md#building-application-disks)
 for submodule setup and tool requirements. Run **Refresh CP/M container and

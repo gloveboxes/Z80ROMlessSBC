@@ -43,8 +43,27 @@ python3 scripts/z80_container.py images --output-dir build/cpm
 ```
 
 `src/disks/native/` is the single source for emulator sessions and Pico
-disk/image tasks. Run `pwsh ./scripts/build-cpm-app-disks.ps1` from the SBC root or use
-**Build CP/M application disks** in VS Code after stopping the emulator.
+disk/image tasks. Stop the emulator, then use **Build CP/M application disks**
+in VS Code or run the following command from the SBC root:
+
+=== "Linux"
+
+    ```sh
+    python3 scripts/build-cpm-app-disks.py
+    ```
+
+=== "macOS"
+
+    ```sh
+    python3 scripts/build-cpm-app-disks.py
+    ```
+
+=== "Windows"
+
+    ```powershell
+    py -3 scripts/build-cpm-app-disks.py
+    ```
+
 The Apps submodule supplies the sources. The build replaces only named
 user-0 application files and validates the disks before publishing.
 To retain session edits, run `python3 src/disks/save_session_disk.py D`

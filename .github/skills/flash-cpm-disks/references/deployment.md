@@ -97,9 +97,28 @@ container run --rm --mount "type=bind,source=$PWD,target=/workspace,readonly" \
 The container tests do not access the Pico. Flashing remains on the host and
 requires the virtual-environment preflight above.
 
-Run `pwsh ./scripts/build-cpm-app-disks.ps1` from the SBC checkout to update application files
-in `src/disks/native/`. Stop the emulator and save wanted session edits
-first. Local builds do not deploy to the Pico.
+Stop the emulator and save wanted session edits first. From the SBC checkout,
+run the following command to update application files in `src/disks/native/`:
+
+=== "Linux"
+
+    ```sh
+    python3 scripts/build-cpm-app-disks.py
+    ```
+
+=== "macOS"
+
+    ```sh
+    python3 scripts/build-cpm-app-disks.py
+    ```
+
+=== "Windows"
+
+    ```powershell
+    py -3 scripts/build-cpm-app-disks.py
+    ```
+
+Local builds do not deploy to the Pico.
 
 For VS Code tasks, individual `Flash Pico - Drive A/B/C/D` tasks read those
 same native sources. A's system tracks are rebuilt before deployment.

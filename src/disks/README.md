@@ -27,26 +27,26 @@ Stop the emulator and save any wanted session edits. From the repository root:
 
 ```sh
 git submodule update --init --recursive
-pwsh ./scripts/build-cpm-app-disks.ps1
+python3 scripts/build-cpm-app-disks.py  # macOS or Linux
+py -3 scripts/build-cpm-app-disks.py     # Windows
 ```
 
 In VS Code, choose **Tasks: Run Task → Build CP/M application disks**.
 
-The script runs the shared `Apps/build-all.ps1` in a temporary workspace
-to build C, assembly and BASIC apps.
+The script builds C, assembly and BASIC apps in a temporary workspace.
 `disk-all-apps` installs on all four drives, and `disk-a-apps` through
 `disk-d-apps` install on the corresponding drive. The script stages and
 validates the images before publishing. It replaces the built app files in
 user area 0 and preserves other files and the reserved system tracks.
 
-Install PowerShell 7, Python 3.9+, the DCC toolchain with `M80.COM` and
+Install Python 3.9+, the DCC toolchain with `M80.COM` and
 `L80.COM`, and `ntvcm`. Set `DCC_DIR` and `NTVCM_DIR` or put the tools on
 `PATH`. Disk installation uses host `cpmtools` (`cpmcp`, `cpmrm`, and
 `fsck.cpm`) or Apple Container on macOS. Start its service with
 `container system start` if using the container.
 
-Use `pwsh ./scripts/build-cpm-app-disks.ps1 -ListOnly` to preview the app destinations. Use
-`-DccDirectory` and `-Ntvcm` to select tools, or `-DiskA` through `-DiskD`
+Add `--list-only` to preview the app destinations. Use
+`--dcc-directory` and `--ntvcm` to select tools, or `--disk-a` through `--disk-d`
 to target other existing 512 KiB images.
 
 The emulator and Pico disk tasks read the resulting `native/` images.
