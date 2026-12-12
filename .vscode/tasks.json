@@ -17,6 +17,21 @@
 			"problemMatcher": []
 		},
 		{
+			"label": "Setup KiCad environment",
+			"detail": "Create the local KiCad virtual environment when missing and install its pinned requirements. Does not access fabrication services or order boards.",
+			"hide": true,
+			"type": "shell",
+			"command": "if [ ! -x .venv-kicad/bin/python ]; then python3 -m venv .venv-kicad; fi && . .venv-kicad/bin/activate && (python -c 'import kiutils' 2>/dev/null || python -m pip install -r scripts/requirements-kicad.txt)",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"reveal": "silent",
+				"close": true
+			},
+			"problemMatcher": []
+		},
+		{
 			"label": "01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)",
 			"detail": "PCB 26 MHz configuration. Builds the 26 MHz Z80 / 156 MHz Pico firmware; force flashes firmware only, preserving CP/M boot, disks and ENV.",
 			"type": "shell",
@@ -283,6 +298,7 @@
 			"detail": "Save and close the SMT project in KiCad first. Validates the partial-SMT board (ERC, netlist, DRC, route lengths, silk audit) and rebuilds the Gerber ZIP, JLC BOM and CPL in hardware/kicad-smt/fabrication. Does not touch hardware/kicad.",
 			"type": "shell",
 			"command": "./scripts/build-kicad-smt.sh",
+			"dependsOn": "Setup KiCad environment",
 			"options": {
 				"cwd": "${workspaceFolder}",
 				"env": {
