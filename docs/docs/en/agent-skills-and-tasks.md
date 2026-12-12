@@ -6,6 +6,19 @@ GitHub Copilot loads task-specific instructions from
 [`.github/skills`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills).
 Use the narrowest skill that matches the work.
 
+`.github/skills` is the source of truth for all agents. `.agents/skills`
+(Codex) and `.claude/skills` (Claude) are Git symlinks to that directory.
+Do not copy skill files into or edit those aliases directly. Run
+`python3 scripts/verify_agent_skill_links.py` on macOS or Linux, or
+`py -3 scripts/verify_agent_skill_links.py` on Windows, to verify the on-disk
+targets and tracked symlink modes.
+
+Windows requires Developer Mode and
+`git config --global core.symlinks true` before cloning. If the links were
+checked out as regular files, set that option and restore them in a clean
+worktree with `git restore .agents/skills .claude/skills`; re-cloning is the
+recommended clean setup.
+
 | Skill | Use it for |
 | --- | --- |
 | [`banked-memory-apps`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/banked-memory-apps) | Bank-0 hosts, bank-1 `.LIB` services, BANKSDK contracts and banked-memory lifecycle/budgets |

@@ -27,8 +27,20 @@ If you plan to edit the shared apps, run `git -C Apps switch main` from the
 project root. Commit app changes in `Apps/`, then record the updated
 submodule commit in this repository.
 
-On Windows, enable Developer Mode and run `git config --global core.symlinks true`
-before cloning. Then open the `Z80ROMlessSBC` directory in a terminal or VS Code.
+GitHub Copilot's [`.github/skills`](.github/skills) tree is the source of truth
+for Codex and Claude. Their `.agents/skills` and `.claude/skills` directories
+are symlinks to it; edit skill files only through `.github/skills`.
+
+On Windows, enable Developer Mode and run
+`git config --global core.symlinks true` before cloning. macOS and Linux checkouts can validate the links with:
+
+```sh
+python3 scripts/verify_agent_skill_links.py
+```
+
+On Windows, use `py -3 scripts/verify_agent_skill_links.py`.
+
+Then open the `Z80ROMlessSBC` directory in a terminal or VS Code.
 
 ## Documentation
 

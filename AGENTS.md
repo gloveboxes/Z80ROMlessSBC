@@ -62,8 +62,9 @@ extension is unreliable here, so its failures are not build evidence.
 ## On-Demand Workflows
 
 Use the matching skill package in [.github/skills/](./.github/skills/) and load
-only the references needed for the task. Keep task-specific commands, safety
-gates and procedures in that package's `SKILL.md` or linked references, not in
-this file. `.claude/skills` and `.agents/skills` (Claude, Codex) are symlinks
-to `.github/skills`; edit skills only there. On Windows, enable symlinks
-(`git config core.symlinks true` with Developer Mode) before cloning.
+only the references needed for the task. `.github/skills` is the Copilot-owned
+source of truth. `.claude/skills` and `.agents/skills` (Claude and Codex) are
+Git symlinks to it, not independent copies; edit only `.github/skills`.
+Validate the layout with `python3 scripts/verify_agent_skill_links.py`.
+On Windows, use `py -3 scripts/verify_agent_skill_links.py`, enable Developer
+Mode, and set `git config --global core.symlinks true` before cloning.
