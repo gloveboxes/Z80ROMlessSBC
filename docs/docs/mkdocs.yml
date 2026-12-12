@@ -19,6 +19,7 @@ copyright: >-
 nav:
   - Introduction: en/index.md
   - Toolchain: en/toolchain.md
+  - Agent skills and VS Code tasks: en/agent-skills-and-tasks.md
   - Related projects: en/related-projects.md
   - Hardware design:
     - Overview: en/hardware/index.md

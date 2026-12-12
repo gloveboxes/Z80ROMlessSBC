@@ -41,7 +41,7 @@ checklist.
 
 <input type="checkbox" data-checklist-id="stage-firmware" aria-label="Phase 1 firmware built and loaded"> Build `z80_stage01_supervisor`; load
 `build/src/stage01_supervisor/z80_stage01_supervisor.uf2` using the
-[firmware/console procedure](../system/firmware-build.md#vs-code-deployment-options).
+[firmware build and console procedure](../system/firmware-build.md).
 [Maintained application](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/stage01_supervisor/main.c).
 
 | Done | Command | Behavior | Measurement |

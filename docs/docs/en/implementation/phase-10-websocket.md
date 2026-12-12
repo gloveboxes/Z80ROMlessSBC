@@ -19,34 +19,18 @@
 See [shared application disks](../system/firmware-build.md#shared-application-disks)
 to rebuild the apps from the submodule before deploying the disks.
 
-### 1. Deploy from VS Code
+### 1. Deploy Phase 10
 
 !!! warning "Before any update"
     Save CP/M work. Apply external **+5 V before USB** and keep it applied.
     Never power the populated board from USB alone. Disk updates overwrite
     selected drives **without backups**.
 
-Open the Command Palette, run **Tasks: Run Task**, then choose:
-
-| Update | Exact task name | What changes |
-| --- | --- | --- |
-| 20 MHz firmware | **16 - Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Preserves disks and ENV settings |
-| 26 MHz firmware | **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Preserves disks and ENV settings |
-| CP/M system | **03 - Build and flash Pico - CP/M system and Drive A** | Rebuilds CP/M; replaces boot package and Drive A; preserves firmware, B-D and ENV |
-| All disks | **04 - Flash Pico - All disks (A-D)** | Uses `src/disks/native/`, matching the emulator; rebuilds A's system and replaces boot package and A-D, including D's database; preserves firmware and ENV |
-| CP/M system disk | **05 - Flash Pico - Drive A** | Replaces A with a regenerated native image; checks boot compatibility |
-| BDS C disk | **06 - Flash Pico - Drive B** | Replaces B only |
-| Escape disk | **07 - Flash Pico - Drive C** | Replaces C only |
-| Blank disk | **08 - Flash Pico - Drive D** | Replaces D only |
-
-- Firmware confirmation: **Proceed**. Single-disk confirmation: **Replace selected disks**.
-  All-disks confirmation: **Replace all disks**. All default to **Cancel**.
-- CP/M system confirmation: **Replace CP/M and drive A**, default **Cancel**.
-  Use this after changing the CP/M assembly; it updates cold-boot and warm-boot
-  images together. All Drive A files are replaced without backups.
-- Firmware and disk tasks force-update without a previous-firmware handshake; save CP/M work first. All tasks verify written bytes and request reboot.
-- Disk tasks do not rebuild firmware or applications. Install updated applications into the source disk first.
-- Setup/details: [firmware build and provisioning](../system/firmware-build.md) and [VS Code disk tasks](../system/firmware-build.md#system-and-storage-deployment).
+Choose the matching 20 MHz or 26 MHz firmware, CP/M system, or disk operation
+from the [task catalog](../agent-skills-and-tasks.md#vs-code-tasks). Firmware and
+disk operations force-update without a previous-firmware handshake. They verify
+written bytes and request reboot. Disk operations do not rebuild firmware or
+applications; install updated applications into the source disk first.
 
 <input type="checkbox" data-checklist-id="firmware-first-connection" aria-label="Phase 10 built and provisioned"> Phase 10 firmware deployed.
 

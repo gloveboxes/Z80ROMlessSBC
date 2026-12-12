@@ -1,9 +1,9 @@
 # Rigol Scope
 
-Use the configured MCP server. Standalone setups name it `rigol-scope`; the
-repository development configuration uses `rigol-docker` and
-`rigol-apple-container`. Determine the runtime from the selected entry's command
-(`docker` or `container`), not its name. Never use both against one scope.
+Use the configured `rigol-scope` MCP server. The repository development
+configuration currently launches Apple Container. Determine the runtime from
+the selected entry's command (`docker` or `container`), not its name. Never
+use both against one scope.
 It speaks MCP over stdio and connects to
 the instrument over LAN/TCP port 5555. The main target is DHO814 (DHO800 series);
 the reference covers DHO800/DHO900, not DHO8000/DHO9000. Do not infer support for

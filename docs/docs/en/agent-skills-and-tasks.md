@@ -1,0 +1,94 @@
+# Agent skills and VS Code tasks
+
+## Repository skills
+
+GitHub Copilot loads task-specific instructions from
+[`.github/skills`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills).
+Use the narrowest skill that matches the work.
+
+| Skill | Use it for |
+| --- | --- |
+| [`banked-memory-apps`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/banked-memory-apps) | Bank-0 hosts, bank-1 `.LIB` services, BANKSDK contracts and banked-memory lifecycle/budgets |
+| [`flash-cpm-disks`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/flash-cpm-disks) | Selective CP/M disk-image flashing without rebuilding firmware |
+| [`jlcpcb-gerbers`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/jlcpcb-gerbers) | JLCPCB fabrication files, DFM review and partial-SMT BOM/CPL placement |
+| [`kicad-pcb`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/kicad-pcb) | KiCad schematics, footprints, placement, routing, ERC/DRC and trace validation |
+| [`mkdocs-docs`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/mkdocs-docs) | Writing, editing, restructuring or validating the MkDocs site |
+| [`rigol-scope`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/rigol-scope) | Rigol DHO814 capture, triggers, decode, measurements, screenshots and recording |
+| [`z80-cpm-dcc-apps`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/z80-cpm-dcc-apps) | Writing, building, testing and debugging dcc C applications for Z80 CP/M |
+| [`z80-cpm-dcc-apps-sounds`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/z80-cpm-dcc-apps-sounds) | DXSVC/DXSDK `snd_*` presets, manual effects, sequences, queueing, priority, events and live updates |
+| [`z80-romless-sbc`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/z80-romless-sbc) | Pico 2 W/RP2350 firmware, hardware, CP/M images and flash layout, assisted SRAM loading, performance, tests and bring-up |
+
+Use `z80-cpm-dcc-apps-sounds` with `z80-cpm-dcc-apps` when an application
+needs audio. Apply `z80-romless-sbc` for firmware or hardware consequences
+outside the application.
+
+## VS Code tasks
+
+The task catalog below mirrors
+[`.vscode/tasks.json`](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/.vscode/tasks.json).
+Run visible tasks with **Tasks: Run Task**. Hidden setup tasks run automatically
+as prerequisites.
+
+!!! warning "Tasks can change files or connected hardware"
+    Tasks marked **Pico** interrupt the target board and replace flash only
+    after a safety confirmation. Apply external +5 V before USB, remove USB
+    first, and save CP/M work before any replacement task. Full-flash and disk
+    tasks create no backups.
+
+### Environment setup
+
+| Task | Effect |
+| --- | --- |
+| **Setup Pico flash environment** | Hidden prerequisite. Creates `.venv-flash` and installs the pinned flash requirements; does not access hardware. |
+| **Setup KiCad environment** | Hidden prerequisite. Creates `.venv-kicad` and installs the pinned KiCad requirements. |
+
+### Firmware and CP/M system
+
+| Task | Effect |
+| --- | --- |
+| **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Build the PCB 26 MHz firmware and replace firmware only; preserves CP/M, disks, journal and ENV. |
+| **02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)** | Build the PCB 26 MHz target and replace all 4 MiB, including firmware, CP/M, drives A-D and ENV. |
+| **03 - Build and flash Pico - CP/M system and Drive A** | Replace the matching boot package and Drive A; preserves firmware, B-D, journal and ENV. |
+| **16 - Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Build the Breadboard 20 MHz firmware and replace firmware only; preserves CP/M, disks, journal and ENV. |
+| **17 - Build and flash Pico - Phase 10 20 MHz firmware and disks (Breadboard)** | Build the Breadboard 20 MHz target and replace all 4 MiB, including firmware, CP/M, drives A-D and ENV. |
+
+### Disk deployment
+
+| Task | Effect |
+| --- | --- |
+| **04 - Flash Pico - All disks (A-D)** | Validate the native sources, rebuild A and the matching boot package, then replace A-D; preserves firmware and ENV. |
+| **05 - Flash Pico - Drive A** | Rebuild and validate A, check boot compatibility, then replace Drive A only. |
+| **06 - Flash Pico - Drive B** | Replace Drive B from the native BDS C image. |
+| **07 - Flash Pico - Drive C** | Replace Drive C from the native Escape image. |
+| **08 - Flash Pico - Drive D** | Replace Drive D from the native blank image. |
+
+### CP/M emulator and applications
+
+| Task | Effect |
+| --- | --- |
+| **09 - Run interactive CP/M emulator** | Refresh the session disks and start the CP/M browser/console emulator with audio. Save wanted disk-session changes before starting. |
+| **10 - Refresh CP/M container and session disks** | Validate native disks, build the container/audio client, patch A with current CP/M, and replace `build/cpm-session/` without starting CP/M. |
+| **11 - Test CP/M system and banked memory in emulator** | Run CP/M boot, banked-memory/BANKSDK, emulator and FT-transfer regressions; does not change Pico or session disks. |
+| **12 - Build CP/M application disks** | Build applications from `Apps/` and update their files on the four `src/disks/native/` images. |
+
+Stop the emulator and save wanted session edits before refresh/start operations
+replace `build/cpm-session/`. Disk and full-provisioning tasks use the native
+images in `src/disks/native/`.
+
+### Separate Stage 11 Pico boards
+
+| Task | Effect |
+| --- | --- |
+| **13 - Build and run Pico - Stage 11 ATtiny85 ISP** | Discover and program the separate Pico 2 W ISP; open its USB console so `P` can program the ATtiny85. |
+| **14 - Build and run Pico - Stage 11 ATtiny85 test** | Discover and program the separate Pimoroni Pico Plus 2 W I2C test board, then open its console. |
+
+Confirm the exact board and wiring before accepting either task. Do not select
+the Z80 supervisor for Stage 11.
+
+### PCB fabrication
+
+| Task | Effect |
+| --- | --- |
+| **15 - Build KiCad - SMT JLCPCB fabrication and assembly** | Validate the partial-SMT board and rebuild its Gerber ZIP, JLC BOM and CPL; does not change the DIP board or submit an order. |
+
+Save and close the SMT project in KiCad before running the fabrication task.

@@ -6,7 +6,7 @@ Run focused checks first, then broaden according to impact. Use terminal CMake; 
 
 Treat `.vscode/tasks.json` as the executable source of truth. The complete
 user-facing task catalog is in
-[firmware build](../../../../docs/docs/en/system/firmware-build.md#vs-code-deployment-options).
+[Agent skills and VS Code tasks](../../../../docs/docs/en/agent-skills-and-tasks.md#vs-code-tasks).
 Check the selected task's command, dependencies, inputs and output paths before
 running it; a name containing "Build" does not mean build-only.
 

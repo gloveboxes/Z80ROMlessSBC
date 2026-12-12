@@ -9,7 +9,7 @@ The system runs 64K CP/M 2.2 with a custom BIOS assembled from
 The BIOS maps standard console and disk operations to Pico-serviced I/O,
 keeping the WebSocket terminal and flash storage transparent to applications.
 
-[dcc](https://github.com/gloveboxes/dcc) produces compatible Z80 `.COM` programs.
+[dcc](https://github.comdavidly/dcc) produces compatible Z80 `.COM` programs.
 Its runtime uses standard CP/M page-zero vectors; BDOS handles console and
 file services, and the BIOS handles hardware transfers.
 

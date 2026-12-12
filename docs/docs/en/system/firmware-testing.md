@@ -195,7 +195,7 @@ loading/verification. Phase 9
 starts on command or automatically with its loader variant; Phase 10 starts
 automatically. The linker reserves flash above `0x1D0000` for storage.
 
-Use [VS Code deployment tasks](firmware-build.md#vs-code-deployment-options)
+Use the [VS Code task catalog](../agent-skills-and-tasks.md#firmware-and-cpm-system)
 when ready to flash. BIOS changes require matching boot-package and Drive A
 images; full provisioning replaces disks and ENV.
 

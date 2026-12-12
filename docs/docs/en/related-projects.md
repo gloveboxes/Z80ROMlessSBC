@@ -71,18 +71,19 @@ first bringing up Phase 9, use its
 [USB CP/M and flash storage instructions](implementation/phase-9-flash-storage.md)
 and complete its tests before moving on to Phase 10.
 
-1. Open the **Z80ROMlessSBC project folder in VS Code** and run
-   **09 - Run interactive CP/M emulator** to use the native disks. The launcher
-   validates them and patches A with this checkout's CP/M, BDOS, BIOS and AUTORUN.
-   B-D are copied unchanged. No import step is needed.
-2. For PCB hardware deployment, use **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)**
-   or the Breadboard 20 MHz task from the same checkout
-   before flashing the matching CP/M disks and boot package. Firmware-only
-   deployment preserves storage.
-3. Choose **Terminal → Run Task** and one of the disk deployment tasks below.
-   All tasks use `src/disks/native/`, the same source as the emulator. The
-   all-disks task validates A-D and rebuilds A plus the matching boot package.
-   Follow the
+1. Open the **Z80ROMlessSBC project folder in VS Code** and start the
+   interactive emulator from the
+   [task catalog](agent-skills-and-tasks.md#cpm-emulator-and-applications).
+   The launcher validates the native disks and patches A with this checkout's
+   CP/M, BDOS, BIOS and AUTORUN. B-D are copied unchanged. No import step is needed.
+2. Deploy the firmware that matches the installed PCB or Breadboard before
+   updating the CP/M disks and boot package. Firmware-only deployment preserves
+   storage.
+3. Select the required disk operation from the
+   [task catalog](agent-skills-and-tasks.md#disk-deployment). Every disk
+   operation uses `src/disks/native/`, the same source as the emulator. The
+   all-disks operation validates A-D and rebuilds A plus the matching boot
+   package. Follow the
    [deployment requirements](system/firmware-build.md#deployment-task-requirements).
 4. With both the disks and Pico firmware deployed, boot CP/M on the real Z80
    and access the installed applications on the
@@ -93,27 +94,10 @@ applications. See
 the [disk provisioning details](system/firmware-build.md#72-flash-provisioning)
 for how this works. The firmware uses native 524,288-byte images.
 
-### VS Code disk deployment tasks
-
-The tasks in [`.vscode/tasks.json`](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/.vscode/tasks.json)
-use `src/disks/native/` for all-disk and individual-drive deployment:
-
-| Task | Disks replaced | Source image |
-| --- | --- | --- |
-| **04 - Flash Pico - All disks (A-D)** | A: through D: | A-D from `src/disks/native/`; A's system tracks rebuilt |
-| **05 - Flash Pico - Drive A** | A: | `drive_a_cpm63k.img` (system tracks rebuilt) |
-| **06 - Flash Pico - Drive B** | B: | `drive_b_bdsc.img` |
-| **07 - Flash Pico - Drive C** | C: | `drive_c_escape.img` |
-| **08 - Flash Pico - Drive D** | D: | `drive_d_blank.img` |
-
-The A: tasks
-regenerate the board-native boot disk; the B:–D: tasks flash the selected
-prepared images with unchanged B-D contents. Every disk task validates source
-and prepared filesystems before deployment. The tasks replace selected disks
-without backups and preserve firmware and ENV settings. **All disks (A-D)** also
-validates and installs the newly built boot package with Drive A. Individual
-drive tasks preserve the installed boot package; Drive A checks compatibility.
-Follow the task's confirmation prompt before deployment.
+Disk deployment regenerates the board-native boot disk for Drive A and uses the
+prepared B-D contents unchanged. It replaces selected disks without backups and
+preserves firmware and ENV settings. Drive A checks boot-package compatibility.
+Follow the selected operation's confirmation prompt before deployment.
 
 Drive **A:** also contains the boot system and needs the board-native BIOS
 and matching boot package. Drives **B:** through **D:** hold application disks. See

@@ -24,7 +24,7 @@ class DiskFlashTaskTests(unittest.TestCase):
     def test_system_task_builds_matching_pair_before_flashing(self) -> None:
         tasks = json.loads((REPO_ROOT / ".vscode/tasks.json").read_text())["tasks"]
         task = next(t for t in tasks if t["label"] ==
-                    "Build and flash Pico - CP/M system and Drive A")
+                    "03 - Build and flash Pico - CP/M system and Drive A")
         stages = [shlex.split(stage.strip()) for stage in task["command"].split("&&")]
         self.assertEqual(stages[-2], [
             "python", "scripts/z80_container.py", "images",
@@ -41,11 +41,12 @@ class DiskFlashTaskTests(unittest.TestCase):
         source_images = {
             "A": "build/cpm-disk-update/drive_a_cpm63k-z80.img",
             "B": "build/cpm-disk-update/drive_b_bdsc.img",
-            "C": "src/disks/native/drive_c_escape.img",
-            "D": "src/disks/native/drive_d_blank.img",
+            "C": "build/cpm-disk-update/drive_c_escape.img",
+            "D": "build/cpm-disk-update/drive_d_blank.img",
         }
-        labels = ["Flash Pico - All disks (A-D)", *(
-            f"Flash Pico - Drive {drive}" for drive in "ABCD"
+        labels = ["04 - Flash Pico - All disks (A-D)", *(
+            f"{index:02d} - Flash Pico - Drive {drive}"
+            for index, drive in enumerate("ABCD", start=5)
         )]
         for label in labels:
             with self.subTest(task=label):
@@ -76,20 +77,15 @@ class DiskFlashTaskTests(unittest.TestCase):
                 )
                 self.assertEqual(flash_index, len(stages) - 1)
                 self.assertEqual(command.count("scripts/pico_flash.py disks"), 1)
-                if label == labels[0]:
-                    self.assertEqual(stages[flash_index - 1], [
-                        "python", "scripts/z80_container.py", "disk", "prepare",
-                    ])
-                elif "A" in drives or "B" in drives:
-                    self.assertEqual(stages[flash_index - 1], [
-                        "python", "scripts/z80_container.py", "images",
-                        "--output-dir", "build/cpm-disk-update",
-                    ])
+                self.assertEqual(stages[flash_index - 1], [
+                    "python", "scripts/z80_container.py", "images",
+                    "--output-dir", "build/cpm-disk-update",
+                ])
 
     def test_full_provision_builds_firmware_natively_then_images_in_container(self) -> None:
         tasks = json.loads((REPO_ROOT / ".vscode/tasks.json").read_text())["tasks"]
         task = next(t for t in tasks if t["label"] ==
-                    "Build and flash Pico - Phase 10 20 MHz firmware and disks")
+                    "17 - Build and flash Pico - Phase 10 20 MHz firmware and disks (Breadboard)")
         command = task["command"]
         stages = [shlex.split(stage.strip()) for stage in command.split("&&")]
         self.assertIn("${input:picoProvisionSafety}", command)

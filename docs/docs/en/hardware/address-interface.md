@@ -119,8 +119,10 @@ The board has passed repeated 20 MHz PIO boots and `BANKED.COM`, including
 establishes operation on that board; copy throughput and electrical margins
 have not been measured.
 
-Use **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)**, confirm the CP/M prompt,
-run `BANKED`, then inspect **Ctrl-] s** for `[pio] active=1 running=1`.
+Deploy the PCB 26 MHz firmware with the matching operation in the
+[task catalog](../agent-skills-and-tasks.md#firmware-and-cpm-system), confirm
+the CP/M prompt, run `BANKED`, then inspect **Ctrl-] s** for
+`[pio] active=1 running=1`.
 Firmware-only updates preserve the matching CP/M package, disks, and ENV.
 
 Host regressions cover PIO instruction timing, bus grants, console handoff,

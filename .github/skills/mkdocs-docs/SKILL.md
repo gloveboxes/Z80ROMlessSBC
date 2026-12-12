@@ -21,8 +21,9 @@ is only the concise entry point.
   current design was always the design.
 - **No stale leftovers.** When a design changes, remove the old part numbers,
   section numbers, commands and cross-references rather than annotating them.
-- **Source of truth.** Maintained code in `src/` and `hardware/kicad/` is
-  canonical; C excerpts only explain invariants and sit next to a source link.
+- **Source of truth.** Maintained code in `src/`, `hardware/kicad/` and
+  `hardware/kicad-smt/` is canonical; C excerpts only explain invariants and
+  sit next to a source link.
 
 ## Workflow
 

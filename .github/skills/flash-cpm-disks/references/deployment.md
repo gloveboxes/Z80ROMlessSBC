@@ -52,8 +52,8 @@ include the `0x10000000` XIP base.
 | --- | --- | --- | --- |
 | A | `build/cpm/drive_a_cpm63k-z80.img` | `0x10200000` | `0x10280000` |
 | B | `build/cpm/drive_b_bdsc.img` | `0x10280000` | `0x10300000` |
-| C | `src/disks/native/drive_c_escape.img` | `0x10300000` | `0x10380000` |
-| D | `src/disks/native/drive_d_blank.img` | `0x10380000` | `0x10400000` |
+| C | `build/cpm/drive_c_escape.img` | `0x10300000` | `0x10380000` |
+| D | `build/cpm/drive_d_blank.img` | `0x10380000` | `0x10400000` |
 
 Protected regions for disk-only work:
 
@@ -84,18 +84,16 @@ workflow rather than inventing BIOS/build steps here.
 ## 2. Prepare and Validate Native Images
 
 On Apple silicon macOS, prepare CP/M images from the shared native sources using
-the container commands in [firmware validation](../../z80-romless-sbc/references/validation.md).
-For disk-image tests, run the main image with the checkout read-only:
+the maintained image builder:
 
 ```sh
-python3 scripts/z80_container.py image
-container run --rm --mount "type=bind,source=$PWD,target=/workspace,readonly" \
-  --entrypoint python3 z80-cpm:local \
-  -m unittest discover -s /workspace/src/disks -p 'test_*.py' -v
+python3 scripts/z80_container.py images --output-dir build/cpm
 ```
 
-The container tests do not access the Pico. Flashing remains on the host and
-requires the virtual-environment preflight above.
+This validates the native sources, rebuilds Drive A with the current CP/M,
+BDOS, BIOS and AUTORUN, and copies B-D unchanged. The image build does not
+access the Pico. Flashing remains on the host and requires the virtual-
+environment preflight above.
 
 Stop the emulator and save wanted session edits first. From the SBC checkout,
 run the following command to update application files in `src/disks/native/`:
@@ -120,14 +118,14 @@ run the following command to update application files in `src/disks/native/`:
 
 Local builds do not deploy to the Pico.
 
-For VS Code tasks, individual `Flash Pico - Drive A/B/C/D` tasks read those
-same native sources. A's system tracks are rebuilt before deployment.
-`Flash Pico - All disks (A-D)` validates them and rebuilds A plus the matching
-boot package, then replaces the boot package as well as A-D; use the CP/M system workflow in
-[firmware build](../../../../docs/docs/en/system/firmware-build.md#system-and-storage-deployment)
-for that operation, not the disk-only command below. VS Code flash tasks use
-`--force`: finish and save running work before authorizing them; the command's
-default clean-stop behavior described below does not apply to those tasks.
+For VS Code operations, select the exact command from the
+[consolidated task catalog](../../../../docs/docs/en/agent-skills-and-tasks.md#disk-deployment).
+Individual Drive A-D tasks first run the image builder in a fresh
+`build/cpm-disk-update/` directory. The all-disks task also supplies the
+matching boot package to `pico_flash.py disks --boot-package`. VS Code flash
+tasks use `--force`: finish and save running work before authorizing them; the
+command's default clean-stop behavior described below does not apply to those
+tasks.
 
 Inputs must be exactly 524,288 bytes. The tool
 checks every selected input before disconnecting/stopping hardware and logs each
@@ -196,15 +194,14 @@ it can contain recoverable writes for unselected drives.
 
 ## 5. Program Only Selected Slots and Verify
 
-For B and C, using the exact supplied image paths. The image builder copies
-both source images unchanged:
+For B and C, using prepared copies from the current image builder:
 
 ```sh
 . .venv-flash/bin/activate &&
 python -c 'import sys, serial; print("Using", sys.executable)' &&
 python scripts/pico_flash.py disks \
   --drive B=build/cpm/drive_b_bdsc.img \
-  --drive C=src/disks/native/drive_c_escape.img \
+  --drive C=build/cpm/drive_c_escape.img \
   --power-confirmed
 ```
 
