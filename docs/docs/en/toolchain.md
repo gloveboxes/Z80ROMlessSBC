@@ -172,7 +172,7 @@ or `Get-Command arm-none-eabi-gcc` (PowerShell).
 
 ## Checkout and Pico SDK
 
-Clone with submodules:
+Clone with submodules, including the shared CP/M applications in `Apps/`:
 
 ```sh
 git clone --recurse-submodules https://github.com/gloveboxes/Z80ROMlessSBC.git

@@ -9,8 +9,18 @@ all electrical and timing claims as proposed until the staged bench tests pass.
 
 ## Clone the project
 
+Clone recursively to include the shared CP/M applications in `Apps/` and the
+other submodules:
+
 ```sh
 git clone --recurse-submodules https://github.com/gloveboxes/Z80ROMlessSBC.git
+```
+
+If you already cloned without `--recurse-submodules`, run this from the project
+directory:
+
+```sh
+git submodule update --init --recursive
 ```
 
 On Windows, enable Developer Mode and run `git config --global core.symlinks true`
