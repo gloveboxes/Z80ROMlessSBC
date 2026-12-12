@@ -30,8 +30,8 @@ Open the Command Palette, run **Tasks: Run Task**, then choose:
 
 | Update | Exact task name | What changes |
 | --- | --- | --- |
-| 20 MHz firmware | **Build and flash Pico - Phase 10 20 MHz firmware** | Preserves disks and ENV settings |
-| 26 MHz firmware | **Build and flash Pico - Phase 10 26 MHz firmware** | Preserves disks and ENV settings |
+| 20 MHz firmware | **Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Preserves disks and ENV settings |
+| 26 MHz firmware | **Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Preserves disks and ENV settings |
 | CP/M system | **Build and flash Pico - CP/M system and Drive A** | Rebuilds CP/M; replaces boot package and Drive A; preserves firmware, B-D and ENV |
 | All disks | **Flash Pico - All disks (A-D)** | Uses `src/disks/native/`, matching the emulator; rebuilds A's system and replaces boot package and A-D, including D's database; preserves firmware and ENV |
 | CP/M system disk | **Flash Pico - Drive A** | Replaces A with a regenerated native image; checks boot compatibility |

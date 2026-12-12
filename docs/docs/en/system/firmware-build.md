@@ -58,9 +58,10 @@ deploy; tasks containing **Flash** or **Build and run Pico** access hardware.
 
 | Task | Effect |
 | --- | --- |
-| **Build and flash Pico - Phase 10 20 MHz firmware** | Update 20 MHz PIO firmware only |
-| **Build and flash Pico - Phase 10 26 MHz firmware** | Update 26 MHz PIO firmware only |
-| **Build and flash Pico - Phase 10 20 MHz firmware and disks** | Replace all flash, including disks and ENV |
+| **Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Update breadboard 20 MHz PIO firmware only |
+| **Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Update PCB 26 MHz PIO firmware only |
+| **Build and flash Pico - Phase 10 20 MHz firmware and disks (Breadboard)** | Replace all flash with the breadboard 20 MHz firmware, including disks and ENV |
+| **Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)** | Replace all flash with the PCB 26 MHz firmware, including disks and ENV |
 | **Build and flash Pico - CP/M system and Drive A** | Rebuild and replace matching boot package and Drive A; preserve firmware, B–D, journal, and ENV |
 | **Flash Pico - All disks (A-D)** | Validate `src/disks/native/`, rebuild A's current system, and replace all disks plus matching boot package; preserve firmware and ENV |
 | **Flash Pico - Drive A** | Regenerate native system disk; check installed boot compatibility; replace A only |
@@ -69,6 +70,8 @@ deploy; tasks containing **Flash** or **Build and run Pico** access hardware.
 | **Flash Pico - Drive D** | Replace D from the native blank disk |
 
 Firmware-only tasks preserve the boot package, disks, journal, and ENV.
+Pico tasks automatically create `.venv-flash` and install its requirements
+through the hidden **Setup Pico flash environment** prerequisite.
 Deployment tasks force entry without a running-firmware stop handshake;
 finish active work and follow the
 [task requirements](../system/firmware-build.md#deployment-task-requirements).
@@ -248,10 +251,10 @@ and [device selection and diagnostics](#device-selection-and-diagnostics) below.
 
 | Change | Procedure / VS Code task | Replaced data |
 | --- | --- | --- |
-| Firmware only | **Build and flash Pico - Phase 9/10 firmware** | Firmware; preserves CP/M, disks, journal, and ENV |
+| Firmware only | **Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Firmware; preserves CP/M, disks, journal, and ENV |
 | Selected disks | [VS Code disk tasks](#system-and-storage-deployment) | Selected drives only |
 | CP/M assembly | **Build and flash Pico - CP/M system and Drive A** | Matching boot package and Drive A, including its files |
-| Initial provisioning | **Build and flash Pico - Phase 10 20 MHz firmware and disks** | Entire flash, including disks and ENV |
+| Initial provisioning | **Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)** | Entire flash, including disks and ENV |
 
 Selective storage updates require matching `z80sbc-storage:` firmware metadata
 and compatible BIOS geometry. For an existing 512 KiB installation without
@@ -261,8 +264,8 @@ Updating the boot package alone leaves stale system records on Drive A.
 ### Full provisioning
 
 Save required disks/settings first; full provisioning replaces all 4 MiB
-without backups. Use **Build and flash Pico - Phase 10 20 MHz firmware and disks**,
-or its Phase 9 equivalent (select Diagnostic or Automatic loader).
+without backups. Use **Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)**,
+or the Breadboard 20 MHz task.
 Follow the task’s device-selection and power prompts.
 
 For routine updates, use the firmware-only, CP/M-system, or selected-disk tasks
