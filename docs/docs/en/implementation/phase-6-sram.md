@@ -1,22 +1,5 @@
 # Phase 6 - Z80-Assisted SRAM Loading
 
-## VS Code tasks
-
-Choose **Tasks: Run Task** in the Z80ROMlessSBC workspace.
-
-| Diagnostic | Build task | Deployment task |
-| --- | --- | --- |
-| Phase 6 SRAM loader | **Build Pico - Phase 6 SRAM loader** | **Flash Pico - Phase 6 SRAM loader** |
-| Phase 6 stepped loader | **Build Pico - Phase 6 stepped loader** | **Flash Pico - Phase 6 stepped loader** |
-| Phase 6 PWM memory | **Build Pico - Phase 6 PWM memory** | **Flash Pico - Phase 6 PWM memory** |
-| Phase 6 PWM 20 MHz | **Build Pico - Phase 6 PWM 20 MHz** | **Flash Pico - Phase 6 PWM 20 MHz** |
-| Phase 6 one-hour 20 MHz soak | **Build Pico - Phase 6 one-hour 20 MHz soak** | **Flash Pico - Phase 6 one-hour 20 MHz soak** |
-
-Deployment tasks force-update without checking the previous firmware phase.
-Complete this phase's hardware prerequisites and save work before flashing. See
-[Pico tools](../system/firmware-build.md#deployment-task-requirements).
-
-
 <div data-checklist="phase-6" data-checklist-label="Phase 6" markdown="1">
 
 Tick setup items when complete and tests only after recording the measured

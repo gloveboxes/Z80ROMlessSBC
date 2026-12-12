@@ -104,18 +104,6 @@ class DiskFlashTaskTests(unittest.TestCase):
         ])
         self.assertEqual(stages[5][:2], ["picotool", "load"])
 
-    def test_phase9_provision_uses_selected_firmware_for_container_images(self) -> None:
-        tasks = json.loads((REPO_ROOT / ".vscode/tasks.json").read_text())["tasks"]
-        task = next(t for t in tasks if t["label"] ==
-                    "Build and flash Pico - Phase 9 firmware and disks")
-        command = task["command"]
-        self.assertIn('${input:picoProvisionSafety}" != "Replace all flash"', command)
-        self.assertIn('python3 scripts/pico_build.py --build-dir build --target "$phase9_target"', command)
-        self.assertIn('python3 scripts/z80_container.py images --output-dir "build/$phase9_output" '
-                      '--firmware "build/src/stage09_flash_storage/$phase9_target.bin"', command)
-        self.assertIn('picotool load --ser "${input:picoUsbSerial}" -v '
-                      '"build/$phase9_output/z80romless-flash.bin"', command)
-
 
 class DiskFlashTests(unittest.TestCase):
     def setUp(self) -> None:

@@ -184,8 +184,18 @@ class CpmBootExecution(unittest.TestCase):
             self.machine.ticks_to_stop = 100000
             self.machine.run()
             self.assertFalse(self.machine.halted)
-            if self.output[start:].endswith(b">"):
-                self.assertFalse(self.input)
+            # A prompt with typed input still queued is not the final prompt;
+            # the CCP is about to read that input.
+            if self.output[start:].endswith(b">") and not self.input:
+                # The CCP proxies a bank-1 BDOS call right after its prompt;
+                # return only once it is back in bank 0.
+                for _ in range(100):
+                    if not self.machine.active_bank:
+                        break
+                    self.machine.ticks_to_stop = 1000
+                    self.machine.run()
+                else:
+                    self.fail("CCP did not return to bank 0 after its prompt")
                 return bytes(self.output[start:])
         self.fail(f"No prompt within execution budget: {bytes(self.output)!r}")
 

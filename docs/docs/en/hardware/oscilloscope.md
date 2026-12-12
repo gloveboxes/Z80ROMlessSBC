@@ -52,7 +52,8 @@ full-bandwidth evidence.
 Use the [Phase 6 no-I/O scope diagnostic](../implementation/20mhz-scope.md).
 Unlike the reporting screens/soaks, it does not pause CLK for I/O reports.
 
-1. Deploy **Flash Pico - Phase 6 20 MHz scope diagnostic**.
+1. Deploy the scope diagnostic as described in
+   [later deployment](../implementation/20mhz-scope.md#later-deployment-and-console-operation).
 2. Prepare/earth the scope as above. With board power off, connect CH1 to
    **Z80 CLK pin 6**, ground spring to nearby common GND. U4 pin 18 is an
    accessible buffered-output alternative; GP2/header 4 measures only the

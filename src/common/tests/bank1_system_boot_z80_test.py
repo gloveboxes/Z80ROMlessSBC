@@ -67,12 +67,6 @@ class BankOneSystemBoot(unittest.TestCase):
     def run_code(self, code: bytes, **registers: int) -> int:
         """Run bank-0 code as an application would; returns its T-states."""
         machine = self.case.machine
-        for _ in range(100):
-            # The CCP proxies a BDOS call right after its prompt; let it finish.
-            if not self.active:
-                break
-            machine.ticks_to_stop = 1000
-            machine.run()
         machine.memory[0x0E00:0x0E00 + len(code)] = code
         machine.set_breakpoint(0x0E00 + len(code))
         machine.pc, machine.sp = 0x0E00, 0x0DF0

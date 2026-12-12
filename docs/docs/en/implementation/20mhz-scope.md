@@ -1,13 +1,5 @@
 # Continuous 20 MHz CPU/SRAM Scope Test
 
-## VS Code tasks
-
-Choose **Tasks: Run Task**, then **Build Pico - Phase 6 20 MHz scope diagnostic**
-to build only, or **Flash Pico - Phase 6 20 MHz scope diagnostic** to build and
-deploy. The flash task force-enters BOOTSEL; save work and finish running tests
-first. Follow the hardware and power prerequisites below.
-
-
 `z80_stage06_scope_20mhz` is an isolated diagnostic for observing the clock,
 instruction fetches and SRAM activity **without Z80 I/O reports or clock
 pauses**. It is separate from both the full-memory frequency screens and the
@@ -124,11 +116,6 @@ build/scope20/src/stage06_sram_dma/z80_stage06_scope_20mhz.uf2
 This separate build directory leaves the earlier soak/screen UF2s intact.
 Normal firmware retains its existing clock limit. The scope target uses
 the isolated 20 MHz clock/CPU chain and does not install an I/O trap.
-
-The VS Code **Flash Pico - Phase 6 20 MHz scope diagnostic** task force-flashes
-the UF2 without a Phase 9 stop/flush handshake. Use it only when interrupting
-the current firmware is safe and the populated board has external +5 V applied
-before USB.
 
 ## Later deployment and console operation
 

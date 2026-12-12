@@ -54,37 +54,12 @@ Open **Tasks: Run Task**. Task names below match
 This section covers every task, grouped by function. Build-only tasks do not
 deploy; tasks containing **Flash** or **Build and run Pico** access hardware.
 
-### Phase diagnostics
-
-Each entry has both **Build Pico - …** (build only) and **Flash Pico - …**
-(build and flash firmware) tasks. Flashing preserves CP/M storage and ENV.
-
-| Task suffix (after either prefix) | Description |
-| --- | --- |
-| Phase 1 supervisor | Check safe control outputs and sampled inputs. |
-| Phase 2 buffers and clock | Check buffer isolation, clock generation, and reset. |
-| Phase 3 control inputs | Check control signals and I/O address sampling. |
-| Phase 4 address bus | Check address-trunk wiring. |
-| Phase 4 reset meter | Hold reset and static control levels for meter checks. |
-| Phase 5 data bus | Check data translation and buffer direction/isolation. |
-| Phase 6 SRAM loader | Load and verify SRAM through injected Z80 instructions. |
-| Phase 6 bus grants | Check BUSREQ/BUSACK ownership and release. |
-| Phase 6 stepped loader | Run stepped SRAM diagnostics and full-memory checks. |
-| Phase 6 PWM memory | Screen SRAM with test patterns under PWM clocking. |
-| Phase 6 PWM 20 MHz | Screen all 64 KiB with memory patterns at 20 MHz. |
-| Phase 6 one-hour 20 MHz soak | Run one hour of Z80 arithmetic and SRAM checks. |
-| Phase 6 14-hour 20 MHz soak | Run the extended 14-hour arithmetic/SRAM soak. |
-| Phase 8 virtual I/O | Check trapped Z80 I/O and USB terminal handling. |
-| Phase 6 20 MHz scope diagnostic | Run a no-I/O Z80/SRAM loop for oscilloscope measurements. |
-
 ### System and storage deployment
 
 | Task | Effect |
 | --- | --- |
-| **Build and flash Pico - Phase 9 firmware** | Select Diagnostic or Automatic loader; update firmware only |
 | **Build and flash Pico - Phase 10 20 MHz firmware** | Update 20 MHz PIO firmware only |
 | **Build and flash Pico - Phase 10 26 MHz firmware** | Update 26 MHz PIO firmware only |
-| **Build and flash Pico - Phase 9 firmware and disks** | Select variant; replace all flash, including disks and ENV |
 | **Build and flash Pico - Phase 10 20 MHz firmware and disks** | Replace all flash, including disks and ENV |
 | **Build and flash Pico - CP/M system and Drive A** | Rebuild and replace matching boot package and Drive A; preserve firmware, B–D, journal, and ENV |
 | **Flash Pico - All disks (A-D)** | Validate `src/disks/native/`, rebuild A's current system, and replace all disks plus matching boot package; preserve firmware and ENV |
@@ -106,9 +81,9 @@ Pico. DCC builds run on the host; Z80 tools and execution run in the container.
 
 | Task | Effect |
 | --- | --- |
-| **Refresh CP/M container and session disks** | Build the shared container and host audio client; assemble this checkout's CP/M, BDOS and BIOS; replace emulator disks in `build/cpm-session/`. Does not start CP/M. |
-| **Run interactive CP/M emulator** | Perform the same refresh, then start CP/M with console/browser I/O and audio. Ctrl+] in the task terminal stops it; Ctrl+C goes to CP/M. |
-| **Test Z80 execution in Apple container** | Build required fixtures with host DCC and run Z80 regressions in an isolated workspace. Does not replace interactive session disks. |
+| **Refresh CP/M container and session disks** | Prepare the interactive emulator without starting it: build the shared container and host audio client; assemble this checkout's CP/M, BDOS and BIOS; replace emulator disks in `build/cpm-session/`. |
+| **Run interactive CP/M emulator** | Use and debug CP/M by hand. Performs the same refresh, then starts CP/M with console/browser I/O and audio. Ctrl+] in the task terminal stops it; Ctrl+C goes to CP/M. |
+| **Test CP/M system and banked memory in emulator** | Automated pass/fail regressions: CP/M and production boot, bank-1 BDOS, banked memory/BANKSDK, emulator instructions and FT transfer. Run after changing Z80 code, BIOS/BDOS, banked services, port drivers or the emulator. Builds fixtures with host DCC and runs the tests in an isolated workspace; session disks are untouched. |
 
 Stop the emulator and save wanted session changes before refreshing or starting:
 both replace session disks from `src/disks/native/`. Drive A gets current system
@@ -204,8 +179,7 @@ For USB-only Phase 9, choose one of these targets:
 | `z80_stage09_cpm_loader_images` | `build/cpm-stage09-loader/` | Automatically loads/verifies SRAM and starts CP/M on reset |
 
 Both produce the same artifact names with their respective Phase 9 firmware.
-For firmware alone, use **Build and flash Pico - Phase 9 firmware** and
-select **Automatic loader**. The manual variant’s Ctrl+] `t` disk test requires a reboot and fresh load before
+The manual variant’s Ctrl+] `t` disk test requires a reboot and fresh load before
 CP/M. See the [Phase 9 workflows](../implementation/phase-9-flash-storage.md#controlled-usb-workflow).
 
 Run the [CP/M image-construction checks](firmware-testing.md#5-validate-cpm-image-construction)
@@ -316,7 +290,7 @@ See the [board verification notes](../hardware/address-interface.md#board-verifi
 - Apply external **+5 V before USB**, keep it applied during programming, and
   disconnect USB before removing +5 V. Program Phase 1 off-board initially.
 - If USB BOOTSEL entry fails, hold BOOTSEL while connecting the Pico as directed
-  by the phase guide. Build tasks do not access hardware.
+  by the phase guide.
 - A new Pico has no firmware serial port. Force-flash tasks discover a unique
   RP2350 already in BOOTSEL by chip ID; select `--serial SERIAL` when multiple
   devices are connected. An explicit `--port` requires running USB serial firmware.

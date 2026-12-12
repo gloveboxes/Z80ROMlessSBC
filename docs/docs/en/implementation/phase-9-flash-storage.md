@@ -22,21 +22,14 @@ this phase's bring-up tests before adding your own.
 **Goal:** Boot CP/M over USB and verify persistent disks, SRAM loading, and
 recovery from interrupted writes.
 
-## Build and provision from VS Code
+## Build and provision
 
-Open the **Z80ROMlessSBC project folder**, run **Tasks: Run Task** from the
-Command Palette, then choose:
-
-| Task | Result |
-| --- | --- |
-| **Build and flash Pico - Phase 9 firmware** | Builds and force-flashes firmware; preserves disks and ENV |
-| **Build and flash Pico - Phase 9 firmware and disks** | Builds and writes the complete image; replaces disks and ENV |
-
-Choose **Diagnostic** for bring-up tests or **Automatic loader** after those
-tests pass. Both tasks force-update without checking the previous firmware.
-Use firmware and disks for initial installation or a complete BIOS/disk
-refresh; use firmware only for routine updates. See
-[task requirements](../system/firmware-build.md#deployment-task-requirements).
+Build the diagnostic `z80_stage09_cpm_images` target for bring-up tests, or
+`z80_stage09_cpm_loader_images` after those tests pass; see
+[Phase 9 images](../system/firmware-build.md#building-the-full-image-set).
+Write the complete `z80romless-flash.bin` for initial installation or a
+complete BIOS/disk refresh; it replaces disks and ENV. See
+[deployment requirements](../system/firmware-build.md#deployment-task-requirements).
 
 !!! warning "Before deployment"
     Save CP/M work. Apply external **+5 V before USB** and keep it applied.
@@ -82,8 +75,8 @@ the interrupt timer remains deferred. Check these services with the updated
 Drive C applications after the terminal/disk pass gates. Software regression
 tests do not replace physical timing and persistence checks.
 
-After the bring-up tests pass, run **Build and flash Pico - Phase 9 firmware**
-and choose **Automatic loader**. Switching variants requires only a firmware update when the
+After the bring-up tests pass, flash the `z80_stage09_cpm_loader` firmware.
+Switching variants requires only a firmware update when the
 installed boot package and disks already match; the diagnostic variant uses
 manual `l`/`g` commands.
 
