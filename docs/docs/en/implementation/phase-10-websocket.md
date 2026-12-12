@@ -16,9 +16,8 @@
 
 ## First connection and USB provisioning
 
-See [Related projects](../related-projects.md) for building C applications
-with DCC, importing application disks from Altair 8800 AI Edition, and
-deploying them with the Z80ROMlessSBC VS Code disk tasks.
+See [shared application disks](../system/firmware-build.md#shared-application-disks)
+to rebuild the apps from the submodule before deploying the disks.
 
 ### 1. Deploy from VS Code
 

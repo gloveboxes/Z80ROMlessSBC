@@ -74,6 +74,25 @@ finish active work and follow the
 [task requirements](../system/firmware-build.md#deployment-task-requirements).
 Disk and full-flash replacements create no backups.
 
+### Shared application disks
+
+| Task | Effect |
+| --- | --- |
+| **Build CP/M application disks** | Build the apps in `Apps/` and replace their user-0 files on drives A–D in `src/disks/native/`. Other files and system tracks are preserved. |
+
+Stop the emulator and save any session edits you want to keep. Open
+**Tasks: Run Task → Build CP/M application disks**. The terminal equivalent
+from the repository root is:
+
+```sh
+pwsh ./scripts/build-cpm-app-disks.ps1
+```
+
+See the [disk media README](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/disks/README.md#building-application-disks)
+for submodule setup and tool requirements. Run **Refresh CP/M container and
+session disks** to use the rebuilt apps in an emulator session. The Pico disk
+tasks read the same native images when preparing disks for deployment.
+
 ### Host emulator
 
 These tasks use Apple Container on Apple silicon macOS and do not access the
@@ -91,18 +110,6 @@ records and AUTORUN; other application files come from the native sources.
 The container image's bundled sources alone are not the current SBC system.
 See [interactive use and C debugging](../cpm-dcc/interactive.md) and
 [execution-test requirements](firmware-testing.md#4-z80-execution-tests).
-
-### Shared application disks
-
-The emulator and all Pico image/flash tasks use `src/disks/native/`. Follow the
-[ESP32 edit, stop and copy workflow](../related-projects.md#in-the-esp32-altair-8800-ai-edition-project)
-to build-and-copy applications or copy current CP/M edits without rebuilding.
-Copying replaces A-D, including D's database. Then run
-**Run interactive CP/M emulator** or
-**Flash Pico - All disks (A-D)**; no import step is needed. Both validate the
-disks and rebuild A with this checkout's current CP/M, BDOS, BIOS and AUTORUN;
-B-D are unchanged copies. Prepared outputs live in `build/cpm-session/` for
-the emulator and `build/cpm-disk-update/` for disk flashing.
 
 ### Stage 11 sound-engine boards
 

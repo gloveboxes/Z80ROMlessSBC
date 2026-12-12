@@ -12,10 +12,9 @@ The bring-up checkpoint is not the final storage pass gate.
 
 <input type="checkbox" data-checklist-id="prerequisite" aria-label="Phase 9 prerequisite passed"> **Prerequisite:** The [Phase 8 pass gate](phase-8-virtual-io.md#pass-gate) must pass.
 
-For building C applications with DCC, importing application disks from
-Altair 8800 AI Edition, and deploying them with VS Code tasks, see
-[Related projects](../related-projects.md). Use the supplied applications for
-this phase's bring-up tests before adding your own.
+Use the supplied applications for this phase's bring-up tests. See
+[shared application disks](../system/firmware-build.md#shared-application-disks)
+to rebuild the apps from the submodule.
 
 **Hardware:** Keep the tested Phase 8 wiring unchanged.
 

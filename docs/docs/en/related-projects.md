@@ -58,41 +58,11 @@ for the runtime environment provided by the Z80 ROMless SBC.
 ## Altair 8800 AI Edition
 
 [Altair 8800 AI Edition](https://gloveboxes.github.io/Altair-8800-AI-Edition/)
-includes a collection of CP/M/Z80 applications in its
-[`Apps` folder](https://github.com/gloveboxes/Altair-8800-AI-Edition/tree/main/Apps).
-The collection includes C applications built with DCC and tooling to package
-applications into 512 KiB CP/M disk images for the Z80 ROMless SBC.
-
-Once the earlier bring-up tests pass and you reach Phases 9–10, use the
-following workflow to bring applications across from the Altair project.
-
-### In the ESP32 Altair 8800 AI Edition project
-
-1. Run **Run interactive CP/M emulator** in that project to edit its
-   writable `disks/512kb/` base images. These are also the build-all input/output
-   disks. File edits persist directly; finish the application and stop with
-   Ctrl+] in the task terminal before running a host build or copy.
-2. Stop the SBC emulator and save any wanted session changes too. In the
-   Altair project's `Apps` directory, choose:
-
-   ```sh
-   # Build/install applications, then copy A-D.
-   pwsh ./build-all.ps1 -c /path/to/Z80ROMlessSBC/src/disks/native
-
-   # Copy current CP/M disk contents without rebuilding applications.
-   pwsh ./build-all.ps1 -CloneOnly -c /path/to/Z80ROMlessSBC/src/disks/native
-   ```
-
-   Build-and-copy replaces built application files but preserves unrelated
-   files. Copy-only keeps current file contents without rebuilding.
-   The existing destination directory is overwritten, including D's database.
-   Equivalent ESP32 tasks are **Altair: Build apps and copy disks to Z80 SBC**
-   and **Altair: Copy current disks to Z80 SBC**; they prompt for that directory.
-
-Copying is one-way. Changes in SBC session disks do not automatically update
-the ESP32 base disks. ESP32 F5 debugging uses private snapshots; use its normal
-start task for persistent CP/M edits. See the
-[ESP32 editing and copy guide](https://gloveboxes.github.io/Altair-8800-AI-Edition/en/90-appendices/10-build-and-install-cpm-apps/#edit-base-disks-and-copy-to-the-z80-sbc).
+and the Z80 ROMless SBC share the
+[CP/M application collection](https://github.com/gloveboxes/z80-cpm-dcc-apps).
+The SBC checkout mounts it at `Apps/`. See
+[shared application disks](system/firmware-build.md#shared-application-disks)
+to build and install the applications locally.
 
 ### In the Z80ROMlessSBC project
 
@@ -102,7 +72,7 @@ first bringing up Phase 9, use its
 and complete its tests before moving on to Phase 10.
 
 1. Open the **Z80ROMlessSBC project folder in VS Code** and run
-   **Run interactive CP/M emulator** to use the copied disks. The launcher
+   **Run interactive CP/M emulator** to use the native disks. The launcher
    validates them and patches A with this checkout's CP/M, BDOS, BIOS and AUTORUN.
    B-D are copied unchanged. No import step is needed.
 2. For hardware deployment, use a **Build and flash Pico - Phase 10 20 MHz firmware**
@@ -136,8 +106,7 @@ use `src/disks/native/` for all-disk and individual-drive deployment:
 | **Flash Pico - Drive C** | C: | `drive_c_escape.img` |
 | **Flash Pico - Drive D** | D: | `drive_d_blank.img` |
 
-With both emulators stopped, copy updated images into `src/disks/native/`
-using the filenames above. The A: tasks
+The A: tasks
 regenerate the board-native boot disk; the B:–D: tasks flash the selected
 prepared images with unchanged B-D contents. Every disk task validates source
 and prepared filesystems before deployment. The tasks replace selected disks
@@ -147,8 +116,7 @@ drive tasks preserve the installed boot package; Drive A checks compatibility.
 Follow the task's confirmation prompt before deployment.
 
 Drive **A:** also contains the boot system and needs the board-native BIOS
-and matching boot package. Drives **B:** through **D:** can hold application
-disks copied from the ESP32 project. See
+and matching boot package. Drives **B:** through **D:** hold application disks. See
 [Phase 9: USB CP/M and flash storage](implementation/phase-9-flash-storage.md)
 for the storage design and the
 [disk media README](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/disks/README.md)

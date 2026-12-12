@@ -235,6 +235,22 @@
 			"group": "test"
 		},
 		{
+			"label": "Build CP/M application disks",
+			"detail": "Build apps from the Apps submodule and update their files on the four src/disks/native images. Stop the emulator and save wanted session edits first.",
+			"type": "process",
+			"command": "pwsh",
+			"args": ["-NoProfile", "-File", "${workspaceFolder}/scripts/build-cpm-app-disks.ps1"],
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"reveal": "always",
+				"panel": "dedicated"
+			},
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
 			"label": "Refresh CP/M container and session disks",
 			"type": "shell",
 			"detail": "Validate src/disks/native, patch A with current CP/M, BDOS, BIOS and AUTORUN, and replace build/cpm-session disks. Build container/audio but do not start CP/M or access the Pico. Stop the emulator and save wanted session edits first.",

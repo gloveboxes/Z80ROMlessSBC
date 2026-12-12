@@ -97,14 +97,10 @@ container run --rm --mount "type=bind,source=$PWD,target=/workspace,readonly" \
 The container tests do not access the Pico. Flashing remains on the host and
 requires the virtual-environment preflight above.
 
-The ESP32 `Apps/build-all.ps1 -c /path/to/Z80ROMlessSBC/src/disks/native`
-command copies all four disks directly to the shared source directory. It
-replaces its files, including D's database; stop both emulators and save wanted
-work before copying. There is no separate import step.
-Use `-CloneOnly -c ...` to copy CP/M file edits without rebuilding applications.
-ESP32's normal interactive task edits base disks directly; SBC interactive
-edits are in session copies and must be saved to native sources before refresh.
-The copy overwrites native sources and does not synchronize changes back to ESP32.
+Run `pwsh ./scripts/build-cpm-app-disks.ps1` from the SBC checkout to update application files
+in `src/disks/native/`. Stop the emulator and save wanted session edits
+first. Local builds do not deploy to the Pico.
+
 For VS Code tasks, individual `Flash Pico - Drive A/B/C/D` tasks read those
 same native sources. A's system tracks are rebuilt before deployment.
 `Flash Pico - All disks (A-D)` validates them and rebuilds A plus the matching

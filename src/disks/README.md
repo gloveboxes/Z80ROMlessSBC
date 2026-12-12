@@ -21,32 +21,37 @@ The CP/M files originate from the Altair 8800 disk archive at
 `native/LICENSE`. Drive A's system tracks are rebuilt from this checkout before
 use; provision `build/cpm/drive_a_cpm63k-z80.img`, never the checked-in image.
 
-## Copying ESP32 application disks
+## Building application disks
 
-From the ESP32 Altair project's `Apps` directory, build its applications and
-copy the four disks directly into this project's `native/` directory:
+Stop the emulator and save any wanted session edits. From the repository root:
 
 ```sh
-pwsh ./build-all.ps1 -c /path/to/Z80ROMlessSBC/src/disks/native
+git submodule update --init --recursive
+pwsh ./scripts/build-cpm-app-disks.ps1
 ```
 
-Use `-CloneOnly -c ...` to copy the current disks without rebuilding them.
-The destination directory must exist. Copying replaces all four checked-in
-images, including D's database; keep wanted file changes before copying.
-Stop the ESP32 and SBC emulators before building or copying disks.
+In VS Code, choose **Tasks: Run Task → Build CP/M application disks**.
 
-`native/` is the single disk source for **Run interactive CP/M emulator**,
-**Refresh CP/M container and session disks**, and every Pico image/flash task.
-After copying, run the emulator or **Flash Pico - All disks (A-D)** directly.
-Both use the same builder: validate the four disks, patch A with this checkout's
-CP/M, BDOS, BIOS and AUTORUN, and copy B-D unchanged. No import task is needed.
-Applications must use the SBC port map and supported services.
+The script runs the shared `Apps/build-all.ps1` in a temporary workspace
+to build C, assembly and BASIC apps.
+`disk-all-apps` installs on all four drives, and `disk-a-apps` through
+`disk-d-apps` install on the corresponding drive. The script stages and
+validates the images before publishing. It replaces the built app files in
+user area 0 and preserves other files and the reserved system tracks.
 
-The emulator writes prepared copies in `build/cpm-session/`; the all-disks
-flash task writes prepared copies in `build/cpm-disk-update/` before deployment.
-Neither preparation changes `native/`. Flashing requires explicit confirmation
-and safe power sequencing; it replaces A-D and their matching boot package
-without backups, preserving Pico firmware and ENV.
+Install PowerShell 7, Python 3.9+, the DCC toolchain with `M80.COM` and
+`L80.COM`, and `ntvcm`. Set `DCC_DIR` and `NTVCM_DIR` or put the tools on
+`PATH`. Disk installation uses host `cpmtools` (`cpmcp`, `cpmrm`, and
+`fsck.cpm`) or Apple Container on macOS. Start its service with
+`container system start` if using the container.
+
+Use `pwsh ./scripts/build-cpm-app-disks.ps1 -ListOnly` to preview the app destinations. Use
+`-DccDirectory` and `-Ntvcm` to select tools, or `-DiskA` through `-DiskD`
+to target other existing 512 KiB images.
+
+The emulator and Pico disk tasks read the resulting `native/` images.
+They prepare working copies, updating A with this checkout's CP/M, BDOS,
+BIOS and AUTORUN. Application builds do not deploy to the Pico.
 
 ## Building images
 
