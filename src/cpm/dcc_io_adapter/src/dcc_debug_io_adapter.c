@@ -6,6 +6,7 @@
 #include "PortDrivers/host_files_io.h"
 #include "PortDrivers/host_http_io.h"
 #include "PortDrivers/speaker_io.h"
+#include "PortDrivers/utility_io.h"
 #include "io_service.h"
 #include "PortDrivers/time_io.h"
 #include "PortDrivers/weather_io.h"
@@ -16,14 +17,90 @@
 #include <string.h>
 
 /* The native adapter shares the firmware framing, HTTP mailbox and timers.
- * Other shared worker groups have no native backend in this adapter. */
-void z80_io_service_init(void) {}
-const io_service_result_t *z80_io_service_poll(void) { return NULL; }
+ * Read-only utility requests use the host utility port drivers. */
+static io_service_result_t s_service_result;
+static int s_service_result_ready;
+
+void z80_io_service_init(void)
+{
+    memset(&s_service_result, 0, sizeof(s_service_result));
+    s_service_result_ready = 0;
+}
+
+const io_service_result_t *z80_io_service_poll(void)
+{
+    if (!s_service_result_ready)
+        return NULL;
+    s_service_result_ready = 0;
+    return &s_service_result;
+}
+
+static io_service_error_t submit_utility(const uint8_t *data, size_t length)
+{
+    uint8_t operation;
+    size_t expected_length;
+    size_t response_length;
+
+    if (length == 0)
+        return IO_SERVICE_INVALID_LENGTH;
+    operation = data[0];
+    if (operation > 5)
+        return IO_SERVICE_UNKNOWN_OPERATION;
+    expected_length =
+        operation == 1 || operation == 2 || operation == 4 ? 2u : 1u;
+    if (length != expected_length)
+        return IO_SERVICE_INVALID_LENGTH;
+
+    switch (operation)
+    {
+        case 0:
+            response_length = utility_output(
+                45, 0, (char *)s_service_result.data,
+                sizeof(s_service_result.data));
+            break;
+        case 1:
+            if (data[1] > 2)
+                return IO_SERVICE_INVALID_PARAMETER;
+            response_length = utility_output(
+                48, data[1], (char *)s_service_result.data,
+                sizeof(s_service_result.data));
+            break;
+        case 2:
+            if (data[1] != 0xa5)
+                return IO_SERVICE_REBOOT_CONFIRMATION;
+            return IO_SERVICE_UNAVAILABLE;
+        case 3:
+            response_length = utility_output(
+                70, 0, (char *)s_service_result.data,
+                sizeof(s_service_result.data));
+            break;
+        case 4:
+            if (data[1] > 1)
+                return IO_SERVICE_INVALID_PARAMETER;
+            return IO_SERVICE_UNAVAILABLE;
+        case 5:
+            return IO_SERVICE_UNAVAILABLE;
+        default:
+            return IO_SERVICE_UNKNOWN_OPERATION;
+    }
+
+    if (response_length == 0)
+        return IO_SERVICE_UNAVAILABLE;
+    s_service_result.length = response_length;
+    s_service_result.has_response = true;
+    return IO_SERVICE_OK;
+}
+
 io_service_error_t z80_io_service_submit(uint8_t command, const uint8_t *data,
                                         size_t length, uint32_t generation)
 {
-    (void)command; (void)data; (void)length; (void)generation;
-    return IO_SERVICE_UNAVAILABLE;
+    memset(&s_service_result, 0, sizeof(s_service_result));
+    s_service_result.generation = generation;
+    s_service_result.error = command == IO_SERVICE_UTILITY
+                                ? submit_utility(data, length)
+                                : IO_SERVICE_UNAVAILABLE;
+    s_service_result_ready = 1;
+    return IO_SERVICE_OK;
 }
 uint64_t z80_service_micros(void)
 {

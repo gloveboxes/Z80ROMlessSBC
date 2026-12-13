@@ -33,8 +33,9 @@ emulator** or:
 python3 scripts/z80_container.py start
 ```
 
-The first build needs internet access. The launcher builds the image and
-audio client, refreshes the session disks and boots CP/M. Use the console
+The first build needs internet access. Startup builds the image and audio
+client, refreshes the session disks, rebuilds the emulator I/O adapter from
+this checkout and boots CP/M. Task 09 uses this same command. Use the console
 or open `http://127.0.0.1:8080/`.
 
 To stop, focus the terminal that launched the emulator, not the browser.

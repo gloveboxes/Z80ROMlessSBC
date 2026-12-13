@@ -15,8 +15,7 @@ running it; a name containing "Build" does not mean build-only.
 | `Flash Pico - ...`, `Build and flash Pico - ...` | Authorized deployment; use [firmware flashing](firmware-flashing.md), or [disk-only deployment](../../flash-cpm-disks/references/deployment.md) for selected disks. |
 | `Build and run Pico - Stage 11 ...` | Flash a separate ISP/test Pico and open its console; use the Stage 11 section in [firmware flashing](firmware-flashing.md#stage-11-separate-pico-tasks). |
 | `Build CP/M application disks` | Build Apps sources and install the outputs on the native disks. |
-| `Refresh CP/M container and session disks` | Build container/audio, assemble current checkout CP/M/BDOS/BIOS and replace `build/cpm-session/` from native sources; does not launch CP/M. |
-| `Run interactive CP/M emulator` | Perform that same refresh, then launch CP/M; stop/save the session before rerunning either task. |
+| `Run interactive CP/M emulator` | Run `python3 scripts/z80_container.py start`; it refreshes the session, rebuilds the live emulator adapter and launches CP/M. Stop/save the session before rerunning the task. |
 | `Test CP/M system and banked memory in emulator` | Host DCC fixtures plus isolated container regressions; session disks are unchanged. |
 | `Build KiCad - SMT JLCPCB fabrication and assembly` | Use [JLCPCB manufacturing](../../jlcpcb-gerbers/SKILL.md) and [KiCad tooling](../../kicad-pcb/references/tooling.md); close KiCad first. Does not order boards. |
 

@@ -12,9 +12,11 @@ input support. The copied Altair sources retain their MIT license in
 
 Shared ports 2/3/4 run HTTP(S) FT group 70h using the production framing,
 mailbox and parser with a native async curl backend when libcurl is available.
-Other shared worker groups return UNAVAILABLE in this adapter. Port 23 runs
-the firmware's independent timers. The host consumes the first A5h written to
-port 21 as loader activation; every later port-21 byte reaches the speaker.
+The utility group provides native random words, host information and build
+version text; state-changing utility operations remain unavailable. Other
+shared worker groups return UNAVAILABLE in this adapter. Port 23 runs the
+firmware's independent timers. The host consumes the first A5h written to port
+21 as loader activation; every later port-21 byte reaches the speaker.
 Local-file transfers use ports 60/61.
 The end-to-end [FT test](../../../docs/docs/en/cpm-dcc/interactive.md#optional-https-file-transfer-test)
 builds the assembly client with CP/M MAC/LOAD and verifies saved disk

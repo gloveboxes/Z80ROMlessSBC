@@ -11,21 +11,19 @@ git submodule update --init --recursive
 container system start
 ```
 
-In VS Code, select **Interactive CP/M emulator** under Run and Debug, or run:
+In VS Code, run task **09 - Run interactive CP/M emulator**, or run this from
+the repository root:
 
 ```sh
 python3 scripts/z80_container.py start
 ```
 
-To rebuild the container and session disks without starting CP/M, run:
+Task 09 calls the same command. The launcher refreshes the session disks and
+rebuilds the emulator I/O adapter from this checkout before starting CP/M.
+No separate refresh task is needed.
 
-```sh
-python3 scripts/z80_container.py prepare
-```
-
-The launcher also prepares them when starting an interactive or debugging
-session. Preparation generates disks in `build/cpm-session/` from
-`src/disks/native/` and this checkout's CP/M and BIOS. Drive A's system records
+Preparation generates disks in `build/cpm-session/` from `src/disks/native/`
+and this checkout's CP/M and BIOS. Drive A's system records
 and AUTORUN are updated; all other application files are preserved. It replaces
 the session disks: stop the emulator first and save any changes you want to keep with
 `python3 src/disks/save_session_disk.py D`, substituting A–D.

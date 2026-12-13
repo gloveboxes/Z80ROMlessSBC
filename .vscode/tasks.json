@@ -179,7 +179,7 @@
 		},
 		{
 			"label": "09 - Run interactive CP/M emulator",
-			"detail": "Use and debug CP/M by hand: refresh session disks from src/disks/native with current CP/M, BDOS, BIOS and AUTORUN, then start CP/M. Save session changes first.",
+			"detail": "Automatically refresh session disks from src/disks/native, rebuild the live emulator adapter, then start CP/M. Save session changes first.",
 			"type": "shell",
 			"command": "python3 scripts/z80_container.py start",
 			"options": {
@@ -193,24 +193,6 @@
 				"clear": true
 			},
 			"problemMatcher": []
-		},
-		{
-			"label": "10 - Refresh CP/M container and session disks",
-			"type": "shell",
-			"detail": "Validate src/disks/native, patch A with current CP/M, BDOS, BIOS and AUTORUN, and replace build/cpm-session disks. Build container/audio but do not start CP/M or access the Pico. Stop the emulator and save wanted session edits first.",
-			"command": "python3 scripts/z80_container.py prepare",
-			"options": {
-				"cwd": "${workspaceFolder}"
-			},
-			"presentation": {
-				"reveal": "always",
-				"focus": false,
-				"panel": "dedicated",
-				"showReuseMessage": false,
-				"clear": true
-			},
-			"problemMatcher": [],
-			"group": "test"
 		},
 		{
 			"label": "11 - Test CP/M system and banked memory in emulator",

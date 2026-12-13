@@ -15,6 +15,16 @@ SPEC.loader.exec_module(launcher)
 
 
 class ContainerLauncherTest(unittest.TestCase):
+    def test_emulator_task_uses_canonical_start_command(self):
+        configuration = json.loads((launcher.ROOT / ".vscode/tasks.json").read_text())
+        tasks = {task["label"]: task for task in configuration["tasks"]}
+        emulator = tasks["09 - Run interactive CP/M emulator"]
+        self.assertEqual(emulator["command"], "python3 scripts/z80_container.py start")
+        self.assertNotIn("dependsOn", emulator)
+        self.assertEqual(emulator["options"]["cwd"], "${workspaceFolder}")
+        self.assertFalse(any(task["label"].startswith("10 - Refresh CP/M")
+                             for task in configuration["tasks"]))
+
     def test_prepare_builds_checkout_images_and_copies_drive_a(self):
         with mock.patch.object(launcher, "require_container"), \
              mock.patch.object(launcher, "command") as command, \

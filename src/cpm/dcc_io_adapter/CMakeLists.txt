@@ -40,9 +40,12 @@ set(MINIAUDIO_HEADER "" CACHE FILEPATH "Local miniaudio.h; empty downloads the p
 set(STAGE11_TARGET_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../stage11_extension_board/flash_ATTiny85)
 set(STAGE11_AVR_MODEL_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../stage11_extension_board/tests/fakes)
 
+set(Z80SBC_SPEAKER_AUDIO_SOURCE
+    "${CMAKE_CURRENT_SOURCE_DIR}/host/PortDrivers/speaker_audio.c"
+    CACHE FILEPATH "Speaker audio transport implementation")
 add_library(z80sbc-speaker OBJECT
     host/PortDrivers/speaker_io.c
-    host/PortDrivers/speaker_audio.c
+    ${Z80SBC_SPEAKER_AUDIO_SOURCE}
 )
 target_include_directories(z80sbc-speaker PRIVATE host)
 set_source_files_properties(host/PortDrivers/speaker_io.c PROPERTIES

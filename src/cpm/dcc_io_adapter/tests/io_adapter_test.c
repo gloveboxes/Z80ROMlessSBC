@@ -129,6 +129,17 @@ int main(int argc, char **argv)
     for (const char *p = "ROMLESS-SVC/1"; *p; ++p)
         assert(adapter.input(adapter.context, 4) == (uint8_t)*p);
     assert(adapter.input(adapter.context, 2) == 0);
+    adapter.output(adapter.context, 2, 0x21);
+    assert(adapter.input(adapter.context, 2) == 3);
+    adapter.output(adapter.context, 3, 1);
+    adapter.output(adapter.context, 3, 0);
+    adapter.output(adapter.context, 3, 0);
+    assert(adapter.input(adapter.context, 2) == 2);
+    assert(adapter.input(adapter.context, 4) == 2);
+    assert(adapter.input(adapter.context, 4) == 0);
+    (void)adapter.input(adapter.context, 4);
+    (void)adapter.input(adapter.context, 4);
+    assert(adapter.input(adapter.context, 2) == 0);
     adapter.output(adapter.context, 2, 0x70);
     adapter.output(adapter.context, 3, 1);
     adapter.output(adapter.context, 3, 0);

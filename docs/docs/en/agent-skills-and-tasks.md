@@ -79,8 +79,7 @@ as prerequisites.
 
 | Task | Effect |
 | --- | --- |
-| **09 - Run interactive CP/M emulator** | Refresh the session disks and start the CP/M browser/console emulator with audio. Save wanted disk-session changes before starting. |
-| **10 - Refresh CP/M container and session disks** | Validate native disks, build the container/audio client, patch A with current CP/M, and replace `build/cpm-session/` without starting CP/M. |
+| **09 - Run interactive CP/M emulator** | Automatically refresh the session disks, rebuild the live emulator adapter and start the CP/M browser/console emulator with audio. Save wanted disk-session changes before starting. |
 | **11 - Test CP/M system and banked memory in emulator** | Run CP/M boot, banked-memory/BANKSDK, emulator and FT-transfer regressions; does not change Pico or session disks. |
 | **12 - Build CP/M application disks** | Build applications from `Apps/` and update their files on the four `src/disks/native/` images. |
 
