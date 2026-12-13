@@ -136,16 +136,22 @@ waits for the sound to finish or stops a repeating sound after 1.2 seconds.
 1. [Set up the build tools](system/firmware-build.md#shared-application-disks)
    and run `git -C Apps switch main` from the project root.
    Create your app under `Apps/`, for example `Apps/disk-c-apps/MYAPP/`
-   for drive C. Follow a nearby app's `dccmake.txt` for a C project.
-2. Save any emulator session changes and stop the emulator. Run VS Code
-   task **12 - Build CP/M application disks** to update the local disk images.
+   for drive C. Follow a nearby app's `dccmake.txt` for a C project. When
+   building an app agentically, reference the `@z80-cpm-dcc-apps` skill.
+2. Run the default VS Code build task,
+   **12 - Build CP/M application disks**. It compiles the applications, then
+   installs the resulting `.COM`, `.LIB` and `.BAS` files into the selected
+   local disk images.
 3. Run **09 - Run interactive CP/M emulator (Docker)** and test the app on its
    drive before deploying. The [interactive emulator](cpm-dcc/interactive.md)
    runs on macOS, Linux or Windows.
-4. Back up files you want to keep on the board. Follow the
-   [deployment checks](system/firmware-build.md#deployment-task-requirements)
-   and flash only the changed drive to Z80-Nexus (task **07** for C).
-   This replaces the entire drive, not just the app.
+4. Back up files you want to keep on the board. After task 12 builds the disk,
+   run the matching Pico deployment task:
+   **05 - Flash Pico - Drive A**, **06 - Flash Pico - Drive B**,
+   **07 - Flash Pico - Drive C**, or **08 - Flash Pico - Drive D**. For a drive
+   C app, run task **07**. Follow the
+   [deployment checks](system/firmware-build.md#deployment-task-requirements);
+   each task replaces the entire selected drive, not just the app.
 5. Commit and push your app and tests inside `Apps/`, then create a pull
    request against
    [gloveboxes/z80-cpm-dcc-apps](https://github.com/gloveboxes/z80-cpm-dcc-apps).
