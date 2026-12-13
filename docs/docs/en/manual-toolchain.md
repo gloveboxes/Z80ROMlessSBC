@@ -171,7 +171,7 @@ or `Get-Command arm-none-eabi-gcc` (PowerShell).
 
 ## Checkout and Pico SDK
 
-[Check out the project and its submodules](toolchain.md#check-out-the-project).
+[Check out the project and its submodules](getting-started.md#clone-the-project).
 
 Install the [Pico SDK](https://github.com/raspberrypi/pico-sdk) with submodules,
 then configure from the project root:

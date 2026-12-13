@@ -1,5 +1,22 @@
 # Getting started
 
+## Clone the project
+
+Clone recursively to include the shared CP/M apps in `Apps/`, the emulator
+container and the other submodules. On Windows, enable Developer Mode and
+run `git config --global core.symlinks true` before cloning.
+
+```sh
+git clone --recurse-submodules https://github.com/gloveboxes/Z80ROMlessSBC.git
+cd Z80ROMlessSBC
+```
+
+If you cloned without `--recurse-submodules`, run this from the project root:
+
+```sh
+git submodule update --init --recursive
+```
+
 ## What you need
 
 - A Windows, macOS or Linux computer with a browser and a USB serial terminal.
@@ -116,7 +133,8 @@ waits for the sound to finish or stops a repeating sound after 1.2 seconds.
 
 ## Build and share an app
 
-1. Initialize the submodules and [set up the build tools](system/firmware-build.md#shared-application-disks).
+1. [Set up the build tools](system/firmware-build.md#shared-application-disks)
+   and run `git -C Apps switch main` from the project root.
    Create your app under `Apps/`, for example `Apps/disk-c-apps/MYAPP/`
    for drive C. Follow a nearby app's `dccmake.txt` for a C project.
 2. Save any emulator session changes and stop the emulator. Run VS Code
@@ -128,11 +146,17 @@ waits for the sound to finish or stops a repeating sound after 1.2 seconds.
    [deployment checks](system/firmware-build.md#deployment-task-requirements)
    and flash only the changed drive to Z80-Nexus (task **07** for C).
    This replaces the entire drive, not just the app.
-5. Contribute your app and tests to
+5. Commit your app and tests inside `Apps/` and contribute them to
    [gloveboxes/z80-cpm-dcc-apps](https://github.com/gloveboxes/z80-cpm-dcc-apps),
-   the repository behind `Apps/`.
+   then record the updated submodule commit in this repository.
 
 For AI-assisted development, use the [project skills](agent-skills-and-tasks.md):
 `z80-cpm-dcc-apps` for C development and testing, `z80-cpm-dcc-apps-sounds`
 for audio, `banked-memory-apps` for bank 1 libraries and `flash-cpm-disks`
 for disk-only updates.
+
+## Star the project
+
+If you're enjoying Z80-Nexus, visit the
+[GitHub repository](https://github.com/gloveboxes/Z80ROMlessSBC) and click
+**Star** at the top right. It helps other retro-computing fans discover the project.

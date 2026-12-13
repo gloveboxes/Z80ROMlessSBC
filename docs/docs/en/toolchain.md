@@ -23,19 +23,9 @@ container system status
 [Davit](https://github.com/maheskrishnan/davit-apple-container) is an optional
 graphical container manager for macOS.
 
-## Check out the project
-
-Clone with submodules to include the container and shared CP/M apps:
-
-```sh
-git clone --recurse-submodules https://github.com/gloveboxes/Z80ROMlessSBC.git
-cd Z80ROMlessSBC
-```
-
-For an existing checkout, run `git submodule update --init --recursive`.
-
 ## Run CP/M
 
+[Clone the project with its submodules](getting-started.md#clone-the-project).
 From the repository root, run VS Code task **09 - Run interactive CP/M
 emulator** or:
 
@@ -60,10 +50,6 @@ each start replaces the session disks.
 | [Run Z80 tests](system/firmware-testing.md#4-z80-execution-tests) | DCC builds the test programs on the Mac. The container runs them. |
 | [Flash disk updates](system/firmware-build.md#deployment-task-requirements) | `brew install picotool`. VS Code flash tasks prepare the Python environment. For direct commands, see [USB setup](manual-toolchain.md#python-packages-and-usb-console). |
 | [Build Pico firmware](system/firmware-build.md) | Follow the [manual toolchain appendix](manual-toolchain.md) for Ninja, the Arm compiler and Pico SDK. |
-
-To edit the shared apps, run `git -C Apps switch main` from the project root.
-Commit app changes inside `Apps/`, then record the updated submodule commit
-in this repository.
 
 ## Install a serial terminal
 
