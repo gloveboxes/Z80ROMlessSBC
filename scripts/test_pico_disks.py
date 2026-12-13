@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import pico_flash as flash
+import pico_disk_task as disk_task
 from pico_supervisor import FlashError
 
 
@@ -36,51 +37,83 @@ class DiskFlashTaskTests(unittest.TestCase):
             "build/cpm-system-update/drive_a_cpm63k-z80.img", "--power-confirmed", "--force",
         ])
 
-    def test_disk_tasks_use_current_source_disks(self) -> None:
-        tasks = json.loads((REPO_ROOT / ".vscode/tasks.json").read_text())["tasks"]
+    def test_disk_task_uses_current_source_disks(self) -> None:
+        configuration = json.loads((REPO_ROOT / ".vscode/tasks.json").read_text())
+        tasks = configuration["tasks"]
+        disk_tasks = [
+            task for task in tasks if " - Flash Pico - " in task["label"]
+        ]
+        self.assertEqual([task["label"] for task in disk_tasks],
+                         ["04 - Flash Pico - CP/M disks"])
+        task = disk_tasks[0]
+        self.assertEqual(task["args"], [
+            "scripts/pico_disk_task.py", "--selection", "${input:picoDiskDrive}",
+            "--confirmation", "${input:picoDiskFlashSafety}",
+        ])
+        self.assertEqual(task["windows"]["args"], [
+            "scripts\\pico_disk_task.py", "--selection", "${input:picoDiskDrive}",
+            "--confirmation", "${input:picoDiskFlashSafety}",
+        ])
+        inputs = {item["id"]: item for item in configuration["inputs"]}
+        self.assertEqual(inputs["picoDiskDrive"]["options"], [
+            "A", "B", "C", "D",
+            {"label": "All drives (A-D)", "value": "ALL"},
+        ])
+
         source_images = {
             "A": "build/cpm-disk-update/drive_a_cpm63k-z80.img",
             "B": "build/cpm-disk-update/drive_b_bdsc.img",
             "C": "build/cpm-disk-update/drive_c_escape.img",
             "D": "build/cpm-disk-update/drive_d_blank.img",
         }
-        labels = ["04 - Flash Pico - All disks (A-D)", *(
-            f"{index:02d} - Flash Pico - Drive {drive}"
-            for index, drive in enumerate("ABCD", start=5)
-        )]
-        for label in labels:
-            with self.subTest(task=label):
-                task = next(task for task in tasks if task["label"] == label)
-                command = task["command"]
-                stages = [shlex.split(stage.strip()) for stage in command.split("&&")]
-                flash_index = next(
-                    index for index, stage in enumerate(stages)
-                    if stage[:3] == ["python", "scripts/pico_flash.py", "disks"]
-                )
-                arguments = stages[flash_index]
+        for selection in (*"ABCD", "ALL"):
+            with self.subTest(selection=selection):
+                arguments = disk_task.flash_arguments(selection)
                 assignments = [
                     arguments[index + 1]
                     for index, argument in enumerate(arguments) if argument == "--drive"
                 ]
-                drives = "ABCD" if label == labels[0] else label[-1]
-                expected_images = source_images
-                if label == labels[0]:
-                    self.assertEqual(arguments[arguments.index("--boot-package") + 1],
-                                     "build/cpm-disk-update/z80boot.pkg")
-                    expected_images = {
-                        drive: f"build/cpm-disk-update/drive_{drive.lower()}_{suffix}.img"
-                        for drive, suffix in (("A", "cpm63k-z80"), ("B", "bdsc"),
-                                              ("C", "escape"), ("D", "blank"))
-                    }
+                drives = "ABCD" if selection == "ALL" else selection
                 self.assertEqual(
-                    assignments, [f"{drive}={expected_images[drive]}" for drive in drives]
+                    assignments, [f"{drive}={source_images[drive]}" for drive in drives]
                 )
-                self.assertEqual(flash_index, len(stages) - 1)
-                self.assertEqual(command.count("scripts/pico_flash.py disks"), 1)
-                self.assertEqual(stages[flash_index - 1], [
-                    "python", "scripts/z80_docker.py", "images",
-                    "--output-dir", "build/cpm-disk-update",
-                ])
+                if selection == "ALL":
+                    self.assertEqual(
+                        arguments[arguments.index("--boot-package") + 1],
+                        "build/cpm-disk-update/z80boot.pkg",
+                    )
+                else:
+                    self.assertNotIn("--boot-package", arguments)
+                self.assertEqual(arguments[-2:], ["--power-confirmed", "--force"])
+
+    def test_disk_task_builds_then_flashes_once(self) -> None:
+        with patch.object(disk_task.subprocess, "run") as run:
+            self.assertEqual(
+                disk_task.run("C", disk_task.CONFIRMATION),
+                0,
+            )
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args_list[0].args[0], [
+            disk_task.sys.executable,
+            "scripts/z80_docker.py",
+            "images",
+            "--output-dir",
+            "build/cpm-disk-update",
+        ])
+        self.assertEqual(
+            run.call_args_list[1].args[0],
+            disk_task.flash_arguments("C"),
+        )
+        self.assertTrue(all(call.kwargs == {
+            "cwd": REPO_ROOT,
+            "check": True,
+        } for call in run.call_args_list))
+
+    def test_disk_task_cancellation_does_not_run_commands(self) -> None:
+        with redirect_stdout(io.StringIO()), \
+                patch.object(disk_task.subprocess, "run") as run:
+            self.assertEqual(disk_task.run("ALL", "Cancel"), 1)
+        run.assert_not_called()
 
     def test_full_provision_builds_firmware_natively_then_images_in_container(self) -> None:
         tasks = json.loads((REPO_ROOT / ".vscode/tasks.json").read_text())["tasks"]

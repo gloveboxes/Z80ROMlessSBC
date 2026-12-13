@@ -198,16 +198,14 @@ class ContainerLauncherTest(unittest.TestCase):
         build.assert_not_called()
         self.assertNotIn("--ft-source", command.call_args.args)
 
-    def test_all_disk_flash_builds_from_same_sources_as_emulator(self):
+    def test_disk_flash_task_builds_from_same_sources_as_emulator(self):
         configuration = json.loads((launcher.ROOT / ".vscode/tasks.json").read_text())
         task = next(task for task in configuration["tasks"]
-                    if task["label"] == "04 - Flash Pico - All disks (A-D)")
-        command = task["command"]
-        self.assertIn("scripts/z80_docker.py images --output-dir build/cpm-disk-update", command)
-        self.assertIn(" && python scripts/pico_flash.py disks", command)
-        self.assertIn("--boot-package build/cpm-disk-update/z80boot.pkg", command)
-        for drive, (image, _) in zip("ABCD", launcher.DISKS):
-            self.assertIn(f"--drive {drive}=build/cpm-disk-update/{image}", command)
+                    if task["label"] == "04 - Flash Pico - CP/M disks")
+        self.assertEqual(task["type"], "process")
+        self.assertEqual(task["command"], "${workspaceFolder}/.venv-flash/bin/python")
+        self.assertIn("${input:picoDiskDrive}", task["args"])
+        self.assertIn("${input:picoDiskFlashSafety}", task["args"])
         self.assertTrue(all(not task["label"].startswith("Import ")
                             for task in configuration["tasks"]))
 
@@ -238,19 +236,15 @@ class ContainerLauncherTest(unittest.TestCase):
                     launcher.build_images(["--output-dir", str(root / "bad,path")])
                 command.assert_not_called()
 
-    def test_individual_disk_tasks_validate_before_flashing_prepared_images(self):
+    def test_disk_task_delegates_prepared_image_selection(self):
         configuration = json.loads((launcher.ROOT / ".vscode/tasks.json").read_text())
-        for task_number, (drive, (image, _)) in enumerate(zip("ABCD", launcher.DISKS), start=5):
-            with self.subTest(drive=drive):
-                task = next(task for task in configuration["tasks"]
-                            if task["label"] == f"{task_number:02d} - Flash Pico - Drive {drive}")
-                command = task["command"]
-                self.assertIn(
-                    "scripts/z80_docker.py images --output-dir build/cpm-disk-update"
-                    " && python scripts/pico_flash.py disks",
-                    command,
-                )
-                self.assertIn(f"--drive {drive}=build/cpm-disk-update/{image}", command)
+        task = next(task for task in configuration["tasks"]
+                    if task["label"] == "04 - Flash Pico - CP/M disks")
+        self.assertEqual(task["args"][0], "scripts/pico_disk_task.py")
+        self.assertEqual(
+            task["args"][task["args"].index("--selection") + 1],
+            "${input:picoDiskDrive}",
+        )
 
     def test_images_action_dispatches_arguments(self):
         with mock.patch.object(launcher, "require_container"), \

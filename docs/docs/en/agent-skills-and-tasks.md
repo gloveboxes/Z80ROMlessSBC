@@ -69,11 +69,7 @@ as prerequisites.
 
 | Task | Effect |
 | --- | --- |
-| **04 - Flash Pico - All disks (A-D)** | Validate the native sources, rebuild A and the matching boot package, then replace A-D; preserves firmware and ENV. |
-| **05 - Flash Pico - Drive A** | Rebuild and validate A, check boot compatibility, then replace Drive A only. |
-| **06 - Flash Pico - Drive B** | Replace Drive B from the native BDS C image. |
-| **07 - Flash Pico - Drive C** | Replace Drive C from the native Escape image. |
-| **08 - Flash Pico - Drive D** | Replace Drive D from the native blank image. |
+| **04 - Flash Pico - CP/M disks** | Choose A, B, C, D or all drives. Validate and rebuild the flash inputs, then replace the selected slots with read-back verification. **All drives (A-D)** also replaces the matching boot package. |
 
 ### CP/M emulator and applications
 

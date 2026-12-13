@@ -146,12 +146,11 @@ waits for the sound to finish or stops a repeating sound after 1.2 seconds.
    drive before deploying. The [interactive emulator](cpm-dcc/interactive.md)
    runs on macOS, Linux or Windows.
 4. Back up files you want to keep on the board. After task 12 builds the disk,
-   run the matching Pico deployment task:
-   **05 - Flash Pico - Drive A**, **06 - Flash Pico - Drive B**,
-   **07 - Flash Pico - Drive C**, or **08 - Flash Pico - Drive D**. For a drive
-   C app, run task **07**. Follow the
+   run **04 - Flash Pico - CP/M disks** and choose that drive. Choose **All
+   drives (A-D)** only when the matching boot package and every disk should be
+   replaced. For a drive C app, choose **C**. Follow the
    [deployment checks](system/firmware-build.md#deployment-task-requirements);
-   each task replaces the entire selected drive, not just the app.
+   the selected drive is replaced in full, not just the app.
 5. Commit and push your app and tests inside `Apps/`, then create a pull
    request against
    [gloveboxes/z80-cpm-dcc-apps](https://github.com/gloveboxes/z80-cpm-dcc-apps).

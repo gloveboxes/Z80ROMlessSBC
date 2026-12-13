@@ -281,11 +281,12 @@ See the [board verification notes](../hardware/address-interface.md#board-verifi
 
 ### Storage update checks
 
-All disk tasks use `src/disks/native/`, matching the interactive emulator.
-The all-disks task validates those images and builds the flash inputs from them. Image
-preparation for the system, every disk task, and full provisioning runs in the
-shared Apple container; firmware builds and flashing run on the host. These
-tasks do not compile applications. Drive B is copied unchanged. The CP/M
+The disk task uses `src/disks/native/`, matching the interactive emulator,
+and validates those images while building the flash inputs. Choosing all drives
+also updates the matching boot package. Image preparation for the system, the
+disk task, and full provisioning runs in the shared Docker container; firmware
+builds and flashing run on the host. These tasks do not compile applications.
+Drive B is copied unchanged. The CP/M
 system task assembles current `.asm` files without regenerating them through
 `disassemble_cpm64.py`; outputs go to `build/cpm-system-update/`.
 

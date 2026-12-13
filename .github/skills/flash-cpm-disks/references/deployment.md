@@ -120,12 +120,12 @@ Local builds do not deploy to the Pico.
 
 For VS Code operations, select the exact command from the
 [consolidated task catalog](../../../../docs/docs/en/agent-skills-and-tasks.md#disk-deployment).
-Individual Drive A-D tasks first run the image builder in a fresh
-`build/cpm-disk-update/` directory. The all-disks task also supplies the
-matching boot package to `pico_flash.py disks --boot-package`. VS Code flash
-tasks use `--force`: finish and save running work before authorizing them; the
-command's default clean-stop behavior described below does not apply to those
-tasks.
+The **04 - Flash Pico - CP/M disks** task prompts for A, B, C, D or all drives,
+then runs the image builder in a fresh `build/cpm-disk-update/` directory. The
+all-drives choice also supplies the matching boot package to
+`pico_flash.py disks --boot-package`. VS Code flash tasks use `--force`: finish
+and save running work before authorizing them; the command's default clean-stop
+behavior described below does not apply to that task.
 
 Inputs must be exactly 524,288 bytes. The tool
 checks every selected input before disconnecting/stopping hardware and logs each

@@ -76,9 +76,10 @@ The shared image builder validates exact sizes and source/prepared filesystems
 with `fsck.cpm -n`, rebuilds Drive A's CP/M, BDOS, BIOS and AUTORUN from the
 current checkout, and copies B-D unchanged. Failure stops before output writes
 or flashing; no separate import task is needed.
-`prepare` writes emulator disks to `build/cpm-session/`; the all-disks flash
-task uses `images --output-dir build/cpm-disk-update` and deploys A-D plus the
-matching boot package after authorization. Both leave native sources unchanged.
+`prepare` writes emulator disks to `build/cpm-session/`; the CP/M disk flash
+task uses `images --output-dir build/cpm-disk-update` and deploys the selected
+drive, or A-D plus the matching boot package, after authorization. Both leave
+native sources unchanged.
 Stop/save the emulator before `prepare` or `start` replaces session disks.
 
 For firmware and DCC-generated code debugging, use `z80dasm` to inspect

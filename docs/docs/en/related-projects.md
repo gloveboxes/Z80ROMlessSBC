@@ -82,8 +82,8 @@ and complete its tests before moving on to Phase 10.
 3. Select the required disk operation from the
    [task catalog](agent-skills-and-tasks.md#disk-deployment). Every disk
    operation uses `src/disks/native/`, the same source as the emulator. The
-   all-disks operation validates A-D and rebuilds A plus the matching boot
-   package. Follow the
+   all-drives choice validates A-D and rebuilds A plus the matching boot
+   package. A single-drive choice replaces only that slot. Follow the
    [deployment requirements](system/firmware-build.md#deployment-task-requirements).
 4. With both the disks and Pico firmware deployed, boot CP/M on the real Z80
    and access the installed applications on the
