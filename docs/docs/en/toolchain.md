@@ -45,8 +45,11 @@ python3 scripts/z80_container.py start
 
 The first build needs internet access. The launcher builds the image and
 audio client, refreshes the session disks and boots CP/M. Use the console
-or open `http://127.0.0.1:8080/`. Press **Ctrl+]** in the launch terminal
-to stop. [Save any disk changes](cpm-dcc/interactive.md) before restarting:
+or open `http://127.0.0.1:8080/`.
+
+To stop, focus the terminal that launched the emulator, not the browser.
+Press **Ctrl+]** once and wait for the container and audio client to stop.
+[Save any disk changes](cpm-dcc/interactive.md) before restarting:
 each start replaces the session disks.
 
 ## Extra tools by task
