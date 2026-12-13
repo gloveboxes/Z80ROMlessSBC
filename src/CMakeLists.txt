@@ -110,12 +110,7 @@ if(Z80_ASSEMBLER_AVAILABLE)
   set(cpm_disk_dir ${CMAKE_CURRENT_LIST_DIR}/disks/native)
   function(add_cpm_images target firmware directory)
   set(cpm_output_dir ${CMAKE_BINARY_DIR}/${directory})
-  if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
-    set(image_command "${Python3_EXECUTABLE}" "${Z80_CONTAINER_LAUNCHER}" images)
-  else()
-    set(image_command "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/cpm/build_images.py"
-      --assembler "${Z80_HOST_ASSEMBLER}" --disk-dir "${cpm_disk_dir}")
-  endif()
+  set(image_command "${Python3_EXECUTABLE}" "${Z80_CONTAINER_LAUNCHER}" images)
   add_custom_command(
     OUTPUT ${cpm_output_dir}/manifest.json
     BYPRODUCTS

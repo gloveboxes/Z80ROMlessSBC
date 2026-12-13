@@ -18,7 +18,7 @@ class ContainerLauncherTest(unittest.TestCase):
     def test_emulator_task_uses_canonical_start_command(self):
         configuration = json.loads((launcher.ROOT / ".vscode/tasks.json").read_text())
         tasks = {task["label"]: task for task in configuration["tasks"]}
-        emulator = tasks["09 - Run interactive CP/M emulator"]
+        emulator = tasks["10 - Run interactive CP/M emulator (Apple Container, macOS)"]
         self.assertEqual(emulator["command"], "python3 scripts/z80_container.py start")
         self.assertNotIn("dependsOn", emulator)
         self.assertEqual(emulator["options"]["cwd"], "${workspaceFolder}")
@@ -203,7 +203,7 @@ class ContainerLauncherTest(unittest.TestCase):
         task = next(task for task in configuration["tasks"]
                     if task["label"] == "04 - Flash Pico - All disks (A-D)")
         command = task["command"]
-        self.assertIn("scripts/z80_container.py images --output-dir build/cpm-disk-update", command)
+        self.assertIn("scripts/z80_docker.py images --output-dir build/cpm-disk-update", command)
         self.assertIn(" && python scripts/pico_flash.py disks", command)
         self.assertIn("--boot-package build/cpm-disk-update/z80boot.pkg", command)
         for drive, (image, _) in zip("ABCD", launcher.DISKS):
@@ -246,7 +246,7 @@ class ContainerLauncherTest(unittest.TestCase):
                             if task["label"] == f"{task_number:02d} - Flash Pico - Drive {drive}")
                 command = task["command"]
                 self.assertIn(
-                    "scripts/z80_container.py images --output-dir build/cpm-disk-update"
+                    "scripts/z80_docker.py images --output-dir build/cpm-disk-update"
                     " && python scripts/pico_flash.py disks",
                     command,
                 )

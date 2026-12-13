@@ -27,7 +27,7 @@ class DiskFlashTaskTests(unittest.TestCase):
                     "03 - Build and flash Pico - CP/M system and Drive A")
         stages = [shlex.split(stage.strip()) for stage in task["command"].split("&&")]
         self.assertEqual(stages[-2], [
-            "python", "scripts/z80_container.py", "images",
+            "python", "scripts/z80_docker.py", "images",
             "--output-dir", "build/cpm-system-update",
         ])
         self.assertEqual(stages[-1], [
@@ -78,7 +78,7 @@ class DiskFlashTaskTests(unittest.TestCase):
                 self.assertEqual(flash_index, len(stages) - 1)
                 self.assertEqual(command.count("scripts/pico_flash.py disks"), 1)
                 self.assertEqual(stages[flash_index - 1], [
-                    "python", "scripts/z80_container.py", "images",
+                    "python", "scripts/z80_docker.py", "images",
                     "--output-dir", "build/cpm-disk-update",
                 ])
 
@@ -94,7 +94,7 @@ class DiskFlashTaskTests(unittest.TestCase):
             "z80_stage10_websocket_terminal",
         ])
         self.assertEqual(stages[3], [
-            "python", "scripts/z80_container.py", "images",
+            "python", "scripts/z80_docker.py", "images",
             "--output-dir", "build/cpm-layout-upgrade", "--firmware",
             "build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal.bin",
         ])

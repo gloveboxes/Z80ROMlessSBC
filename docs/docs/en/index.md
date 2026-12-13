@@ -21,8 +21,9 @@ for manufacturing.
 
 ## Start building
 
-Try [CP/M on a Mac](toolchain.md) without hardware. To build the board
-and its firmware, follow the [manual toolchain setup](manual-toolchain.md).
+Try [CP/M with Docker](toolchain.md) on macOS, Linux or Windows without
+hardware. To build the board and its firmware, follow the
+[manual toolchain setup](manual-toolchain.md).
 
 1. Check the [parts inventory](hardware/inventory.md) and read the
    [breadboard and meter basics](hardware/construction.md#before-you-wire).

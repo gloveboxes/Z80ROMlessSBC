@@ -85,9 +85,8 @@ the rebuilt apps. Pico disk deployment reads the same native images.
 
 ### Host emulator
 
-The emulator workflow uses Apple Container on Apple silicon macOS and does not
-access the Pico. DCC builds run on the host; Z80 tools and execution run in the
-container.
+The Docker emulator runs on macOS, Linux and Windows and does not access the
+Pico. DCC builds run on the host; Z80 tools and execution run in Docker.
 
 Stop the emulator and save wanted session changes before refreshing or starting:
 both replace session disks from `src/disks/native/`. Drive A gets current system
@@ -135,9 +134,8 @@ From the configured repository root:
 cmake --build build --target z80_cpm_images -j
 ```
 
-On macOS, CMake uses Apple Container for Z80 assembly and CP/M image tools;
-the Pico SDK and Arm compiler run on the host. Other hosts require `z80asm`
-and `cpmtools` on the host.
+CMake uses Docker for Z80 assembly and CP/M image tools on macOS, Linux and
+Windows. The Pico SDK and Arm compiler run on the host.
 
 The `z80_cpm_images` target builds Phase 10 and writes these files to `build/cpm/`:
 

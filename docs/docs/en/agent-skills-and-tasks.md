@@ -79,7 +79,8 @@ as prerequisites.
 
 | Task | Effect |
 | --- | --- |
-| **09 - Run interactive CP/M emulator** | Start CP/M from the checked-in images with a browser terminal and audio. Stop with Ctrl+] to save disk changes back for Pico deployment. |
+| **09 - Run interactive CP/M emulator (Docker)** | Start CP/M with Docker from the checked-in images on macOS, Linux or Windows, with a browser terminal and audio. Stop with Ctrl+] to save disk changes back for Pico deployment. |
+| **10 - Run interactive CP/M emulator (Apple Container, macOS)** | Start the same CP/M workflow with Apple Container on macOS. |
 | **11 - Test CP/M system and banked memory in emulator** | Run CP/M boot, banked-memory/BANKSDK, emulator and FT-transfer regressions; does not change Pico or session disks. |
 | **12 - Build CP/M application disks** (default build) | Choose A–D or all drives. Build the selected drives' apps and shared apps, then validate and update the corresponding checked-in native images. Flash separately to deploy. |
 

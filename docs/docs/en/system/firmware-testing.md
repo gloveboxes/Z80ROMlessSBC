@@ -106,14 +106,21 @@ The authoritative target/test list is
 
 ## 4. Z80 execution tests
 
-The shared Apple container runs the C Z80 emulator.
-Install Apple Container, Python and CMake on macOS and initialize the
-submodules. For the full suite, install DCC on the host PATH or set `DCC_DIR`
-to its tool directory. Set `Z80_FT_SOURCE` if the FT assembly source is not
-in the sibling ESP32 Altair checkout.
+The shared container runs the C Z80 emulator. Apple silicon macOS uses Apple
+Container; Docker supports macOS, Linux and Windows with
+`scripts/z80_docker.py`. Install Python and CMake, initialize the submodules
+and start the selected container engine. For the full suite, install DCC on
+the host PATH or set `DCC_DIR` to its tool directory. Set `Z80_FT_SOURCE` if
+the FT assembly source is not in the sibling ESP32 Altair checkout.
 
 ```sh
 python3 scripts/z80_container.py test
+```
+
+The equivalent Docker command is:
+
+```sh
+python3 scripts/z80_docker.py test
 ```
 
 The suite uses an isolated workspace and runs the emulator
@@ -126,6 +133,9 @@ with, for example:
 ```sh
 python3 scripts/z80_container.py test --test banked_allocator_z80_test.py
 ```
+
+Use `z80_docker.py` in place of `z80_container.py` to select the same test
+with Docker. Windows users run `py -3`.
 
 Add an independently checked regression for each emulator bug.
 
@@ -144,6 +154,9 @@ container run --rm --mount "type=bind,source=$PWD,target=/workspace,readonly" \
   --entrypoint python3 z80-cpm:local \
   -m unittest discover -s /workspace/src/cpm -p 'test_*.py' -v
 ```
+
+For Docker, build the image with `python3 scripts/z80_docker.py image`, then
+run the `container run` command with `docker run`.
 
 With Python 3.11+, `z80asm`, and `cpmtools` installed on another host:
 

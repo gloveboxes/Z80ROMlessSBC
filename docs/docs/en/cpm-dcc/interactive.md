@@ -2,35 +2,42 @@
 
 The shared [Z80 CP/M container](https://github.com/gloveboxes/z80-cpm-container)
 provides a banked emulator, browser terminal, audio and VS Code C debugging.
-Apple silicon macOS, the Apple `container` CLI, CMake, Python 3 and the VS Code
-C/C++ extension are required. Initialize submodules and start the container
-service:
+Docker supports macOS, Linux and Windows through the `z80_docker.py`
+launcher. CMake and Python 3 are required for the host audio client; debugging
+also needs the VS Code C/C++ extension. Initialize submodules:
 
 ```sh
 git submodule update --init --recursive
-container system start
 ```
 
-In VS Code, run task **09 - Run interactive CP/M emulator**, or run this from
-the repository root:
+In VS Code, run task **09 - Run interactive CP/M emulator (Docker)**, or run
+this from the repository root:
+
+```sh
+python3 scripts/z80_docker.py start
+```
+
+On Windows, use `py -3` instead of `python3`. On macOS, task **10 - Run
+interactive CP/M emulator (Apple Container, macOS)** provides the Apple
+Container launcher:
 
 ```sh
 python3 scripts/z80_container.py start
 ```
 
-Task 09 calls the same command. The launcher refreshes the session disks and
-rebuilds the emulator I/O adapter from this checkout before starting CP/M.
-No separate refresh task is needed.
+Each launcher refreshes its own session disks and rebuilds the emulator I/O
+adapter from this checkout before starting CP/M. No separate refresh task is
+needed.
 
 The emulator and Pico deployment share the checked-in images in
 `src/disks/native/`. The launcher prepares working copies in
-`build/cpm-session/` using this checkout's CP/M, BIOS and AUTORUN. Close open
-files or exit to the CP/M prompt, then press **Ctrl+] in the task terminal**
-and wait for it to finish. A clean stop checks each changed image with
-`fsck.cpm -n` before saving any of them to `src/disks/native/`. If a check
-fails, the checked-in images stay unchanged. Drive A's reserved system
-tracks are preserved. A subsequent disk flash uses the saved changes; the
-launcher does not flash.
+`build/cpm-session/` for Apple Container or `build/cpm-session-docker/` for
+Docker, using this checkout's CP/M, BIOS and AUTORUN. Close open files or exit
+to the CP/M prompt, then press **Ctrl+] in the task terminal** and wait for it
+to finish. A clean stop checks each changed image with `fsck.cpm -n` before
+saving any of them to `src/disks/native/`. If a check fails, the checked-in
+images stay unchanged. Drive A's reserved system tracks are preserved. A
+subsequent disk flash uses the saved changes; the launcher does not flash.
 
 Stop the session before building apps or flashing. If the launcher reports a
 save failure, inspect the working copies before starting another session. To

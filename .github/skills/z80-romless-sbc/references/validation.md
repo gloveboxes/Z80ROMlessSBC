@@ -15,7 +15,7 @@ running it; a name containing "Build" does not mean build-only.
 | `Flash Pico - ...`, `Build and flash Pico - ...` | Authorized deployment; use [firmware flashing](firmware-flashing.md), or [disk-only deployment](../../flash-cpm-disks/references/deployment.md) for selected disks. |
 | `Build and run Pico - Stage 11 ...` | Flash a separate ISP/test Pico and open its console; use the Stage 11 section in [firmware flashing](firmware-flashing.md#stage-11-separate-pico-tasks). |
 | `Build CP/M application disks` | Build Apps sources and install the outputs on the native disks. |
-| `Run interactive CP/M emulator` | Run `python3 scripts/z80_container.py start`; it refreshes the session, rebuilds the live emulator adapter and launches CP/M. Stop/save the session before rerunning the task. |
+| `Run interactive CP/M emulator (Docker)` | Run `python3 scripts/z80_docker.py start`; it refreshes the Docker session, rebuilds the live emulator adapter and launches CP/M. On macOS, `10 - Run interactive CP/M emulator (Apple Container, macOS)` runs `python3 scripts/z80_container.py start`. Stop/save the session before rerunning either launcher. |
 | `Test CP/M system and banked memory in emulator` | Host DCC fixtures plus isolated container regressions; session disks are unchanged. |
 | `Build KiCad - SMT JLCPCB fabrication and assembly` | Use [JLCPCB manufacturing](../../jlcpcb-gerbers/SKILL.md) and [KiCad tooling](../../kicad-pcb/references/tooling.md); close KiCad first. Does not order boards. |
 
@@ -26,20 +26,24 @@ alone does not establish that the current BIOS/BDOS was installed in the session
 
 ## Firmware and CP/M Build
 
-On Apple silicon macOS, use Apple Container and initialize the shared submodule.
-The main image supplies `z80asm`, `z80dasm` and `cpmtools` (`cpmcp`, `cpmrm`,
-`fsck.cpm`); the cached test image adds Ninja. CMake uses the container for
-Phase 6/9/10 assembly and CP/M image builds. Pico C/C++ builds, the Arm GNU
-toolchain, DCC compilation and flashing remain on the host. Linux and Windows
-CMake builds use host `z80asm` and `cpmtools`.
+Initialize the shared submodule and start Docker. The `scripts/z80_docker.py`
+launcher provides the build and emulator actions on macOS, Linux and Windows.
+On macOS, the separate Apple Container launcher is available for interactive
+emulation. The Docker image supplies
+`z80asm`, `z80dasm` and `cpmtools` (`cpmcp`, `cpmrm`, `fsck.cpm`); the cached
+test image adds Ninja. CMake uses the container for Phase 6/9/10 assembly and
+CP/M image builds. Pico C/C++ builds, the Arm GNU toolchain, DCC compilation
+and flashing remain on the host.
 
-Use the maintained launcher from the repository root; it checks the cached
-image and builds it when needed:
+Use the maintained Docker launcher from the repository root; it checks the
+cached image and builds it when needed:
 
 ```sh
-python3 scripts/z80_container.py image
-python3 scripts/z80_container.py images --output-dir build/cpm
+python3 scripts/z80_docker.py image
+python3 scripts/z80_docker.py images --output-dir build/cpm
 ```
+
+The Apple and Docker interactive launchers use separate session directories.
 
 `src/disks/native/` is the single source for emulator sessions and Pico
 disk/image tasks. Stop the emulator, then use **Build CP/M application disks**

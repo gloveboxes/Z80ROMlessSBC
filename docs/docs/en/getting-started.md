@@ -139,9 +139,9 @@ waits for the sound to finish or stops a repeating sound after 1.2 seconds.
    for drive C. Follow a nearby app's `dccmake.txt` for a C project.
 2. Save any emulator session changes and stop the emulator. Run VS Code
    task **12 - Build CP/M application disks** to update the local disk images.
-3. Run **09 - Run interactive CP/M emulator** and test the app on its drive
-   before deploying. The [interactive emulator](cpm-dcc/interactive.md)
-   requires Apple silicon macOS and Apple Container.
+3. Run **09 - Run interactive CP/M emulator (Docker)** and test the app on its
+   drive before deploying. The [interactive emulator](cpm-dcc/interactive.md)
+   runs on macOS, Linux or Windows.
 4. Back up files you want to keep on the board. Follow the
    [deployment checks](system/firmware-build.md#deployment-task-requirements)
    and flash only the changed drive to Z80-Nexus (task **07** for C).

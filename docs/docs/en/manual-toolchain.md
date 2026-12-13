@@ -1,6 +1,6 @@
 # Appendix: Manual toolchain setup
 
-For the macOS CP/M emulator, follow [Toolchain](toolchain.md) instead.
+For the CP/M emulator, follow [Toolchain](toolchain.md) instead.
 Use this appendix for Pico firmware builds, command-line flashing or
 individual host tools. Run project commands from the repository root.
 
@@ -14,8 +14,9 @@ individual host tools. Run project commands from the repository root.
 | Python 3.11+ with `pip` and `venv` | Build helpers, browser terminal embedding and CP/M images |
 | Pico SDK with submodules | RP2350, USB and Wi-Fi libraries |
 | `picotool` | RP2350 firmware outputs and USB programming/verification |
-| Apple Container | Z80 assembly and CP/M images on Apple silicon macOS |
-| NonGNU `z80asm`, `cpmtools` | Z80 assembly and CP/M images on Linux and Windows |
+| Docker | Z80 assembly and CP/M images on macOS, Linux and Windows |
+| Apple Container | Optional Z80 assembly and CP/M image backend on macOS |
+| NonGNU `z80asm`, `cpmtools` | Host Z80 assembly and CP/M images without Docker |
 | PuTTY (Windows) or `picocom` (macOS/Linux) | USB console |
 | `pyserial`; `lsof` and `ps` on Linux/macOS | Project USB utilities and serial ownership checks |
 | `z80dasm` | Optional Z80 disassembly/audit checks |
@@ -54,7 +55,8 @@ individual host tools. Run project commands from the repository root.
     ```
 
     - Install the complete Arm toolchain below, including Newlib and C++ runtimes.
-    - On Apple silicon, [install and start Apple Container](toolchain.md#apple-container).
+    - For Docker, follow the [cross-platform toolchain setup](toolchain.md#docker).
+    - For the optional Apple Container backend, see the [macOS appendix](toolchain.md#appendix-apple-container-on-macos).
 
 === "Windows"
 

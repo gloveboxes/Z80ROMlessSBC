@@ -2,10 +2,10 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
-			"name": "Interactive CP/M emulator",
+			"name": "Interactive CP/M emulator (Docker)",
 			"type": "node-terminal",
 			"request": "launch",
-			"command": "python3 scripts/z80_container.py start",
+			"command": "python3 scripts/z80_docker.py start",
 			"cwd": "${workspaceFolder}"
 		},
 		{
