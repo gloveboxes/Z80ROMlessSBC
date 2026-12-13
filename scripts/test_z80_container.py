@@ -38,7 +38,7 @@ class ContainerLauncherTest(unittest.TestCase):
         copy.assert_called_once_with(launcher.SESSION / "drive_a_cpm63k-z80.img",
                                      launcher.SESSION / "drive_a_cpm63k.img")
 
-    def test_clean_emulator_exit_saves_only_changed_drives(self):
+    def test_clean_emulator_exit_validates_and_saves_only_changed_drives(self):
         disks = launcher.save_session_disk
         size = disks.build_images.DISK_IMAGE_BYTES
         reserved = disks.build_images.SYSTEM_BYTES
@@ -63,15 +63,37 @@ class ContainerLauncherTest(unittest.TestCase):
                     image.write_bytes(image.read_bytes()[:-1] + b"\x01")
                 self.assertEqual(disks.read_disks(native), dict.fromkeys("ABCD", original))
 
+            updated = original[:-1] + b"\x01"
+
+            def validate(staging):
+                self.assertEqual({path.name: path.read_bytes() for path in staging.iterdir()},
+                                 {disks.DRIVES[drive]: updated for drive in "AC"})
+                self.assertEqual(disks.read_disks(native), dict.fromkeys("ABCD", original))
+
             with mock.patch.object(disks, "NATIVE", native), \
                  mock.patch.object(launcher, "SESSION", session), \
                  mock.patch.object(launcher, "prepare", side_effect=prepare), \
-                 mock.patch.object(launcher, "command", side_effect=run):
+                 mock.patch.object(launcher, "command", side_effect=run), \
+                 mock.patch.object(launcher, "validate_session_disks", side_effect=validate) as check:
                 launcher.start([])
 
-            updated = original[:-1] + b"\x01"
+            check.assert_called_once()
             self.assertEqual(disks.read_disks(native),
                              {"A": updated, "B": original, "C": updated, "D": original})
+
+    def test_failed_validation_leaves_all_native_disks_unchanged(self):
+        disks = launcher.save_session_disk
+        original = bytes(disks.build_images.DISK_IMAGE_BYTES)
+        with tempfile.TemporaryDirectory() as directory:
+            native = Path(directory)
+            for drive in "BC":
+                (native / disks.DRIVES[drive]).write_bytes(original)
+            validate = mock.Mock(side_effect=subprocess.CalledProcessError(1, "fsck.cpm"))
+            with self.assertRaises(subprocess.CalledProcessError):
+                disks.publish_disks(native, dict.fromkeys("BC", original),
+                                    dict.fromkeys("BC", original[:-1] + b"\x01"), validate)
+            self.assertEqual({path.name: path.read_bytes() for path in native.iterdir()},
+                             {disks.DRIVES[drive]: original for drive in "BC"})
 
     def test_emulator_save_conflict_does_not_publish_any_disks(self):
         disks = launcher.save_session_disk

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import ExitStack
+from collections.abc import Callable
 import shutil
 import sys
 import tempfile
@@ -33,26 +33,33 @@ def read_disks(directory: Path) -> dict[str, bytes]:
 
 
 def publish_disks(directory: Path, originals: dict[str, bytes],
-                  updates: dict[str, bytes]) -> None:
-    with ExitStack() as stack:
-        replacements = []
-        for drive, data in updates.items():
-            target = directory / DRIVES[drive]
-            original = originals[drive]
-            if drive == "A":
-                offset = build_images.SYSTEM_BYTES
-                data = original[:offset] + data[offset:]
-            if data == original:
-                continue
-            if read_disk(target) != original:
-                raise ValueError(f"{target} changed during the session; refusing to overwrite it")
-            temporary = Path(stack.enter_context(tempfile.TemporaryDirectory(
-                prefix=".cpm-save-", dir=directory))) / target.name
+                  updates: dict[str, bytes],
+                  validate: Callable[[Path], None] | None = None) -> None:
+    replacements = {}
+    for drive, data in updates.items():
+        original = originals[drive]
+        if drive == "A":
+            offset = build_images.SYSTEM_BYTES
+            data = original[:offset] + data[offset:]
+        if data != original:
+            replacements[drive] = data
+    if not replacements:
+        return
+    with tempfile.TemporaryDirectory(prefix=".cpm-save-", dir=directory) as temporary_dir:
+        staging = Path(temporary_dir)
+        for drive, data in replacements.items():
+            temporary = staging / DRIVES[drive]
             temporary.write_bytes(data)
-            shutil.copymode(target, temporary)
-            replacements.append((temporary, target))
-        for temporary, target in replacements:
-            temporary.replace(target)
+            shutil.copymode(directory / DRIVES[drive], temporary)
+        if validate is not None:
+            validate(staging)
+        for drive in replacements:
+            target = directory / DRIVES[drive]
+            if read_disk(target) != originals[drive]:
+                raise ValueError(f"{target} changed during the session; refusing to overwrite it")
+        for drive in replacements:
+            target = directory / DRIVES[drive]
+            (staging / target.name).replace(target)
             print(f"Saved emulator changes to {target}", flush=True)
 
 

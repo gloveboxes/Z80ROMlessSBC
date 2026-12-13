@@ -56,6 +56,18 @@ def prepare() -> None:
     shutil.copyfile(SESSION / DISKS[0][0], SESSION / DISKS[0][1])
 
 
+def validate_session_disks(staging: Path) -> None:
+    command(
+        "container", "run", "--rm",
+        "--mount", f"type=bind,source={ROOT},target=/workspace,readonly",
+        "--mount", f"type=bind,source={staging},target=/disks,readonly",
+        "--workdir", "/workspace",
+        "--entrypoint", "python3", IMAGE, "-c",
+        "from pathlib import Path; from src.cpm.build_images import validate_disk_filesystems; "
+        "validate_disk_filesystems({p.name: p.read_bytes() for p in Path('/disks').glob('*.img')})",
+    )
+
+
 def start(arguments: list[str]) -> None:
     native = save_session_disk.NATIVE
     originals = save_session_disk.read_disks(native)
@@ -69,6 +81,7 @@ def start(arguments: list[str]) -> None:
         save_session_disk.publish_disks(
             native, originals,
             {drive: data for drive, data in updated.items() if data != initial[drive]},
+            validate=validate_session_disks,
         )
     except (KeyboardInterrupt, OSError, ValueError, subprocess.SubprocessError):
         print(f"Session did not finish saving. Check {SESSION} before restarting.",

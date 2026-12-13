@@ -26,9 +26,11 @@ The emulator and Pico deployment share the checked-in images in
 `src/disks/native/`. The launcher prepares working copies in
 `build/cpm-session/` using this checkout's CP/M, BIOS and AUTORUN. Close open
 files or exit to the CP/M prompt, then press **Ctrl+] in the task terminal**
-and wait for it to finish. A clean stop saves changed images back to
-`src/disks/native/` without replacing Drive A's reserved system tracks. A
-subsequent disk flash uses those saved changes; the launcher does not flash.
+and wait for it to finish. A clean stop checks each changed image with
+`fsck.cpm -n` before saving any of them to `src/disks/native/`. If a check
+fails, the checked-in images stay unchanged. Drive A's reserved system
+tracks are preserved. A subsequent disk flash uses the saved changes; the
+launcher does not flash.
 
 Stop the session before building apps or flashing. If the launcher reports a
 save failure, inspect the working copies before starting another session. To
