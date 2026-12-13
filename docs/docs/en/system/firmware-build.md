@@ -115,7 +115,7 @@ Save and close the SMT project in KiCad first. See the
 Phase 10 combines flash disks, the CP/M loader, and WebSocket terminal.
 The image target also assembles the optimized CCP/BDOS and board BIOS.
 
-Install and configure the prerequisites using [Toolchain](../toolchain.md).
+Install and configure the [firmware build tools](../manual-toolchain.md).
 Use the [task catalog](../agent-skills-and-tasks.md#firmware-and-cpm-system)
 to select the matching build and deployment operation.
 
@@ -170,7 +170,7 @@ inside the container on macOS, or with installed host tools on other platforms.
 
 ### macOS console with picocom
 
-Install a serial terminal using [Toolchain](../toolchain.md#install-the-host-tools).
+Install a serial terminal using [Toolchain](../toolchain.md#install-a-serial-terminal).
 With the phase firmware running (not BOOTSEL), list its serial ports:
 
 ```sh
@@ -204,7 +204,8 @@ or opening another terminal on the same port.
 VS Code automation uses `scripts/pico_build.py` for firmware builds and
 `scripts/pico_flash.py` for firmware, disk, and CP/M updates. The flashing
 script uses `pico_supervisor.py` for serial discovery/control. Full-flash
-provisioning tasks call `picotool` directly. See [Toolchain](../toolchain.md#python-packages-and-usb-console) for setup
+provisioning tasks call `picotool` directly. See
+[USB setup](../manual-toolchain.md#python-packages-and-usb-console)
 and [device selection and diagnostics](#device-selection-and-diagnostics) below.
 
 | Change | Procedure | Replaced data |

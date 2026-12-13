@@ -9,6 +9,9 @@
 Z80-Nexus pairs a Z80 processor with a Raspberry Pi Pico 2 W to run
 CP/M without a ROM chip.
 
+Have a board ready? [Get started](getting-started.md) with the terminal,
+explore the apps on drives A-D, or build your own.
+
 ### Who this project is for
 
 For retro-computing enthusiasts who want to learn how agentic AI can support
@@ -18,8 +21,8 @@ for manufacturing.
 
 ## Start building
 
-Install the software listed in [Toolchain](toolchain.md), including the
-complete Arm compiler, Python, Pico SDK and USB utilities.
+Try [CP/M on a Mac](toolchain.md) without hardware. To build the board
+and its firmware, follow the [manual toolchain setup](manual-toolchain.md).
 
 1. Check the [parts inventory](hardware/inventory.md) and read the
    [breadboard and meter basics](hardware/construction.md#before-you-wire).

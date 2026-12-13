@@ -161,7 +161,7 @@ Neither host model replaces the Pico/physical-board gate.
 
 ## 6. Cross-compile the real Pico firmware
 
-Install the SDK and complete Arm toolchain using [Toolchain](../toolchain.md).
+Install the SDK and complete Arm toolchain using the [manual setup appendix](../manual-toolchain.md).
 Keep the firmware build separate from host tests.
 
 Then configure the separate firmware build:

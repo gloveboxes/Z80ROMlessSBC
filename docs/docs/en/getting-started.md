@@ -1,0 +1,128 @@
+# Getting started
+
+## What you need
+
+- A Windows, macOS or Linux computer with a browser and a USB serial terminal.
+- A 2.4 GHz Wi-Fi network for the Raspberry Pi Pico 2 W's browser terminal.
+  You can also use CP/M over USB without Wi-Fi.
+- A regulated **5 V USB-C supply** for the Z80-Nexus PCB. A USB Power
+  Delivery (PD) charger works at its default 5 V. The board does not
+  negotiate a PD profile. Never supply a higher voltage.
+- A **Micro-USB data cable** for the Pico's serial console, firmware flashing
+  and disk or app updates. A charge-only cable won't work.
+
+## Connect over USB
+
+**Initial configuration must be done over USB from the command line**, not
+in the browser. [Install a serial terminal](toolchain.md#install-a-serial-terminal):
+PuTTY on Windows or picocom on macOS and Linux.
+
+1. Power the PCB via USB-C **before** connecting the Pico's Micro-USB cable.
+   Disconnect Micro-USB first when powering down.
+2. For a blank Pico, follow [full provisioning](system/firmware-build.md#full-provisioning)
+   to install Phase 10 firmware and the CP/M disks.
+3. With the firmware running, list the serial ports and replace the example
+   device below with your Pico's port.
+
+=== "Linux"
+
+    ```sh
+    ls /dev/ttyACM*
+    picocom --quiet --baud 115200 --flow n /dev/ttyACM0
+    ```
+
+=== "macOS"
+
+    ```sh
+    ls /dev/cu.usbmodem*
+    picocom --quiet --baud 115200 --flow n /dev/cu.usbmodem101
+    ```
+
+=== "Windows"
+
+    Find the Pico under **Device Manager > Ports (COM & LPT)**. In PowerShell,
+    replace `COM3` with its port and launch PuTTY:
+
+    ```powershell
+    putty.exe -serial COM3 -sercfg "115200,8,n,1,N"
+    ```
+
+## Configure Wi-Fi, weather and chat
+
+In the serial terminal, press **Ctrl+]**, release both keys, then press **c** to open
+**System configuration**. It opens automatically if Wi-Fi credentials are
+missing. Save any CP/M work first: exiting after Wi-Fi or weather changes
+reboots the board.
+
+1. **Wi-Fi:** Select **1**, then **C**. Enter the 2.4 GHz network name
+   (SSID) and password. Press **Q** to return to the main menu and **Q**
+   again to exit. After reboot, reconnect if needed. Press **Ctrl+]**
+   then **s** to check that the Pico has an IP address.
+2. **OpenWeatherMap (optional):** Reopen setup with **Ctrl+]** then **c**.
+   Select **4**, then **C**. Enter your [OpenWeatherMap API key](https://home.openweathermap.org/api_keys),
+   location (for example, `Sydney,AU`) and units (`metric`, `imperial` or
+   `standard`). Press **Q** to return to the main menu.
+3. **Ollama (optional):** From the main menu, select **3**. Enter the LAN
+   IPv4 address of your [Ollama server](system/io-ports.md#ollama-configuration).
+   It must be reachable from the Pico on port `11434`. Choose an installed
+   model by number, then set the token limit and temperature.
+
+Press **S** to review settings and **Q** at the main menu to exit.
+Passwords and API keys are masked on screen but stored in plaintext on the
+Pico. Close the PuTTY window or exit picocom with **Ctrl+A**, then **Ctrl+X**.
+
+## Reach the CP/M prompt
+
+Open `http://<pico-ip>/` in a browser on the same network and press **Enter**.
+At `A>`, type `C:` to switch drives, then `DIR` to list files.
+Try `CLOCK` to check the weather or `CHAT` to talk to your model.
+To try the editor, run `EDIT NOTES.TXT`, type a line, press `Ctrl-O` to
+save and `Ctrl-Q` to quit.
+
+## Apps by drive
+
+Switch to the indicated drive and type the app name without `.COM`.
+The last column shows startup examples or keys to use inside the app.
+
+| Drive | App | What it does | Try it |
+| --- | --- | --- | --- |
+| A: | `MBASIC` | Microsoft BASIC-80 5.2 (Rev. 5.21) interpreter | Enter `PRINT 2+2`, then `SYSTEM` to exit. |
+| B: | `SUBMIT` | Runs a batch of CP/M commands from a `.SUB` file | `SUBMIT JOB` runs `JOB.SUB`. |
+| C: | `BREAKOUT` | Bounce the ball to clear bricks | Arrows move, `Space` launches, `H` pauses for help, `S` toggles sound. |
+| C: | `CALC` | Calculator with 1024-bit integers, powers and modulus | Try `2^100`, `/help` or `/bye`. |
+| C: | `CHAT` | Chat with models on a [local Ollama server](system/io-ports.md#ollama-configuration) | `CHAT -H` shows setup. In chat, use `/history`, `/reset` or `/quit`. |
+| C: | `CHESS` | Play against the computer | `1`-`3` set difficulty, `Space` selects and moves, `T` suggests a move. |
+| C: | `EDIT` | Nano-inspired text editor | `EDIT NOTES.TXT`. `Ctrl-W` shows help, `Ctrl-F` finds text. |
+| C: | `ENV` | Manage persistent environment variables | `ENV` opens the editor. Try `ENV COUNT=0`, then `ENV COUNT+1` to increment. |
+| C: | `FT` | [Download files over HTTP or HTTPS](system/io-ports.md#http-and-https-file-transfer) | Set `HTTP_BASE_URL` in `ENV`. Use `FT -G` for text or `FT -GB` for binary. |
+| C: | `HANGMAN` | Guess a hidden word | Type letters `A`-`Z`. `Esc` quits. |
+| C: | `MANCALA` | African bean-sowing game | `1`-`6` select a pit, `Space` sows, `U` undoes, `E`/`M`/`H` set difficulty. |
+| C: | `SHEETS` | Spreadsheet with formulas and cell references | `SHEETS COSTS.SHT`. `Ctrl-W` shows help, `Ctrl-O` saves, `Ctrl-Q` quits. |
+| C: | `SNAKE` | Eat red blocks without hitting the walls or yourself | Steer with the arrows. `Esc` quits. |
+| C: | `SOLITAIR` | Solitaire card game | `R` draws, `T` suggests a move, `U` undoes, `N` deals again. |
+| C: | `TETRIS` | Fit falling blocks into complete rows | Up rotates, Down soft-drops, `Space` drops immediately. |
+| C: | `TICTAC` | Tic-tac-toe on a 5 x 5 board. Get four in a row to win. | Arrows move, `Space` places a mark, `T` suggests a move. |
+| D: | `DOCTOR` | Clinic demo that stores patients and visits using the bank 1 ISAM library | `DOCTOR /V` checks tables and relationships before startup. |
+
+## Build and share an app
+
+1. Initialize the submodules and [set up the build tools](system/firmware-build.md#shared-application-disks).
+   Create your app under `Apps/`, for example `Apps/disk-c-apps/MYAPP/`
+   for drive C. Follow a nearby app's `dccmake.txt` for a C project.
+2. Save any emulator session changes and stop the emulator. Run VS Code
+   task **12 - Build CP/M application disks** to update the local disk images.
+3. Run **09 - Run interactive CP/M emulator** and test the app on its drive
+   before deploying. The [interactive emulator](cpm-dcc/interactive.md)
+   requires Apple silicon macOS and Apple Container.
+4. Back up files you want to keep on the board. Follow the
+   [deployment checks](system/firmware-build.md#deployment-task-requirements)
+   and flash only the changed drive to Z80-Nexus (task **07** for C).
+   This replaces the entire drive, not just the app.
+5. Contribute your app and tests to
+   [gloveboxes/z80-cpm-dcc-apps](https://github.com/gloveboxes/z80-cpm-dcc-apps),
+   the repository behind `Apps/`.
+
+For AI-assisted development, use the [project skills](agent-skills-and-tasks.md):
+`z80-cpm-dcc-apps` for C development and testing, `z80-cpm-dcc-apps-sounds`
+for audio, `banked-memory-apps` for bank 1 libraries and `flash-cpm-disks`
+for disk-only updates.

@@ -18,6 +18,7 @@ copyright: >-
 
 nav:
   - Introduction: en/index.md
+  - Getting started: en/getting-started.md
   - Toolchain: en/toolchain.md
   - Agent skills and VS Code tasks: en/agent-skills-and-tasks.md
   - Related projects: en/related-projects.md
@@ -80,6 +81,7 @@ nav:
       - Datasheets: en/reference/datasheets.md
       - Source index: en/reference/source-index.md
   - Building these docs: en/development/building-docs.md
+  - "Appendix: Manual toolchain setup": en/manual-toolchain.md
 
 plugins:
   - search
