@@ -146,9 +146,10 @@ waits for the sound to finish or stops a repeating sound after 1.2 seconds.
    [deployment checks](system/firmware-build.md#deployment-task-requirements)
    and flash only the changed drive to Z80-Nexus (task **07** for C).
    This replaces the entire drive, not just the app.
-5. Commit your app and tests inside `Apps/` and contribute them to
-   [gloveboxes/z80-cpm-dcc-apps](https://github.com/gloveboxes/z80-cpm-dcc-apps),
-   then record the updated submodule commit in this repository.
+5. Commit and push your app and tests inside `Apps/`, then create a pull
+   request against
+   [gloveboxes/z80-cpm-dcc-apps](https://github.com/gloveboxes/z80-cpm-dcc-apps).
+   After it is merged, record the updated submodule commit in this repository.
 
 For AI-assisted development, use the [project skills](agent-skills-and-tasks.md):
 `z80-cpm-dcc-apps` for C development and testing, `z80-cpm-dcc-apps-sounds`
