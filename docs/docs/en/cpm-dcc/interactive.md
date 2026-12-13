@@ -22,19 +22,26 @@ Task 09 calls the same command. The launcher refreshes the session disks and
 rebuilds the emulator I/O adapter from this checkout before starting CP/M.
 No separate refresh task is needed.
 
-Preparation generates disks in `build/cpm-session/` from `src/disks/native/`
-and this checkout's CP/M and BIOS. Drive A's system records
-and AUTORUN are updated; all other application files are preserved. It replaces
-the session disks: stop the emulator first and save any changes you want to keep with
-`python3 src/disks/save_session_disk.py D`, substituting A–D.
+The emulator and Pico deployment share the checked-in images in
+`src/disks/native/`. The launcher prepares working copies in
+`build/cpm-session/` using this checkout's CP/M, BIOS and AUTORUN. Close open
+files or exit to the CP/M prompt, then press **Ctrl+] in the task terminal**
+and wait for it to finish. A clean stop saves changed images back to
+`src/disks/native/` without replacing Drive A's reserved system tracks. A
+subsequent disk flash uses those saved changes; the launcher does not flash.
+
+Stop the session before building apps or flashing. If the launcher reports a
+save failure, inspect the working copies before starting another session. To
+recover a drive after the emulator has stopped, use
+`python3 src/disks/save_session_disk.py D`, substituting A–D. This replaces
+that drive's files with the session copy; review any conflicting changes first.
 
 Rebuild the apps in `src/disks/native/` with
 `python3 Apps/build-cpm-app-disks.py -d src/disks/native`, then refresh the
 session to use them. See
 [shared application disks](../system/firmware-build.md#shared-application-disks).
 
-Open <http://127.0.0.1:8080/> for the browser terminal. Press Ctrl+] in the
-terminal to stop the container and audio client. Ctrl+C goes to CP/M,
+Open <http://127.0.0.1:8080/> for the browser terminal. Ctrl+C goes to CP/M,
 so MBASIC can use it to interrupt a BASIC program.
 
 ## Debug a DCC application

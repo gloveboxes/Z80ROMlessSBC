@@ -13,8 +13,7 @@ slots and the host emulator use.
 
 Both `FT.COM` copies use [HTTP shared-service group 0x70](../../docs/docs/en/system/io-ports.md#http-and-https-file-transfer).
 Rebuild and validate the assembly client with
-[`test_http_ft.py`](../cpm/test_http_ft.py), then replace only `FT.COM` on B/C
-session images and save them with `save_session_disk.py`.
+[`test_http_ft.py`](../cpm/test_http_ft.py), then replace only `FT.COM` on B/C.
 
 The CP/M files originate from the Altair 8800 disk archive at
 <https://github.com/companje/Altair8800/tree/master/data>; its license is in
@@ -31,7 +30,10 @@ python3 Apps/build-cpm-app-disks.py -d src/disks/native  # macOS or Linux
 py -3 Apps/build-cpm-app-disks.py -d src/disks/native     # Windows
 ```
 
-In VS Code, choose **Tasks: Run Task → Build CP/M application disks**.
+In VS Code, run the default build task, **12 - Build CP/M application disks**,
+then choose A–D or all drives. On the command line, append `--drive C` (for
+example) to update just one image. The build includes shared apps; flash
+separately to deploy.
 
 The script builds C, assembly and BASIC apps in a temporary workspace.
 `disk-all-apps` installs on all four drives, and `disk-a-apps` through
@@ -91,11 +93,9 @@ format, and boot-time recovery bypass.
 
 ## Keeping the checked-in images current
 
-Interactive emulator sessions write to `build/cpm-session/drive_*.img`, which
-the container launcher regenerates from `native/`. After the session ends, run
-`python3 src/disks/save_session_disk.py D` (or `A`, `B`, `C`) to store the
-modified image in `native/`, then commit it. Drive A keeps only its file
-changes, because its system tracks are rebuilt.
+A clean emulator stop saves changed working images back to `native/`, the
+source for Pico deployment. See [interactive CP/M](../../docs/docs/en/cpm-dcc/interactive.md)
+for the stop and recovery workflow.
 
 ## Selective flashing without backups
 

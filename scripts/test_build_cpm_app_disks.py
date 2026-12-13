@@ -39,6 +39,14 @@ class DiscoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Duplicate application destination: B:FOO.COM'):
             builder.discover(self.root)
 
+    def test_selected_drive_includes_shared_apps_and_ignores_other_folders(self):
+        (self.root / 'disk-all-apps' / 'SHARED.ASM').touch()
+        (self.root / 'disk-c-apps' / 'LOCAL.BAS').touch()
+        (self.root / 'disk-b-apps' / 'SHARED.ASM').touch()
+        jobs = builder.discover(self.root, drives='C')
+        self.assertEqual({(job.output, job.targets) for job in jobs},
+                         {('SHARED.COM', 'C'), ('LOCAL.BAS', 'C')})
+
     def test_unsafe_build_directory_rejected(self):
         app = self.root / 'disk-a-apps'
         config = app / 'dccmake.txt'

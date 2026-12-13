@@ -79,13 +79,12 @@ as prerequisites.
 
 | Task | Effect |
 | --- | --- |
-| **09 - Run interactive CP/M emulator** | Automatically refresh the session disks, rebuild the live emulator adapter and start the CP/M browser/console emulator with audio. Save wanted disk-session changes before starting. |
+| **09 - Run interactive CP/M emulator** | Start CP/M from the checked-in images with a browser terminal and audio. Stop with Ctrl+] to save disk changes back for Pico deployment. |
 | **11 - Test CP/M system and banked memory in emulator** | Run CP/M boot, banked-memory/BANKSDK, emulator and FT-transfer regressions; does not change Pico or session disks. |
-| **12 - Build CP/M application disks** | Build applications from `Apps/` and update their files on the four `src/disks/native/` images. |
+| **12 - Build CP/M application disks** (default build) | Choose A–D or all drives. Build the selected drives' apps and shared apps, then validate and update the corresponding checked-in native images. Flash separately to deploy. |
 
-Stop the emulator and save wanted session edits before refresh/start operations
-replace `build/cpm-session/`. Disk and full-provisioning tasks use the native
-images in `src/disks/native/`.
+Stop the emulator before building apps or flashing disks. See
+[interactive CP/M](cpm-dcc/interactive.md) for saving and recovery.
 
 ### Separate Stage 11 Pico boards
 

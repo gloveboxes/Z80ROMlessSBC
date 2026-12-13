@@ -179,7 +179,7 @@
 		},
 		{
 			"label": "09 - Run interactive CP/M emulator",
-			"detail": "Automatically refresh session disks from src/disks/native, rebuild the live emulator adapter, then start CP/M. Save session changes first.",
+			"detail": "Start CP/M from the checked-in disk images. Close files in CP/M and press Ctrl+] in the task terminal to stop and save disk changes back for Pico deployment.",
 			"type": "shell",
 			"command": "python3 scripts/z80_container.py start",
 			"options": {
@@ -212,13 +212,13 @@
 		},
 		{
 			"label": "12 - Build CP/M application disks",
-			"detail": "Build apps from the Apps submodule and update their files on the four src/disks/native images. Stop the emulator and save wanted session edits first.",
+			"detail": "Choose one drive or all drives. Build apps, including shared apps, and update the selected checked-in images after validation. Stop the emulator and save wanted session edits first. Does not access the Pico.",
 			"type": "process",
 			"command": "python3",
-			"args": ["${workspaceFolder}/Apps/build-cpm-app-disks.py", "-d", "${workspaceFolder}/src/disks/native"],
+			"args": ["${workspaceFolder}/Apps/build-cpm-app-disks.py", "-d", "${workspaceFolder}/src/disks/native", "--drive", "${input:cpmAppDrive}"],
 			"windows": {
 				"command": "py",
-				"args": ["-3", "${workspaceFolder}/Apps/build-cpm-app-disks.py", "-d", "${workspaceFolder}/src/disks/native"]
+				"args": ["-3", "${workspaceFolder}/Apps/build-cpm-app-disks.py", "-d", "${workspaceFolder}/src/disks/native", "--drive", "${input:cpmAppDrive}"]
 			},
 			"options": {
 				"cwd": "${workspaceFolder}"
@@ -336,6 +336,12 @@
 		}
 	],
 	"inputs": [
+		{
+			"id": "cpmAppDrive",
+			"type": "pickString",
+			"description": "Select which checked-in CP/M disk images to update (no Pico access)",
+			"options": ["A", "B", "C", "D", {"label": "All drives (A-D)", "value": "ALL"}]
+		},
 		{
 			"id": "picoStage11IspSafety",
 			"type": "pickString",

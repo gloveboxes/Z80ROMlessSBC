@@ -14,6 +14,9 @@ import tempfile
 import z80_host_fixtures
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from src.disks import save_session_disk
+
 CONTAINER = ROOT / "external/z80-cpm-container"
 SESSION = ROOT / "build/cpm-session"
 IMAGE = "z80-cpm:local"
@@ -51,6 +54,26 @@ def prepare() -> None:
         "/workspace/src/cpm/build_images.py", "--output-dir", "/output",
     )
     shutil.copyfile(SESSION / DISKS[0][0], SESSION / DISKS[0][1])
+
+
+def start(arguments: list[str]) -> None:
+    native = save_session_disk.NATIVE
+    originals = save_session_disk.read_disks(native)
+    prepare()
+    initial = save_session_disk.read_disks(SESSION)
+    try:
+        command(sys.executable, str(CONTAINER / "docker/start.py"),
+                "--skip-build", *arguments, "--disk-dir", str(SESSION),
+                "--sbc-root", str(ROOT))
+        updated = save_session_disk.read_disks(SESSION)
+        save_session_disk.publish_disks(
+            native, originals,
+            {drive: data for drive, data in updated.items() if data != initial[drive]},
+        )
+    except (KeyboardInterrupt, OSError, ValueError, subprocess.SubprocessError):
+        print(f"Session did not finish saving. Check {SESSION} before restarting.",
+              file=sys.stderr)
+        raise
 
 
 def test_image_tag() -> str:
@@ -218,15 +241,21 @@ def main() -> None:
     parser.add_argument("arguments", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     require_container()
-    if args.action == "prepare":
-        if args.arguments:
+    if args.action in ("prepare", "start"):
+        import fcntl
+
+        if args.action == "prepare" and args.arguments:
             parser.error("prepare takes no arguments")
-        prepare()
-    elif args.action == "start":
-        prepare()
-        command(sys.executable, str(CONTAINER / "docker/start.py"),
-                "--skip-build", "--disk-dir", str(SESSION),
-                "--sbc-root", str(ROOT), *args.arguments)
+        SESSION.mkdir(parents=True, exist_ok=True)
+        with (SESSION / ".lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                parser.exit(1, "The CP/M emulator session is already in use.\n")
+            if args.action == "prepare":
+                prepare()
+            else:
+                start(args.arguments)
     elif args.action == "test":
         run_tests(args.arguments)
     elif args.action == "images":
