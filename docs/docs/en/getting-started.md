@@ -100,9 +100,19 @@ The last column shows startup examples or keys to use inside the app.
 | C: | `SHEETS` | Spreadsheet with formulas and cell references | `SHEETS COSTS.SHT`. `Ctrl-W` shows help, `Ctrl-O` saves, `Ctrl-Q` quits. |
 | C: | `SNAKE` | Eat red blocks without hitting the walls or yourself | Steer with the arrows. `Esc` quits. |
 | C: | `SOLITAIR` | Solitaire card game | `R` draws, `T` suggests a move, `U` undoes, `N` deals again. |
+| C: | `SOUND` | Run the speaker demo or play a preset | `SOUND HELP` shows options. `SOUND LIST` lists presets 1-63. Try `SOUND P=20`. |
 | C: | `TETRIS` | Fit falling blocks into complete rows | Up rotates, Down soft-drops, `Space` drops immediately. |
 | C: | `TICTAC` | Tic-tac-toe on a 5 x 5 board. Get four in a row to win. | Arrows move, `Space` places a mark, `T` suggests a move. |
 | D: | `DOCTOR` | Clinic demo that stores patients and visits using the bank 1 ISAM library | `DOCTOR /V` checks tables and relationships before startup. |
+
+`SOUND P=<number>` plays in the background by default (`W=0` or `W=FALSE`).
+Engine (4), heartbeat (6), low health (39) and time warning (40) **repeat
+indefinitely** until another sound replaces them or you stop playback.
+
+To limit playback, use `D=<milliseconds>` (1-65535). For example,
+`SOUND P=4 D=3000` plays the engine for up to three seconds. `D` waits
+until the sound ends or the limit expires. Without `D`, `W=1` or `W=TRUE`
+waits for the sound to finish or stops a repeating sound after 1.2 seconds.
 
 ## Build and share an app
 
