@@ -40,7 +40,9 @@ every firmware excerpt before starting. Use the
 The Pico feeds the Z80 instructions that make it write and verify its own
 boot image in SRAM. After verification, the Z80 is reset and starts executing
 that image from RAM. The Pico never drives the memory address bus or writes
-SRAM directly.
+SRAM directly. Keeping the Pico out of the memory path avoids added bus
+loading and contention, which is one reason the 20 MHz-rated Z80 can operate
+successfully at 26 MHz on the PCB.
 
 See the [loader sequence](hardware/address-interface.md#loader-sequence) for
 the protocol and timing, and [Phase 6](implementation/phase-6-sram.md) for
