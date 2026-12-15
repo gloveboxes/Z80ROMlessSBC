@@ -90,6 +90,28 @@ class DockerLauncherTest(unittest.TestCase):
         self.assertEqual(invocation[-3:],
                          ("/apps/install-cpm-apps.py", "/build", "--worker"))
 
+    def test_app_install_stages_and_publishes_disk_around_worker(self):
+        installer = launcher.ROOT / "Apps/install-cpm-apps.py"
+        spec = importlib.util.spec_from_file_location("test_app_installer", installer)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workspace = root / "workspace"
+            workspace.mkdir()
+            destination = root / "drive.img"
+            original = bytes(524288)
+            destination.write_bytes(original)
+
+            def worker(path):
+                staged = path / "images/C.img"
+                self.assertEqual(staged.read_bytes(), original)
+                self.assertEqual(destination.read_bytes(), original)
+                staged.write_bytes(b"X" + original[1:])
+
+            module.build_disks(workspace, [destination], "C", worker=worker)
+            self.assertEqual(destination.read_bytes(), b"X" + original[1:])
+
     def test_dockerfile_uses_submodule_sources_without_apple_cli(self):
         dockerfile = launcher.DOCKERFILE.read_text()
         self.assertIn("COPY external/z80-cpm-container/sbc/ sbc/", dockerfile)

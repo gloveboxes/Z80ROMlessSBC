@@ -323,7 +323,7 @@ that locks core 0 out extends the transfer's deadline by the time lost. No devic
 runs when sound is unused; a missing speaker does not prevent CP/M or OLED use.
 
 Build the Phase 10 target, then use the normal authorized firmware and disk
-deployment procedures. `B:SOUND` exercises all primitives, 63 presets and
+deployment procedures. `C:SOUND` exercises all primitives, 63 presets and
 feedback through the same SDK used in the emulator. **Ctrl-] s** reports
 speaker fault, transfer and dropped-command counts. A bus failure, protocol
 mismatch or stalled bridge disables sound with an explicit diagnostic; restart

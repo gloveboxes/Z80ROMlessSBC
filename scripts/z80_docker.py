@@ -528,13 +528,20 @@ def build_apps(arguments: list[str]) -> None:
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
+    installer_spec = importlib.util.spec_from_file_location("z80_docker_installer", installer)
+    if installer_spec is None or installer_spec.loader is None:
+        raise RuntimeError(f"Cannot load application installer: {installer}")
+    installer_module = importlib.util.module_from_spec(installer_spec)
+    installer_spec.loader.exec_module(installer_module)
     real_run = subprocess.run
 
     def docker_run(args, *run_args, **run_options):
         values = list(args)
         if len(values) >= 3 and Path(values[1]).resolve() == installer.resolve():
             workspace = Path(values[2]).resolve(strict=True)
-            install_apps_in_docker(workspace)
+            drives = "".join(sorted(path.name for path in (workspace / "files").iterdir()))
+            installer_module.build_disks(workspace, [Path(path) for path in values[3:]],
+                                         drives, worker=install_apps_in_docker)
             return subprocess.CompletedProcess(values, 0)
         return real_run(args, *run_args, **run_options)
 
