@@ -11,10 +11,10 @@ Firmware targets the breadboard circuit. Match firmware to the installed
 hardware; early walking-output diagnostics require their specified population.
 
 SDK startup uses a 144 MHz system clock and independent 48 MHz USB clock.
-Phase 9 runs at 120 MHz Pico / 20 MHz Z80. Phase 10 has 120/20 MHz and
-156/26 MHz targets; both use six PIO ticks per Z80 cycle. The 26 MHz target
-exceeds the RP2350's 150 MHz system-clock rating and the Z84C0020PEC's
-20 MHz rating. See [frequency qualification](../implementation/frequency-qualification.md).
+Phase 9 runs at 120 MHz Pico / 20 MHz Z80. Phase 10 also offers two
+[overclock targets](#phase-10-pio-banking). Both exceed the RP2350's
+150 MHz and Z84C0020PEC's 20 MHz ratings. See
+[frequency qualification](../implementation/frequency-qualification.md).
 
 Phases 9 and 10 generate the Z80 clock and complete every I/O cycle in PIO.
 Without PIO resources, CP/M start fails closed. Without verified bank
@@ -42,6 +42,7 @@ installed circuit. Phase 0 is a checklist with no firmware target.
 | 9 automatic loader | `src/stage09_flash_storage/` | `z80_stage09_cpm_loader` |
 | 10, 20 MHz | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal` |
 | 10, 26 MHz | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_26mhz` |
+| 10, 30 MHz SMT | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_30mhz` |
 
 Build the target in the table for your phase. Its UF2 is written to
 `build/src/<source-directory-name>/<target>.uf2`; for example, Phase 3 uses
@@ -243,25 +244,29 @@ full provisioning replaces them.
 
 ### Phase 10 PIO banking
 
-The Phase 10 targets use one PIO banking path and differ only in run clock:
+All Phase 10 targets use the same PIO banking protocol.
 
 | Target | Pico `clk_sys` | Z80 CLK | Nominal HIGH/LOW |
 | --- | ---: | ---: | ---: |
 | `z80_stage10_websocket_terminal` | 120 MHz | 20 MHz | 25 ns |
 | `z80_stage10_websocket_terminal_26mhz` | 156 MHz | 26 MHz | 19.23 ns |
+| `z80_stage10_websocket_terminal_30mhz` | 240 MHz | 30 MHz | 16.67 ns |
 
-Both firmware-only tasks preserve the CP/M boot package, disks and ENV. Build
-both without flashing:
+The experimental SMT target uses a 1440 MHz PLL divided by 3 and 2.
+PIO0 generates four ticks HIGH and four LOW. PIO1 divides the system clock
+by two to retain 120 MHz I/O timing. The flash clock and the CYW43 PIO state
+machine each run at 60 MHz. USB uses its independent 48 MHz clock.
+
+Build all three firmware images without flashing.
 
 ```sh
 cmake -S . -B build -G Ninja -DPICO_BOARD=pico2_w
 cmake --build build --target z80_stage10_websocket_terminal \
-  z80_stage10_websocket_terminal_26mhz -j
+  z80_stage10_websocket_terminal_26mhz z80_stage10_websocket_terminal_30mhz -j
 ```
 
 Phases 9 and 10 link `z80_runtime_pio`; there is no PWM or software-trap
-build option for them. The 26 MHz target needs receive-pin timing and
-functional qualification on each PCB.
+build option for them. Qualify clock and bus timing on each PCB.
 
 See the [board verification notes](../hardware/address-interface.md#board-verification-and-recovery).
 

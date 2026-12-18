@@ -7,7 +7,10 @@
 #include "pico/util/queue.h"
 #include "hardware/flash.h"
 
-#if defined(Z80_STAGE10_26MHZ)
+#if defined(Z80_STAGE10_30MHZ)
+#define EXPECTED_RUN_CLOCK_HZ 30000000u
+#define EXPECTED_SYSTEM_CLOCK_HZ 240000000u
+#elif defined(Z80_STAGE10_26MHZ)
 #define EXPECTED_RUN_CLOCK_HZ 26000000u
 #define EXPECTED_SYSTEM_CLOCK_HZ 156000000u
 #else
@@ -396,7 +399,9 @@ uint32_t clock_get_hz(uint clock) {
   return EXPECTED_SYSTEM_CLOCK_HZ;
 }
 void set_sys_clock_pll(uint32_t vco, uint d1, uint d2) {
-  assert(vco == EXPECTED_SYSTEM_CLOCK_HZ * 10u && d1 == 5 && d2 == 2);
+  assert(vco >= 750000000u && vco <= 1600000000u && vco % 12000000u == 0);
+  assert(d1 >= d2 && d1 <= 7 && d2 >= 1);
+  assert(vco == EXPECTED_SYSTEM_CLOCK_HZ * d1 * d2);
 }
 bool z80_io_trap_enable(z80_io_read_handler_t read_handler,
                         z80_io_write_handler_t write_handler, void *context) {

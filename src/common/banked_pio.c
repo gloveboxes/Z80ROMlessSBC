@@ -43,6 +43,9 @@ static PIO const clock_engine = pio0;
 static PIO const io_engine = pio1;
 static int clock_sm = -1;
 static uint clock_offset, io_offset;
+static uint32_t engine_system_hz;
+_Static_assert(banked_clock_offset_clock_end == banked_clock_30_offset_clock_end,
+               "both clock loops must resume at the CPU hold check");
 static volatile bool allocated, io_active, clock_running;
 static uint64_t pending_since;
 static uint32_t polled_progress;
@@ -106,11 +109,18 @@ void __not_in_flash_func(z80_banked_pio_clock_resume)(void) {
   restore_interrupts(interrupts);
 }
 
+static uint32_t run_clock_hz(uint32_t system_hz) {
+  switch (system_hz) {
+    case 120000000u: return 20000000u;
+    case 156000000u: return 26000000u;
+    case 240000000u: return 30000000u;
+    default: return 0;
+  }
+}
+
 bool z80_banked_pio_clock_start(uint32_t hz) {
   uint32_t system_hz = clock_get_hz(clk_sys);
-  if (!allocated ||
-      !((hz == 20000000u && system_hz == 120000000u) ||
-        (hz == 26000000u && system_hz == 156000000u)))
+  if (!allocated || system_hz != engine_system_hz || hz != run_clock_hz(system_hz))
     return false;
   z80_clock_prepare_stepping();
   busy_wait_us_32(1);
@@ -265,14 +275,16 @@ static bool block_free(PIO pio) {
 }
 
 static bool allocate_engine(void) {
-  if (allocated)
-    return true;
-  /* The clock owns PIO0 IRQ flags 1..2 (the status OLED's I2C uses none) and
-   * the engine fills PIO1's instruction store, so PIO1 is not shared. */
   uint32_t system_hz = clock_get_hz(clk_sys);
-  if ((system_hz != 120000000u && system_hz != 156000000u) ||
+  if (allocated)
+    return system_hz == engine_system_hz;
+  /* The loop and I/O divider are fixed for this boot, including bus grants. */
+  bool fast = system_hz == 240000000u;
+  const struct pio_program *clock_program =
+      fast ? &banked_clock_30_program : &banked_clock_program;
+  if (!run_clock_hz(system_hz) ||
       !block_free(io_engine) ||
-      !pio_can_add_program(clock_engine, &banked_clock_program) ||
+      !pio_can_add_program(clock_engine, clock_program) ||
       !pio_can_add_program(io_engine, &banked_io_program) ||
       irq_get_exclusive_handler(PIO1_IRQ_0) != NULL ||
       irq_has_shared_handler(PIO1_IRQ_0))
@@ -283,10 +295,11 @@ static bool allocate_engine(void) {
   pio_sm_claim(io_engine, IO_SM);
   z80_clock_prepare_stepping();
   engine.cycle_counter = z80_cycle_counter_enable();
-  clock_offset = pio_add_program(clock_engine, &banked_clock_program);
+  clock_offset = pio_add_program(clock_engine, clock_program);
   io_offset = pio_add_program(io_engine, &banked_io_program);
-  pio_sm_config clock_config =
-      banked_clock_program_get_default_config(clock_offset);
+  pio_sm_config clock_config = fast
+      ? banked_clock_30_program_get_default_config(clock_offset)
+      : banked_clock_program_get_default_config(clock_offset);
   sm_config_set_set_pins(&clock_config, PIN_CLK, 1);
   sm_config_set_clkdiv(&clock_config, 1.0f);
   pio_sm_init(clock_engine, (uint)clock_sm,
@@ -295,6 +308,7 @@ static bool allocate_engine(void) {
   clock_engine->irq_force = 1u << CPU_HOLD_IRQ;
   irq_set_exclusive_handler(PIO1_IRQ_0, io_irq_handler);
   irq_set_enabled(PIO1_IRQ_0, true);
+  engine_system_hz = system_hz;
   allocated = true;
   return true;
 }
@@ -319,6 +333,7 @@ bool z80_banked_pio_rearm(uint8_t (*read_handler)(uint8_t port, void *context),
   sio_controls(bank);
   busy_wait_us_32(1);
   pio_sm_config config = banked_io_program_get_default_config(io_offset);
+  sm_config_set_clkdiv(&config, engine_system_hz == 240000000u ? 2.0f : 1.0f);
   sm_config_set_in_pins(&config, PIN_DATA_0);
   sm_config_set_out_pins(&config, PIN_MEMORY_BANK, 10);
   sm_config_set_set_pins(&config, PIN_DATA_UP_OE_N, 2);

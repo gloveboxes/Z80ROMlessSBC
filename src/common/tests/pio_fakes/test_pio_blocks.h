@@ -58,7 +58,9 @@ void irq_set_enabled(uint irq, bool enable) {
   io_irq_enabled = enable;
 }
 bool pio_can_add_program(PIO pio, const struct pio_program *program) {
-  assert(program == (pio == pio0 ? &banked_clock_program : &banked_io_program));
+  const struct pio_program *clock = clock_get_hz(clk_sys) == 240000000u
+      ? &banked_clock_30_program : &banked_clock_program;
+  assert(program == (pio == pio0 ? clock : &banked_io_program));
   assert(program->length <= 32);
   return block(pio)->space;
 }

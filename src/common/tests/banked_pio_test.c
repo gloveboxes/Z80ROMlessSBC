@@ -8,7 +8,7 @@
 #include "pio_fakes/test_pio_blocks.h"
 
 static bool levels[32], outputs[32];
-static uint32_t system_hz = 120000000;
+static uint32_t system_hz = 120000000, requested_hz = 20000000;
 static uint64_t now;
 static bool bank_available = true;
 static bool interrupts_disabled;
@@ -83,9 +83,10 @@ static void test_allocation(void) {
   blocks[1].space = false;
   assert(!rearm() && !allocated);
   blocks[1].space = true;
+  uint32_t boot_hz = system_hz;
   system_hz = 144000000;
   assert(!rearm() && !allocated);
-  system_hz = 120000000;
+  system_hz = boot_hz;
   blocks[0].space = false; /* no room beside the OLED I2C program */
   assert(!rearm() && !allocated);
   blocks[0].space = true;
@@ -133,18 +134,23 @@ static void test_configuration(void) {
          ((1u << PIN_DATA_UP_OE_N) | (1u << PIN_DATA_DOWN_OE_N) | (1u << PIN_MEMORY_BANK)));
   assert((blocks[1].dirs & (control | 0xFFu << PIN_DATA_0)) == control);
   assert(io_inits == 11 + 12); /* GP6, GP7, GP9, D0-D7, then also GP8 */
-  assert(!z80_banked_pio_clock_start(19000000));
-  assert(!z80_banked_pio_clock_start(26000000));
-  assert(z80_banked_pio_clock_start(20000000) && clock_running);
+  assert(clock->divider == 1.0f);
+  assert(io->divider == (requested_hz == 30000000u ? 2.0f : 1.0f));
+  const uint32_t rates[] = {19000000, 20000000, 26000000, 30000000};
+  for (unsigned i = 0; i < sizeof rates / sizeof rates[0]; ++i)
+    if (rates[i] != requested_hz)
+      assert(!z80_banked_pio_clock_start(rates[i]));
+  assert(z80_banked_pio_clock_start(requested_hz) && clock_running);
   assert(!pio_interrupt_get(pio0, CPU_HOLD_IRQ));
   assert(io_bank0_hw->io[PIN_CLK].ctrl == GPIO_FUNC_PIO0);
   z80_banked_pio_clock_stop();
-  system_hz = 156000000;
+  uint32_t boot_hz = system_hz;
+  system_hz = boot_hz == 240000000 ? 120000000 : 240000000;
+  assert(!rearm());
+  assert(!z80_banked_pio_clock_start(system_hz == 120000000 ? 20000000 : 30000000));
+  system_hz = boot_hz;
   assert(rearm());
-  assert(!z80_banked_pio_clock_start(20000000));
-  assert(z80_banked_pio_clock_start(26000000) && clock_running);
-  system_hz = 120000000;
-  assert(z80_banked_pio_clock_start(20000000) && clock_running);
+  assert(z80_banked_pio_clock_start(requested_hz) && clock_running);
 }
 
 static void test_service_order(void) {
@@ -277,7 +283,16 @@ static void test_deferred_read(void) {
   z80_banked_pio_disable();
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "30") == 0) {
+    system_hz = 240000000;
+    requested_hz = 30000000;
+  } else if (argc == 2 && strcmp(argv[1], "26") == 0) {
+    system_hz = 156000000;
+    requested_hz = 26000000;
+  } else {
+    assert(argc == 1);
+  }
   memset(levels, 1, sizeof(levels));
   levels[PIN_IO_RELEASE] = levels[PIN_MEMORY_BANK] = levels[PIN_CLK] = false;
   for (uint pin = 0; pin < 32; ++pin) io_bank0_hw->io[pin].ctrl = GPIO_FUNC_SIO;

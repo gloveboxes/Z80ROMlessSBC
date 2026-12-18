@@ -62,6 +62,7 @@ as prerequisites.
 | **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Build the PCB 26 MHz firmware and replace firmware only; preserves CP/M, disks, journal and ENV. |
 | **02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)** | Build the PCB 26 MHz target and replace all 4 MiB, including firmware, CP/M, drives A-D and ENV. |
 | **03 - Build and flash Pico - CP/M system and Drive A** | Replace the matching boot package and Drive A; preserves firmware, B-D, journal and ENV. |
+| **05 - Build and flash Pico - Phase 10 30 MHz firmware (SMT)** | Experimental 240 MHz Pico / 30 MHz Z80 firmware only. Preserves CP/M, disks, journal and ENV. |
 | **16 - Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Build the Breadboard 20 MHz firmware and replace firmware only; preserves CP/M, disks, journal and ENV. |
 | **17 - Build and flash Pico - Phase 10 20 MHz firmware and disks (Breadboard)** | Build the Breadboard 20 MHz target and replace all 4 MiB, including firmware, CP/M, drives A-D and ENV. |
 

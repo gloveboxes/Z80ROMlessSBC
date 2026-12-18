@@ -6,6 +6,7 @@
 	(IS62C1024AL-35QLI, SOP-32 SRAM fitted to the partial-SMT PCB)
 - [SN74HCT32 quad OR datasheet](https://www.ti.com/lit/ds/symlink/sn74hct32.pdf)
 	([searchable text](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/datasheets/SN74HCT32.txt))
+- [SN74AHCT32DR quad OR datasheet for the SMT board](https://www.ti.com/lit/ds/symlink/sn74ahct32.pdf)
 - [SN74AHCT244 datasheet](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/datasheets/SN74AHCT244.pdf)
 - [SN74AHCT245 datasheet](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/datasheets/SN74AHCT245.pdf)
 - [SN74LVC245A datasheet](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/datasheets/SN74LVC245A.pdf)

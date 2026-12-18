@@ -36,7 +36,10 @@ if(PIOASM)
   target_compile_features(banked_pio_test PRIVATE c_std_11)
   target_compile_options(banked_pio_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
   add_test(NAME banked_pio_driver COMMAND banked_pio_test)
-  set_tests_properties(banked_pio_driver PROPERTIES TIMEOUT 5)
+  add_test(NAME banked_pio_driver_26mhz COMMAND banked_pio_test 26)
+  add_test(NAME banked_pio_driver_30mhz COMMAND banked_pio_test 30)
+  set_tests_properties(banked_pio_driver banked_pio_driver_26mhz
+    banked_pio_driver_30mhz PROPERTIES TIMEOUT 5)
   add_executable(banked_pio_integration_test banked_pio_integration_test.c
     "${banked_pio_generated_dir}/banked_io.pio.h")
   target_include_directories(banked_pio_integration_test PRIVATE
@@ -51,7 +54,11 @@ if(PIOASM)
   add_test(NAME banked_pio_instruction_cycles COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/banked_pio_cycles_test.py"
     --program "${banked_pio_generated_dir}/banked_io.pio.h")
-  set_tests_properties(banked_pio_instruction_cycles PROPERTIES TIMEOUT 120)
+  add_test(NAME banked_pio_instruction_cycles_30mhz COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/banked_pio_cycles_test.py"
+    --program "${banked_pio_generated_dir}/banked_io.pio.h" --smt)
+  set_tests_properties(banked_pio_instruction_cycles
+    banked_pio_instruction_cycles_30mhz PROPERTIES TIMEOUT 120)
 else()
   message(STATUS "Set PIOASM to enable the assembled PIO regressions")
 endif()
@@ -319,7 +326,8 @@ target_compile_options(usb_console_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME usb_core1_console COMMAND usb_console_test)
 set_tests_properties(usb_core1_console PROPERTIES TIMEOUT 5)
 foreach(stage09_test_target IN ITEMS
-    stage09_test stage09_autoboot_test stage10_test stage10_26mhz_test)
+    stage09_test stage09_autoboot_test stage10_test stage10_26mhz_test
+    stage10_30mhz_test)
   add_executable(${stage09_test_target} stage09_test.c ../terminal_queue.c
     ../../stage09_flash_storage/ansi_input.c "${diagnostic_header}")
   target_include_directories(${stage09_test_target} PRIVATE fakes ../include
@@ -334,11 +342,13 @@ endforeach()
 target_compile_definitions(stage09_autoboot_test PRIVATE Z80_STAGE09_AUTOBOOT=1)
 target_compile_definitions(stage10_test PRIVATE
   Z80_STAGE09_AUTOBOOT=1 Z80_STAGE10_NETWORK=1)
-target_compile_definitions(stage10_26mhz_test PRIVATE
-  Z80_STAGE09_AUTOBOOT=1 Z80_STAGE10_NETWORK=1 Z80_STAGE10_26MHZ=1
-  Z80_BANKED_PIO=1)
+foreach(rate IN ITEMS 26 30)
+  target_compile_definitions(stage10_${rate}mhz_test PRIVATE
+    Z80_STAGE09_AUTOBOOT=1 Z80_STAGE10_NETWORK=1 Z80_STAGE10_${rate}MHZ=1
+    Z80_BANKED_PIO=1)
+  add_test(NAME stage10_${rate}mhz_clock_selection COMMAND stage10_${rate}mhz_test)
+endforeach()
 add_test(NAME stage10_autoboot_and_routing COMMAND stage10_test)
-add_test(NAME stage10_26mhz_clock_selection COMMAND stage10_26mhz_test)
 add_test(NAME stage09_usb_cpm COMMAND stage09_test)
 add_test(NAME stage09_autoboot_cpm COMMAND stage09_autoboot_test)
 set_tests_properties(stage09_usb_cpm stage09_autoboot_cpm PROPERTIES TIMEOUT 5)

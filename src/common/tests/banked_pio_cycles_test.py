@@ -114,6 +114,8 @@ class StateMachine:
 
 
 class Model:
+    half_ticks: int
+    io_divider: int
     clock_words: list[int]
     io_words: list[int]
     clock_layout: dict[str, int]
@@ -122,6 +124,7 @@ class Model:
     def __init__(self, latency: int = 0, io_first: bool = False, z80_delay: int = 3):
         self.latency, self.io_first, self.z80_delay = latency, io_first, z80_delay
         self.cycle = 0
+        self.io_phase = 0
         self.clock_flags = [False] * 8
         self.flag_events: list[tuple[int, int, bool]] = []
         self.levels = {CLK: False, UP: True, DOWN: True, A16: False, RELEASE: False}
@@ -134,7 +137,7 @@ class Model:
         self.snapshots: list[int] = []
         self.bank_events: list[int] = []
         self.sampled: list[int] = []
-        self.edges: list[tuple[int, bool]] = [(-3, False)]
+        self.edges: list[tuple[int, bool]] = [(-self.half_ticks, False)]
         self.release = None
         self.counting = False
         self.release_falls = self.last_release_falls = 0
@@ -179,10 +182,10 @@ class Model:
         if pin == RELEASE and old and not value:
             self.counting, self.last_release_falls = False, self.release_falls
         if pin == CLK and old != bool(value):
-            assert self.cycle - self.edges[-1][0] >= 3, "short clock pulse"
+            assert self.cycle - self.edges[-1][0] >= self.half_ticks, "short clock pulse"
             self.edges.append((self.cycle, bool(value)))
             if value and self.release is not None:
-                assert self.cycle - self.release >= 8, "WAIT/A16 settling guard lost"
+                assert self.cycle - self.release >= 8 * self.io_divider, "WAIT/A16 settling guard lost"
                 self.release = None
             if not value:
                 self.falling_edge()
@@ -221,6 +224,7 @@ class Model:
         assert not self.levels[RELEASE] and not self.iorq
         if self.rd:  # OUT: CLK has been held since decode
             assert not self.levels[CLK] and not self.levels[DOWN] and not self.wr
+            assert self.cycle - self.receive_since >= 8 * self.io_divider
             assert snapshot & 0xFF == self.data, "sampled stale/unsettled data"
         self.snapshots.append(snapshot)
         self.rx.append(snapshot)
@@ -278,7 +282,8 @@ class Model:
             self.inputs.append(self.pins())
             machines = (self.io, self.clock) if self.io_first else (self.clock, self.io)
             for machine in machines:
-                machine.step(inputs)
+                if machine.clock or self.cycle % self.io_divider == self.io_phase:
+                    machine.step(inputs)
             self.cycle += 1
 
     def until(self, predicate, limit: int = 2000) -> None:
@@ -320,13 +325,32 @@ IN_PORTS = (0x00, 0x01, 0x04, 0x07, 0x10, 0x14, 0x16, 0x17)
 
 
 class BankedPioCycles(unittest.TestCase):
+    def test_cpu_hold_and_io_divider_alignment(self) -> None:
+        for offset in range(Model.io_divider):
+            for phase in range(2 * Model.half_ticks):
+                model = Model(latency=2)
+                model.io_phase = offset
+                model.step(24 + phase)
+                model.clock_flags[2] = True
+                model.step(20)
+                self.assertFalse(model.levels[CLK])
+                edges = len(model.edges)
+                model.step(20)
+                self.assertEqual(len(model.edges), edges)
+                model.clock_flags[2] = False
+                model.run_cycle("out", 7, 1)
+                model.run_cycle("in", 1, 0xA5, reply_delay=0)
+                self.assertEqual(model.sampled, [0xA5])
+                self.assertEqual(model.last_release_falls, 2)
+                self.assertTrue(model.levels[A16])
+
     def test_bank_select_all_values_phases_and_latencies(self) -> None:
         for latency in (0, 1, 2):
             for io_first in (False, True):
-                for phase in range(6):
+                for phase in range(2 * Model.half_ticks):
                     for value in range(256):
                         model = Model(latency, io_first)
-                        model.run_cycle("out", 7 if phase < 3 else 0xEF, value, phase)
+                        model.run_cycle("out", 7 if phase < Model.half_ticks else 0xEF, value, phase)
                         self.assertEqual(model.bank_events, [value & 1])
                         self.assertEqual(model.levels[A16], bool(value & 1))
                         self.assertEqual(model.snapshots, [])
@@ -334,19 +358,19 @@ class BankedPioCycles(unittest.TestCase):
 
     def test_generic_out_all_values_at_every_phase(self) -> None:
         for latency in (0, 2):
-            for phase in range(6):
+            for phase in range(2 * Model.half_ticks):
                 for port in GENERIC_PORTS:
                     for value in range(256):
                         model = Model(latency, phase & 1 == 1)
-                        model.run_cycle("out", port | (0xE8 if phase >= 3 else 0), value, phase)
+                        model.run_cycle("out", port | (0xE8 if phase >= Model.half_ticks else 0), value, phase)
                         self.assertEqual([decode(item) for item in model.rx], [(port, value)])
                         self.assertEqual(model.bank_events, [])
                         self.assertFalse(model.levels[A16])
 
     def test_in_all_values_phases_latencies_and_delays(self) -> None:
         for latency in (0, 1, 2):
-            for z80_delay in (1, 3, 5):
-                for phase in range(6):
+            for z80_delay in (1, 3 * Model.io_divider, 5 * Model.io_divider):
+                for phase in range(2 * Model.half_ticks):
                     for value in range(256):
                         for bank in (False, True):
                             model = Model(latency, phase & 1 == 1, z80_delay)
@@ -375,7 +399,9 @@ class BankedPioCycles(unittest.TestCase):
             self.assertFalse(model.levels[CLK])
             # WAIT stays released for exactly TW and T3; CLK is then held LOW
             # until U9 is isolated and WAIT rearmed.
+            edges = len(model.edges)
             model.until(lambda: not model.levels[RELEASE])
+            self.assertEqual(len(model.edges), edges, "CLK ran before U9 isolation")
             self.assertEqual(model.last_release_falls, 2)
             self.assertTrue(model.levels[UP])
             model.until(lambda: model.cycle_kind is None)
@@ -395,7 +421,7 @@ class BankedPioCycles(unittest.TestCase):
         model = Model()
         model.step(120)
         edges = model.edges[1:]  # skip the model's start marker
-        self.assertTrue(all(b - a == 3 for (a, _), (b, _) in zip(edges, edges[1:])))
+        self.assertTrue(all(b - a == Model.half_ticks for (a, _), (b, _) in zip(edges, edges[1:])))
         for value in range(RX_DEPTH):
             model.run_cycle("out", 0x00, value)
         model.step(18)
@@ -440,9 +466,12 @@ def load(header: str, name: str) -> tuple[list[int], dict[str, int]]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--program", type=Path, required=True)
+    parser.add_argument("--smt", action="store_true", help="240 MHz Pico / 30 MHz Z80")
     args = parser.parse_args()
     text = args.program.read_text()
-    Model.clock_words, Model.clock_layout = load(text, "banked_clock")
+    Model.half_ticks, Model.io_divider = (4, 2) if args.smt else (3, 1)
+    clock = "banked_clock_30" if args.smt else "banked_clock"
+    Model.clock_words, Model.clock_layout = load(text, clock)
     Model.io_words, Model.io_layout = load(text, "banked_io")
     if len(Model.clock_words) > 32 or len(Model.io_words) > 32:
         raise AssertionError("PIO programs exceed a 32-word instruction store")

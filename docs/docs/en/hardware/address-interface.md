@@ -25,8 +25,7 @@ selection and is not exposed on J2.
 
 ### PIO acceleration
 
-Phases 9 and 10 complete every Z80 I/O cycle in PIO. Phase 10 selects
-120 MHz Pico / 20 MHz Z80 or 156 MHz Pico / 26 MHz Z80. A PIO0 state machine
+Phases 9 and 10 complete every Z80 I/O cycle in PIO. A PIO0 state machine
 (4 words, beside the status OLED's I2C) generates the Z80 clock. PIO1 is
 claimed exclusively for the I/O engine (29 words) and holds that clock through
 PIO0 IRQ 1 with the RP2350's
@@ -39,7 +38,7 @@ after IORQ#.
 
 Every cycle holds CLK LOW at its next LOW phase, then:
 
-- **OUT:** PIO enables U10, samples after at least eight system ticks,
+- **OUT:** PIO enables U10, samples after at least eight PIO1 ticks,
   releases WAIT and lets CLK free-run; U10 only drives the Pico side. `OUT 07h`
   drives D0 onto A16 while SRAM is deselected. Other ports autopush a 32-bit
   snapshot (data bits 0-7, A0/A1/A2/A4 bits 8-11, RD# bit 17, WR# bit 18) into
@@ -49,21 +48,22 @@ Every cycle holds CLK LOW at its next LOW phase, then:
   driving and idle pin directions. PIO drives D0-D7, enables U9 and releases
   WAIT with CLK still LOW for at least eight ticks, then runs exactly two
   clocks: TW samples WAIT inactive and T3's falling edge samples the data. It
-  clears the hold, sets it again eight ticks later, and the clock SM sees it
-  at T3's LOW-phase check, never TW's, whatever the IRQ PREV latency. After
-  IORQ# rises, PIO isolates U9, rearms WAIT, returns D0-D7 to inputs and only
+  clears the hold and sets it again seven PIO1 ticks later. At 20 and
+  26 MHz, this puts the hold at system tick 7 between checks at 6 and 12.
+  At 30 MHz, it lands at tick 14 between checks at 8 and 16. After IORQ#
+  rises, PIO isolates U9, rearms WAIT, returns D0-D7 to inputs and only
   then resumes CLK. The next opcode fetch therefore never sees the Pico
   driving the bus at the next T1 edge.
 
 Core 0 services both FIFOs from the PIO1 RX-not-empty IRQ in bus order, so an
 IN always observes every earlier OUT; it also drains them before granting the
 bus or deciding a stop. Snapshots with neither or both strobes fail closed.
-The fixed HCT32 WAIT circuit remains required.
+Hardware WAIT uses the HCT32 on DIP or the AHCT32 on SMT.
 
 If either PIO resource cannot be allocated, CP/M start fails closed. Without
 verified bank hardware, PIO1 keeps GP8/A16 on SIO, so other I/O continues but
-banking reports unavailable. The backend requires a matched 20/120 MHz or
-26/156 MHz Z80/Pico clock pair. Stuck transactions trigger fail-closed recovery
+banking reports unavailable. The [Z80 and Pico clock pair](../system/firmware-build.md#phase-10-pio-banking)
+is fixed at boot. Stuck transactions trigger fail-closed recovery
 after 500 ms.
 
 ### Firmware and port contract
@@ -119,7 +119,7 @@ The board has passed repeated 20 MHz PIO boots and `BANKED.COM`, including
 establishes operation on that board; copy throughput and electrical margins
 have not been measured.
 
-Deploy the PCB 26 MHz firmware with the matching operation in the
+Deploy the selected PCB firmware with the matching operation in the
 [task catalog](../agent-skills-and-tasks.md#firmware-and-cpm-system), confirm
 the CP/M prompt, run `BANKED`, then inspect **Ctrl-] s** for
 `[pio] active=1 running=1`.

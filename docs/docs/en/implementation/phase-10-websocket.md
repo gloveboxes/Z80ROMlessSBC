@@ -8,9 +8,10 @@
 <p data-checklist-status role="status" aria-live="polite"></p>
 
 - <input type="checkbox" data-checklist-id="prerequisite" aria-label="Phase 9 passed"> **Start here:** complete the [Phase 9 automatic CP/M loader](phase-9-flash-storage.md).
-- **Clocks:** choose 120 MHz Pico / 20 MHz Z80 or 156 MHz Pico / 26 MHz Z80.
-  Both use the same PIO I/O engine, BIOS and disk layout. The 26 MHz target
-  requires receive-pin timing qualification.
+- **Clocks** — choose a [firmware target](../system/firmware-build.md#phase-10-pio-banking)
+  for 20 MHz, 26 MHz or experimental 30 MHz on the SMT board. All use the
+  same BIOS and disk layout. [Qualify each overclock](frequency-qualification.md)
+  on the assembled board.
 - **Hardware:** onboard Wi-Fi, the [3.3 V SSD1315 status OLED](#ssd1315-status-oled)
   and optional [ATtiny85 speaker](#attiny85-speaker).
 
@@ -26,7 +27,7 @@ to rebuild the apps from the submodule before deploying the disks.
     Never power the populated board from USB alone. Disk updates overwrite
     selected drives **without backups**.
 
-Choose the matching 20 MHz or 26 MHz firmware, CP/M system, or disk operation
+Choose the matching firmware, CP/M system or disk operation
 from the [task catalog](../agent-skills-and-tasks.md#vs-code-tasks). Firmware and
 disk operations force-update without a previous-firmware handshake. They verify
 written bytes and request reboot. Disk operations do not rebuild firmware or
@@ -42,7 +43,7 @@ applications; install updated applications into the source disk first.
     git submodule update --init --recursive
     cmake -S . -B build -G Ninja -DPICO_BOARD=pico2_w
     cmake --build build --target z80_stage10_websocket_terminal \
-      z80_stage10_websocket_terminal_26mhz -j
+      z80_stage10_websocket_terminal_26mhz z80_stage10_websocket_terminal_30mhz -j
     ```
 
     Output: one UF2 per target in `build/src/stage10_websocket_terminal/`.

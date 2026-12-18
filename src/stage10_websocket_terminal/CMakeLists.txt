@@ -77,7 +77,8 @@ set_source_files_properties(
   PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 include(../stage09_flash_storage/disk_diagnostic_build.cmake)
 foreach(stage10_target IN ITEMS
-    z80_stage10_websocket_terminal z80_stage10_websocket_terminal_26mhz)
+    z80_stage10_websocket_terminal z80_stage10_websocket_terminal_26mhz
+    z80_stage10_websocket_terminal_30mhz)
   add_z80_stage(${stage10_target} ../stage09_flash_storage/main.c
     z80_io_services z80_flash_disk_pio z80_terminal pico_multicore)
   target_sources(${stage10_target} PRIVATE
@@ -98,3 +99,12 @@ foreach(stage10_target IN ITEMS
 endforeach()
 target_compile_definitions(z80_stage10_websocket_terminal_26mhz PRIVATE
   Z80_STAGE10_26MHZ=1)
+target_compile_definitions(z80_stage10_websocket_terminal_30mhz PRIVATE
+  Z80_STAGE10_30MHZ=1 CYW43_PIO_CLOCK_DIV_INT=4 PICO_EMBED_XIP_SETUP=1)
+
+# Match the 120 MHz build's flash and wireless bus rates at 240 MHz.
+# Boot2 also restores the flash timing after each erase/program operation.
+pico_clone_default_boot_stage2(z80_boot2_240mhz)
+target_compile_definitions(z80_boot2_240mhz PRIVATE
+  PICO_FLASH_SPI_CLKDIV=4 PICO_FLASH_SPI_RXDELAY=4)
+pico_set_boot_stage2(z80_stage10_websocket_terminal_30mhz z80_boot2_240mhz)

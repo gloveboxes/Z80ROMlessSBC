@@ -39,7 +39,7 @@ target_link_libraries(z80_io_trap PUBLIC z80_cpu hardware_watchdog)
 target_compile_options(z80_io_trap PRIVATE -Wall -Wextra -Werror)
 
 # Stage 9/10 run-time chain: the PIO0 clock and PIO1 I/O engine are the only
-# 20 or 26 MHz run clock and I/O entry.
+# 20, 26 or 30 MHz run clock and I/O entry.
 # SIO stepping remains for reset and the assisted SRAM loader.
 add_library(z80_runtime_pio STATIC
   common/clock.c

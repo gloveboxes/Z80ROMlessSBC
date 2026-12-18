@@ -57,7 +57,7 @@ USB error/status first. Do not bypass verification merely to get a prompt.
     scope-measured at 20 MHz on the project prototype. This does not establish
     CP/M, disk-I/O or receiving-pin timing margins. I/O traps and flash writes
     still pause execution. Phase 10 uses this automatic-loader application
-    with a selected 20 or 26 MHz run clock; combined network operation still
+    with a selected 20, 26 or 30 MHz run clock. Combined network operation still
     requires acceptance testing.
 
 ## Automatic CP/M loader

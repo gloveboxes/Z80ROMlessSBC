@@ -1,9 +1,9 @@
-; Phase 9/10 Z80 clock and I/O engine; sysclk = 120 or 156 MHz, divider 1.
+; Phase 9/10 Z80 clock and I/O engine.
 ;
-; PIO0 banked_clock: SET = GP2 (CLK); wrap clock_start..clock_end gives
-; 20 or 26 MHz (3 HIGH + 3 LOW ticks). It stops in a LOW phase while PIO0 IRQ 1
-; (I/O hold, raised by PIO1 with IRQ PREV) or IRQ 2 (core-0 CPU hold) is set.
-; It shares PIO0 with the status OLED's I2C program, which uses no IRQ flags.
+; PIO0 SET = GP2 (CLK), divider 1. Load one four-word loop beside the OLED:
+; 120/6 = 20 MHz, 156/6 = 26 MHz or 240/8 = 30 MHz. Both loops stop LOW
+; on IRQ 1 (PIO1 I/O hold via IRQ PREV) or IRQ 2 (core-0 CPU hold).
+; PIO1 runs at 120 or 156 MHz (divider 2 at 240 MHz) for bus settling.
 ;
 ; PIO1 banked_io (exclusive; the CYW43 SPI driver takes PIO2): IN = GP10, OUT = GP8..GP17 (A16, IO_RELEASE, D0-D7),
 ; SET = GP6..GP7 (UP_OE#, DOWN_OE#), side-set = GP9 (IO_RELEASE),
@@ -24,6 +24,15 @@
 public clock_start:
     set pins, 1 [2]
     set pins, 0
+    wait 0 irq 1
+public clock_end:
+    wait 0 irq 2
+
+; Preserve the two LOW-phase checks and add one tick to each half.
+.program banked_clock_30
+public clock_start:
+    set pins, 1 [3]
+    set pins, 0 [1]
     wait 0 irq 1
 public clock_end:
     wait 0 irq 2
@@ -51,7 +60,7 @@ release:
 .wrap_target
 public io_start:
     wait 1 gpio 0            ; no cycles while the bus is granted
-    wait 0 gpio 1            ; the HCT32 has already asserted WAIT#
+    wait 0 gpio 1            ; hardware has already asserted WAIT#
     irq prev set 1           ; hold CLK at its next LOW phase
     jmp pin out_cycle        ; RD# HIGH: OUT
     in pins, 32              ; IN request
@@ -59,8 +68,10 @@ public io_start:
     out pins, 10             ; D0-D7 on GP10-GP17, A16 unchanged, GP9 LOW
     out pindirs, 10
     set pins, 2 side 1 [7]   ; U9 drives D0-D7; release WAIT, CLK LOW >= 8 ticks
-    irq prev clear 1 [7]     ; two clocks: the hold is clear at TW's LOW check...
-    irq prev set 1           ; ...and set by T3's, independent of IRQ latency
+    ; Reassert between the TW and T3 hold checks. In system ticks:
+    ; 6 < 7 < 12 at 120/156 MHz and 8 < 14 < 16 at 240 MHz.
+    irq prev clear 1 [6]
+    irq prev set 1
     wait 1 gpio 1            ; IORQ# HIGH: data sampled, CLK held LOW after T3
     set pins, 3 side 0       ; isolate U9, rearm WAIT
     out pindirs, 10          ; D0-D7 GPIOs back to inputs

@@ -36,7 +36,10 @@ bi_decl(bi_program_feature(Z80_FLASH_LAYOUT_FEATURE));
 #endif
 
 enum {
-#if defined(Z80_STAGE10_26MHZ)
+#if defined(Z80_STAGE10_30MHZ)
+  RUN_CLOCK_HZ = 30000000,
+  SYSTEM_CLOCK_HZ = 240000000,
+#elif defined(Z80_STAGE10_26MHZ)
   RUN_CLOCK_HZ = 26000000,
   SYSTEM_CLOCK_HZ = 156000000,
 #else
@@ -632,7 +635,11 @@ int core0_main(void) {
   z80_safe_startup();
   reset_was_watchdog = watchdog_caused_reboot();
   reset_fault = z80_io_trap_take_reset_fault();
+#if defined(Z80_STAGE10_30MHZ)
+  set_sys_clock_pll(SYSTEM_CLOCK_HZ * 6u, 3, 2);
+#else
   set_sys_clock_pll(SYSTEM_CLOCK_HZ * 10u, 5, 2);
+#endif
   z80_terminal_queue_init();
   queue_init(&control_commands, sizeof(uint16_t), 4);
   z80_usb_console_prepare();

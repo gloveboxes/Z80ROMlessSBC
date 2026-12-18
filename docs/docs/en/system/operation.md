@@ -206,7 +206,7 @@ The manifest must describe a complete 65,536-byte image beginning with
 (`B0h`) and CCP handoff (`C0h`) from the act of releasing reset. A real prompt
 and filesystem tests remain necessary. The separate Phase 9 automatic-loader
 target and the Phase 10 20 MHz configuration use automatic verified startup at
-20 MHz. Phase 10 also has a 26 MHz configuration using a 156 MHz Pico clock.
+20 MHz. Phase 10 also offers [26 and 30 MHz builds](firmware-build.md#phase-10-pio-banking).
 
 A 64 KiB journal makes 4 KiB sector replacement recoverable after power loss.
 At startup, firmware replays complete, CRC-valid committed entries and rejects

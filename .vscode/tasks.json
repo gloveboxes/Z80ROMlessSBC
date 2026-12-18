@@ -117,6 +117,29 @@
 			"problemMatcher": []
 		},
 		{
+			"label": "05 - Build and flash Pico - Phase 10 30 MHz firmware (SMT)",
+			"detail": "Experimental SMT overclock. Builds the 30 MHz Z80 / 240 MHz Pico firmware with Docker-provided Z80 tools on macOS, Linux or Windows; force flashes firmware only, preserving CP/M boot, disks and ENV.",
+			"type": "shell",
+			"command": "if [ \"${input:picoFlashSafety}\" != \"Proceed\" ]; then printf '%s\\n' 'Flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_30mhz && python scripts/pico_flash.py firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_30mhz.uf2 --power-confirmed --force",
+			"windows": {
+				"command": "if ('${input:picoFlashSafety}' -ne 'Proceed') { Write-Output 'Flash cancelled; Pico was not touched.'; exit 1 }; & .\\.venv-flash\\Scripts\\python.exe -c \"import sys, serial; print('Using', sys.executable)\"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & .\\.venv-flash\\Scripts\\python.exe scripts\\pico_build.py --build-dir build --target z80_stage10_websocket_terminal_30mhz; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & .\\.venv-flash\\Scripts\\python.exe scripts\\pico_flash.py firmware build\\src\\stage10_websocket_terminal\\z80_stage10_websocket_terminal_30mhz.uf2 --power-confirmed --force"
+			},
+			"dependsOn": "Setup Pico flash environment",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"reveal": "always",
+				"focus": true,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"problemMatcher": [
+				"$gcc"
+			]
+		},
+		{
 			"label": "09 - Run interactive CP/M emulator (Docker)",
 			"detail": "Start CP/M with Docker on macOS, Linux or Windows. Close files in CP/M and press Ctrl+] in the task terminal to stop and save disk changes back for Pico deployment.",
 			"type": "process",
