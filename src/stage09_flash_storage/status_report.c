@@ -36,7 +36,7 @@ static void print_reset_status(const core0_status_t *state) {
     reason = "release-timeout";
   else if (state->reset_fault.reason == Z80_IO_TRAP_RESET_INVALID_CONTROLS)
     reason = "invalid-controls";
-  printf("[reset] watchdog=%u io_fault=%s gpio=%08lx\n",
+  printf("\n[reset] watchdog=%u io_fault=%s gpio=%08lx\n",
          state->reset_was_watchdog, reason,
          (unsigned long)state->reset_fault.gpio);
 }
@@ -115,6 +115,12 @@ void status_print(const core0_status_t *state, bool requested) {
          (unsigned long long)(uptime_seconds / 3600),
          (unsigned long long)((uptime_seconds / 60) % 60),
          (unsigned long long)(uptime_seconds % 60));
+  uint32_t clock_hz = z80_clock_get_hz();
+  if (clock_hz % 1000000u)
+    printf("[clock] Z80=%lu.%06lu MHz\n", (unsigned long)(clock_hz / 1000000u),
+           (unsigned long)(clock_hz % 1000000u));
+  else
+    printf("[clock] Z80=%lu MHz\n", (unsigned long)(clock_hz / 1000000u));
 #ifdef Z80_STAGE10_NETWORK
   print_network_status(requested);
 #endif
@@ -128,12 +134,11 @@ void status_print(const core0_status_t *state, bool requested) {
   printf("[diag] banked_sram=%02x (00=unavailable, B4/B5=ready bank 0/1)\n",
          (unsigned int)z80_memory_bank_status());
   const z80_boot_status_t *boot = z80_flash_boot_status();
-  printf("\n[diag] running=%u verified=%u clock=%lu BIOS=%u CCP_handoff=%u "
+  printf("[diag] running=%u verified=%u BIOS=%u CCP_handoff=%u "
          "disk=%02lx fatal=%u rx_drops=%lu tx_drops=%lu "
          "trap_timeouts=%lu control_errors=%lu boot_error=%s "
          "failure=%s log_drops=%lu\n",
          state->running, state->image_verified,
-         (unsigned long)z80_clock_get_hz(),
          state->bios_announced, state->ccp_announced,
          (unsigned long)z80_flash_disk_status(),
          z80_flash_disk_has_fatal_error(),

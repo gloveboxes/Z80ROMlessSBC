@@ -662,6 +662,26 @@ static void test_status_uptime(void) {
   }
 }
 
+static void test_status_clock(void) {
+  static const struct { uint32_t hz; const char *line; } rates[] = {
+    {0, "[clock] Z80=0 MHz\n"},
+    {20000000, "[clock] Z80=20 MHz\n"},
+    {26000000, "[clock] Z80=26 MHz\n"},
+    {30000000, "[clock] Z80=30 MHz\n"},
+    {6545455, "[clock] Z80=6.545455 MHz\n"},
+  };
+  reset_fixture();
+  for (size_t i = 0; i < sizeof(rates) / sizeof(rates[0]); ++i) {
+    requested_clock = rates[i].hz;
+    output_length = 0;
+    output[0] = '\0';
+    command('s');
+    assert(strstr(output, "\n[reset] watchdog="));
+    assert(strstr(output, rates[i].line));
+    assert(strstr(output, "ready bank 0/1)\n[diag] running="));
+  }
+}
+
 static void test_direct_port_dispatch(void) {
   reset_fixture();
   for (unsigned repeat = 0; repeat < 4096; ++repeat) {
@@ -1718,6 +1738,7 @@ int main(void) {
   test_autoboot_failures();
   test_control_and_terminal();
   test_status_uptime();
+  test_status_clock();
   test_usb_backpressure_and_disconnect();
   test_usb_batched_output();
   test_disconnect_during_output();
