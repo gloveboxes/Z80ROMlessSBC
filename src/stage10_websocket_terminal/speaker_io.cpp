@@ -3,14 +3,17 @@
 #include "../stage11_extension_board/flash_ATTiny85/target/protocol.h"
 #include "z80sbc/ram_func.h"
 #include "z80sbc/ram_timer.h"
+#include "hardware/sync.h"
 
 #include <cstdio>
 #include <cstring>
 
 namespace {
 constexpr unsigned QUEUE_SIZE = 4;
+enum class Cue : uint8_t { none, startup, active };
 struct Request {
   uint8_t size;
+  Cue cue;
   uint8_t bytes[COMMAND_MAX_BYTES];
 };
 Request requests[QUEUE_SIZE];
@@ -31,6 +34,7 @@ State state;
 // Written last by fail() so the IRQ sees the released queue and cleared status.
 bool disabled, reported, deferring;
 uint64_t deadline, retry_at, next_at, deferred_since;
+uint64_t startup_ready_until;
 uint32_t stall_state, stall_backlog;
 uint64_t last_service;
 uint32_t transfers, dropped;
@@ -43,8 +47,13 @@ constexpr unsigned STATUS_POLL_US = 200;
 // at 500 ms. A bridge that has not answered by then is disabled instead.
 constexpr uint64_t DEFERRAL_LIMIT_US = 100000;
 constexpr uint64_t MAX_SERVICE_GAP_US = 2000;
+// Cold power-up can leave the sound controller in reset after Pico startup.
+// Only its startup presence probe retries; commands remain fire and forget.
+constexpr uint64_t STARTUP_READY_US = 250000;
+constexpr uint64_t STARTUP_PROBE_GAP_US = 5000;
 
-void __not_in_flash_func(enqueue)(uint8_t size) {
+void __not_in_flash_func(enqueue_request)(uint8_t size, const uint8_t *bytes,
+                                         Cue cue) {
   if (__atomic_load_n(&fault, __ATOMIC_ACQUIRE))
     return;
   uint32_t head = produced;
@@ -54,9 +63,35 @@ void __not_in_flash_func(enqueue)(uint8_t size) {
   }
   Request &request = requests[head & (QUEUE_SIZE - 1)];
   request.size = size;
+  request.cue = cue;
   for (unsigned i = 0; i < size; ++i)
-    request.bytes[i] = packet[i];
+    request.bytes[i] = bytes[i];
   __atomic_store_n(&produced, head + 1, __ATOMIC_RELEASE);
+}
+
+void __not_in_flash_func(enqueue)(uint8_t size) {
+  enqueue_request(size, packet, Cue::none);
+}
+
+void prepare_cue(Request &request) {
+  // The ATtiny85 owns note timing; priority zero lets application sounds
+  // replace the supervisor cues.
+  static const uint8_t happy[] = {
+      COMMAND_PLAY, 255, 0, PLAY_ENQUEUE, 100, 100,
+      FX_SEQUENCE, 4, 0, 1,
+      0x04, 0x17, 0, 100,  // C6, 1047 Hz.
+      0x05, 0x27, 0, 100,  // E6, 1319 Hz.
+      0x06, 0x20, 0, 100,  // G6, 1568 Hz.
+      0x08, 0x2d, 0, 240,  // C7, 2093 Hz.
+  };
+  static const uint8_t pips[] = {
+      COMMAND_PLAY, 254, 0, PLAY_ENQUEUE, 100, 100,
+      FX_PULSES, 2, 0x06, 0xe0, 0, 80, 0x01, 0xf4, 0x01, 0xf4,
+  };
+  const bool startup = request.cue == Cue::startup;
+  request.size = startup ? sizeof(happy) : sizeof(pips);
+  memcpy(request.bytes, startup ? happy : pips, request.size);
+  request.cue = Cue::none;
 }
 
 void fail(uint32_t reason) {
@@ -90,6 +125,21 @@ bool __not_in_flash_func(start_write)(const Request &request) {
   fail(BUS_FAILURE);
   return false;
 }
+}
+
+extern "C" void z80_speaker_notify(void) {
+  // Main-loop and PIO-IRQ producers share the ring on core 0. Protect only
+  // publication; neither this call nor packet collection performs I2C.
+  startup_ready_until = z80_time_us_64() + STARTUP_READY_US;
+  uint32_t interrupts = save_and_disable_interrupts();
+  enqueue_request(0, nullptr, Cue::startup);
+  restore_interrupts(interrupts);
+}
+
+extern "C" void z80_speaker_notify_active(void) {
+  uint32_t interrupts = save_and_disable_interrupts();
+  enqueue_request(0, nullptr, Cue::active);
+  restore_interrupts(interrupts);
 }
 
 extern "C" void __not_in_flash_func(z80_speaker_out)(uint8_t value) {
@@ -198,7 +248,7 @@ static void __not_in_flash_func(service_pass)() {
     return;
   }
   uint32_t tail = consumed;
-  const Request &request = requests[tail & (QUEUE_SIZE - 1)];
+  Request &request = requests[tail & (QUEUE_SIZE - 1)];
   if (state == State::idle) {
     if (tail == __atomic_load_n(&produced, __ATOMIC_ACQUIRE) ||
         display_i2c::busy())
@@ -206,7 +256,7 @@ static void __not_in_flash_func(service_pass)() {
     uint64_t now = z80_time_us_64();
     if (now < next_at)
       return;
-    deadline = now + 50000;
+    deadline = request.cue == Cue::startup ? startup_ready_until : now + 50000;
     if (request.size) {
       if (start_write(request))
         state = State::write;
@@ -232,7 +282,17 @@ static void __not_in_flash_func(service_pass)() {
   }
   uint64_t now = z80_time_us_64();
   if (result == display_i2c::Result::nack) {
-    // Nothing is retried: a refused command is lost, a refused read is invalid.
+    if (request.cue == Cue::startup && now < deadline) {
+      retry_at = now + STARTUP_PROBE_GAP_US;
+      if (retry_at > deadline)
+        retry_at = deadline;
+      state = State::execute;
+      return;
+    }
+    if (request.cue == Cue::startup)
+      printf("[speaker] Startup chime skipped: ATtiny85 not ready within 250 ms.\n");
+    // Runtime requests and all commands are attempted once. A startup probe
+    // that exhausts its readiness window is counted as one dropped request.
     __atomic_fetch_add(&dropped, 1u, __ATOMIC_RELAXED);
     if (!request.size) {
       memset(status, 0, sizeof(status));
@@ -253,6 +313,15 @@ static void __not_in_flash_func(service_pass)() {
         return;
       }
       memcpy(status, fetched, sizeof(status));
+      if (request.cue != Cue::none &&
+          !(fetched[S_FLAGS] & STATUS_COMMAND_PENDING)) {
+        // A valid versioned status is the presence check. An absent device
+        // does not disable the bridge or the shared OLED bus.
+        prepare_cue(request);
+        next_at = now + WRITE_GAP_US;
+        state = State::idle;
+        return;
+      }
     }
   }
   next_at = now + WRITE_GAP_US;

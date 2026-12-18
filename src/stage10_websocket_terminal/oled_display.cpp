@@ -35,6 +35,7 @@ Failure failure = Failure::none;
 uint8_t address = 0x3c;
 bool transfer_active;
 bool enabled;
+bool booting;
 uint8_t framebuffer[PAGES * WIDTH];
 uint8_t confirmed[PAGES * WIDTH];
 uint8_t valid_pages;
@@ -80,14 +81,17 @@ constexpr uint16_t character(char c) {
   case '7': return glyph(7, 1, 1, 2, 2);
   case '8': return glyph(7, 5, 7, 5, 7);
   case '9': return glyph(7, 5, 7, 1, 7);
+  case 'B': return glyph(6, 5, 6, 5, 6);
   case 'E': return glyph(7, 4, 6, 4, 7);
   case 'F': return glyph(7, 4, 6, 4, 4);
+  case 'G': return glyph(7, 4, 5, 5, 7);
   case 'I': return glyph(7, 2, 2, 2, 7);
   case 'L': return glyph(4, 4, 4, 4, 7);
   case 'N': return glyph(5, 7, 7, 7, 5);
   case 'O': return glyph(7, 5, 5, 5, 7);
   case 'P': return glyph(7, 5, 7, 4, 4);
   case 'R': return glyph(6, 5, 6, 5, 5);
+  case 'T': return glyph(7, 2, 2, 2, 2);
   case 'U': return glyph(5, 5, 5, 5, 7);
   case 'd': return glyph(1, 1, 7, 5, 7);
   case ':': return glyph(0, 2, 0, 2, 0);
@@ -114,7 +118,8 @@ constexpr unsigned text_width(const char *value) {
 }
 
 constexpr bool supported(unsigned c) {
-  return (c >= '0' && c <= '9') || c == 'E' || c == 'F' || c == 'I' ||
+  return (c >= '0' && c <= '9') || c == 'B' || c == 'G' || c == 'T' ||
+         c == 'E' || c == 'F' || c == 'I' ||
          c == 'L' || c == 'N' || c == 'O' || c == 'P' || c == 'R' ||
          c == 'U' || c == 'd' || c == ':' || c == '.' || c == ' ';
 }
@@ -415,7 +420,18 @@ void __not_in_flash_func(service)(bool updates_allowed) {
     return;
   if (state == State::uninitialized)
     state = State::scanning;
-  if (state == State::ready) {
+  if (state == State::ready && booting) {
+    if (valid_pages == ALL_PAGES)
+      return;
+    constexpr unsigned x = (WIDTH - text_width("BOOTING")) / 2;
+    text(11, "BOOTING", x);
+    dirty_pages = ALL_PAGES;
+    for (unsigned p = 0; p < PAGES; ++p) {
+      diff_first[p] = 0;
+      diff_last[p] = WIDTH - 1;
+    }
+    next_page();
+  } else if (state == State::ready) {
     uint64_t now_us = z80_time_us_64();
     if (now_us < next_tick_us) {
       gate_open = true;
@@ -530,6 +546,28 @@ void print_status() {
 
 extern "C" void __not_in_flash_func(z80_oled_service)(bool updates_allowed) {
   oled_display::publish(updates_allowed);
+}
+
+extern "C" void z80_oled_set_booting(bool value) {
+  using namespace oled_display;
+  assert(!transfer_active);
+  if (booting == value)
+    return;
+  booting = value;
+  memset(framebuffer, 0, sizeof(framebuffer));
+  valid_pages = dirty_pages = 0;
+  ip_valid = heartbeat = web_dot = false;
+  uptime_minute = UINT64_MAX;
+  next_tick_us = 0;
+  clock_started = false;
+  gate_open = false;
+}
+
+extern "C" bool z80_oled_quiescent(void) {
+  using namespace oled_display;
+  return state == State::failed ||
+         (state == State::ready && !transfer_active && enabled &&
+          valid_pages == ALL_PAGES);
 }
 
 extern "C" void z80_oled_print_status(void) {

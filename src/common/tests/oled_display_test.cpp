@@ -334,6 +334,7 @@ static void reset() {
   oled_display::failure = oled_display::Failure::none;
   oled_display::address = 0x3c;
   oled_display::transfer_active = oled_display::enabled = false;
+  oled_display::booting = false;
   memset(oled_display::framebuffer, 0, sizeof(oled_display::framebuffer));
   memset(oled_display::confirmed, 0, sizeof(oled_display::confirmed));
   oled_display::valid_pages = oled_display::dirty_pages = 0;
@@ -404,6 +405,53 @@ static bool page_has_pixels(unsigned page) {
   for (unsigned x = 0; x < 128; ++x)
     if (oled_display::confirmed[page * 128 + x]) return true;
   return false;
+}
+
+static void reference_text(uint8_t *pixels, unsigned x, unsigned y, const char *value);
+
+static void test_booting_screen() {
+  reset();
+  machine.device_address = 0x3c;
+  z80_oled_set_booting(true);
+  assert(!z80_oled_quiescent());
+  settle();
+  assert(z80_oled_quiescent() && oled_display::enabled && !address_reads);
+  assert(!page_has_pixels(0) && page_has_pixels(1) && page_has_pixels(2) &&
+         !page_has_pixels(3));
+  uint8_t expected[512] = {};
+  reference_text(expected, 37, 11, "BOOTING");
+  unsigned page_transfers = 0;
+  for (const auto &transaction : machine.transactions) {
+    if (transaction.size() != 136 || transaction[1] != 0x80)
+      continue;
+    unsigned page = transaction[2] & 3u;
+    assert(transaction[7] == 0x40 &&
+           !memcmp(transaction.data() + 8, expected + page * 128, 128));
+    ++page_transfers;
+  }
+  assert(page_transfers == 4);
+  // All page data reached the PIO through DMA; service_once checks that the
+  // CPU never feeds the FIFO. The OLED holds the pixels during a long load.
+  auto transactions = machine.transactions.size();
+  uint8_t boot_pixels[512];
+  memcpy(boot_pixels, oled_display::confirmed, sizeof(boot_pixels));
+  assert(!memcmp(boot_pixels, expected, sizeof(boot_pixels)));
+  now += 30'000'000;
+  for (unsigned i = 0; i < 10; ++i) service_once(false);
+  assert(machine.transactions.size() == transactions &&
+         !memcmp(boot_pixels, oled_display::confirmed, sizeof(boot_pixels)));
+  z80_oled_set_booting(false);
+  assert(!z80_oled_quiescent());
+  settle();
+  assert(z80_oled_quiescent() && address_reads == 1);
+  assert(memcmp(boot_pixels, oled_display::confirmed, sizeof(boot_pixels)) != 0);
+  for (unsigned page = 0; page < 4; ++page) assert(page_has_pixels(page));
+
+  reset();
+  machine.device_address = 0;
+  z80_oled_set_booting(true);
+  run_until_failed();
+  assert(z80_oled_quiescent());  // An absent OLED cannot block SRAM loading.
 }
 
 static void test_startup() {
@@ -921,6 +969,7 @@ static void test_shared_bus_reads() {
 }
 
 int main() {
+  test_booting_screen();
   test_startup();
   test_minute_uptime_and_cached_ip();
   test_idle_fast_path();

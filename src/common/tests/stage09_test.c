@@ -118,7 +118,11 @@ static bool setup_reboot_request;
 static unsigned oled_services;
 static unsigned oled_status_requests;
 static bool oled_updates_allowed;
+static bool oled_booting, oled_idle = true;
+static unsigned oled_boot_frames, oled_status_frames;
 static unsigned speaker_services, speaker_reads, speaker_writes;
+static unsigned speaker_startup_cues, speaker_active_cues;
+static bool speaker_startup_pending;
 static uint8_t speaker_value;
 static bool speaker_idle = true;
 static bool (*speaker_gate)(void);
@@ -127,6 +131,18 @@ void z80_banked_pio_set_read_gate(uint8_t port, bool (*ready)(void)) {
   speaker_gate = ready;
 }
 bool z80_speaker_read_ready(void) { return speaker_idle; }
+void z80_speaker_notify(void) {
+  assert(fake_core == 0 && held && !load_calls && !start_calls);
+  assert(core_launches == 1 && core1_ready == 1 && !speaker_startup_cues);
+  ++speaker_startup_cues;
+  speaker_startup_pending = true;
+  speaker_idle = false;
+}
+void z80_speaker_notify_active(void) {
+  assert(fake_core == 0 && running && !held && start_calls == 1);
+  assert(!speaker_active_cues);
+  ++speaker_active_cues;
+}
 uint8_t z80_speaker_in(void) {
   assert(fake_core == 0);
   ++speaker_reads;
@@ -140,6 +156,11 @@ void z80_speaker_out(uint8_t value) {
 void z80_speaker_service(void) {
   assert(fake_core == 0);
   ++speaker_services;
+  if (speaker_startup_pending) {
+    assert(held && !load_calls && !start_calls);
+    speaker_startup_pending = false;
+    speaker_idle = true;
+  }
 }
 bool z80_speaker_quiescent(void) { return speaker_idle; }
 void z80_speaker_print_status(void) {
@@ -184,7 +205,19 @@ void z80_oled_service(bool updates_allowed) {
   assert(fake_core == 0);
   ++oled_services;
   oled_updates_allowed = updates_allowed;
+  if (updates_allowed && !oled_idle) {
+    assert(oled_booting == loading);
+    if (oled_booting) ++oled_boot_frames;
+    else ++oled_status_frames;
+    oled_idle = true;
+  }
 }
+void z80_oled_set_booting(bool value) {
+  assert(fake_core == 0 && held && !running && value == loading && oled_idle);
+  oled_booting = value;
+  oled_idle = false;
+}
+bool z80_oled_quiescent(void) { return oled_idle; }
 void z80_oled_print_status(void) {
   assert(fake_core == 0);
   ++oled_status_requests;
@@ -404,6 +437,12 @@ bool z80_flash_storage_init_observed(z80_boot_observer_t observer,
                                      void *context) {
   assert(observer == observe_boot && context == NULL);
   assert(fake_core == 0 && held && !start_calls);
+#ifdef Z80_STAGE10_NETWORK
+  assert(oled_booting && oled_idle && oled_boot_frames == 1 && !oled_status_frames);
+  if (core_launches)
+    assert(speaker_startup_cues == 1 && !speaker_startup_pending && speaker_idle &&
+           !speaker_active_cues);
+#endif
   ++load_calls;
   held = true;
   status = (z80_boot_status_t){
@@ -521,7 +560,12 @@ static void reset_fixture(void) {
   config_reboot_after_stop = config_reboot_ready = config_reboot_queue_full = false;
   oled_services = oled_status_requests = 0;
   oled_updates_allowed = false;
+  oled_booting = false;
+  oled_idle = true;
+  oled_boot_frames = oled_status_frames = 0;
   speaker_services = speaker_reads = speaker_writes = 0;
+  speaker_startup_cues = speaker_active_cues = 0;
+  speaker_startup_pending = false;
   speaker_idle = true;
   speaker_gate = NULL;
   network_address = "";
@@ -544,6 +588,8 @@ static void test_control_and_terminal(void) {
   assert(requested_clock == EXPECTED_RUN_CLOCK_HZ);
 #ifdef Z80_STAGE10_NETWORK
   assert(speaker_gate == z80_speaker_read_ready);
+  assert(!speaker_startup_cues);
+  assert(speaker_active_cues == 1);
 #endif
   command('l');
   assert(load_calls == 1 && running);
@@ -1290,6 +1336,10 @@ static void test_disk_diagnostic(void) {
   command('t');
   assert(diagnostic_active && running && !image_verified && !core_launches);
   assert(requested_clock == EXPECTED_RUN_CLOCK_HZ);
+#ifdef Z80_STAGE10_NETWORK
+  assert(!speaker_startup_cues);
+  assert(speaker_active_cues == 1);
+#endif
   test_flash[Z80_FLASH_DISK_OFFSET] = 0xA5;
   virtual_write(6, 0xA4, NULL);
   service_run();
@@ -1406,6 +1456,11 @@ static void test_startup_without_usb(void) {
   input_length = 1;
   run_firmware_once();
   assert(input_index == 0);
+#ifdef Z80_STAGE10_NETWORK
+  assert(speaker_startup_cues == 1 && !speaker_startup_pending && speaker_idle);
+  assert(!oled_booting && oled_idle && oled_boot_frames == 1 && oled_status_frames == 1);
+  assert(speaker_active_cues == (unsigned)(Z80_STAGE09_AUTOBOOT != 0));
+#endif
   if (!Z80_STAGE09_AUTOBOOT) {
     assert(!load_calls && !start_calls && held && core_launches == 1);
     return;
@@ -1458,6 +1513,9 @@ static void test_autoboot_failures(void) {
     assert(load_calls == 1 && !start_calls && core_launches == 1);
     assert(status.error == errors[index]);
     assert(boot_failure != NULL && strstr(output, "FAIL"));
+#ifdef Z80_STAGE10_NETWORK
+    assert(speaker_startup_cues == 1 && !speaker_startup_pending && !speaker_active_cues);
+#endif
     output[0] = '\0';
     output_length = 0;
     connected = true;
@@ -1478,6 +1536,9 @@ static void test_autoboot_failures(void) {
     assert(held && !running && !image_verified);
     assert(load_calls == 1 && core_launches == 1);
     assert(start_calls == failure);
+#ifdef Z80_STAGE10_NETWORK
+    assert(speaker_startup_cues == 1 && !speaker_startup_pending && !speaker_active_cues);
+#endif
     output[0] = '\0';
     output_length = 0;
     connected = true;
@@ -1594,6 +1655,9 @@ static void test_supervisor_queue_ownership(void) {
   launch_ready_state = 2;
   run_firmware_once();
   assert(startup_failed && held && core_launches == 1);
+#ifdef Z80_STAGE10_NETWORK
+  assert(!speaker_startup_cues);
+#endif
   assert(!load_calls && !start_calls && !workers_ready);
   assert(strstr(output, "core 1 USB/flash-safe initialization; CPU held reset"));
 }

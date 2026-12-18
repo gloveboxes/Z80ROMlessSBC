@@ -26,6 +26,7 @@ static int speaker_printf(const char *format, ...) {
 #undef printf
 
 static uint64_t now;
+static uint64_t device_ready_at;
 static bool bus_busy, bus_read;
 static uint8_t *bus_destination;
 static size_t bus_length;
@@ -33,6 +34,17 @@ static std::vector<uint8_t> bus_packet;
 static display_i2c::Result bus_result;
 static unsigned reads, writes, pending_reads, nacks_remaining;
 static bool wrong_version, never_execute;
+static bool interrupts_disabled;
+
+uint32_t save_and_disable_interrupts() {
+  assert(!interrupts_disabled);
+  interrupts_disabled = true;
+  return 0;
+}
+void restore_interrupts(uint32_t state) {
+  assert(interrupts_disabled && !state);
+  interrupts_disabled = false;
+}
 
 uint64_t time_reads;
 uint64_t time_us_64() { ++time_reads; return now; }
@@ -63,6 +75,8 @@ Result poll() {
   bus_busy = false;
   if (bus_result != Result::complete)
     return bus_result;
+  if (now < device_ready_at)
+    return Result::nack;
   if (nacks_remaining) {
     --nacks_remaining;
     return Result::nack;
@@ -99,15 +113,16 @@ static void reset() {
   deferred_since = stall_state = stall_backlog = last_service = 0;
   memset(status, 0, sizeof(status));
   memset(transmit, 0, sizeof(transmit));
-  now = deadline = retry_at = next_at = 0;
+  now = deadline = retry_at = next_at = startup_ready_until = device_ready_at = 0;
   bus_busy = bus_read = false;
   bus_result = display_i2c::Result::complete;
   pending_reads = reads = writes = nacks_remaining = 0;
   wrong_version = never_execute = false;
+  interrupts_disabled = false;
 }
 
 static void settle() {
-  for (unsigned i = 0; i < 1000 && !z80_speaker_quiescent(); ++i) {
+  for (unsigned i = 0; i < 5000 && !z80_speaker_quiescent(); ++i) {
     z80_speaker_service();
     now += 100;
   }
@@ -136,6 +151,132 @@ static void tick(unsigned milliseconds) {
   float samples[48];
   for (unsigned i = 0; i < milliseconds; ++i)
     speaker_io_render(samples, 48);
+}
+
+static void test_cold_start_readiness() {
+  reset();
+  // Pico reaches the cue while the sound controller is still starting.
+  device_ready_at = 80000;
+  z80_speaker_notify();
+  z80_speaker_service();
+  now += 100;
+  z80_speaker_service();
+  assert(!z80_speaker_quiescent() && !writes && !fault && !dropped);
+  settle();
+  assert(now >= 80000 && now < 90000 && reads > 1 && writes == 1);
+  uint8_t data[STATUS_BYTES];
+  read_status(data);
+  assert(data[S_EFFECT] == FX_SEQUENCE && read_be16(data + S_FREQUENCY_HI) == 1047);
+
+  // A warm controller is used immediately, with no fixed startup delay.
+  reset();
+  z80_speaker_notify();
+  settle();
+  assert(now < 5000 && reads == 1 && writes == 1);
+
+  // A refused PLAY is never replayed, even after successful startup probing.
+  reset();
+  z80_speaker_notify();
+  for (unsigned i = 0; i < 100 && state != State::write; ++i) {
+    z80_speaker_service();
+    now += 100;
+  }
+  assert(state == State::write && writes == 1);
+  nacks_remaining = 1;
+  settle();
+  assert(writes == 1 && dropped == 1 && !fault);
+}
+
+static void test_supervisor_cues() {
+  reset();
+  uint8_t data[STATUS_BYTES];
+  z80_speaker_notify();
+  assert(!reads && !writes && !interrupts_disabled);
+  settle();
+  assert(reads == 1 && writes == 1 && !fault);
+  read_status(data);
+  assert(data[S_EFFECT] == FX_SEQUENCE && read_be16(data + S_FREQUENCY_HI) == 1047);
+  tick(100);
+  read_status(data);
+  assert(read_be16(data + S_FREQUENCY_HI) == 1319);
+  // A fast Z80 start queues its pips behind the supervisor chime.
+  z80_speaker_notify_active();
+  settle();
+  read_status(data);
+  assert(data[S_EFFECT] == FX_SEQUENCE && data[S_QUEUED] == 1);
+  tick(100);
+  read_status(data);
+  assert(read_be16(data + S_FREQUENCY_HI) == 1568);
+  tick(100);
+  read_status(data);
+  assert(read_be16(data + S_FREQUENCY_HI) == 2093);
+  tick(240);
+  read_status(data);
+  assert(data[S_EFFECT] == FX_PULSES && read_be16(data + S_FREQUENCY_HI) == 1760);
+  tick(80);
+  read_status(data);
+  assert((data[S_FLAGS] & STATUS_PLAYING) && !read_be16(data + S_FREQUENCY_HI));
+  tick(499);
+  read_status(data);
+  assert(!read_be16(data + S_FREQUENCY_HI));
+  tick(1);
+  read_status(data);
+  assert(read_be16(data + S_FREQUENCY_HI) == 1760);
+  tick(80);
+  read_status(data);
+  assert(!(data[S_FLAGS] & STATUS_PLAYING));
+
+  // An absent chip skips the chime without disabling the bridge or polling.
+  reset();
+  device_ready_at = UINT64_MAX;
+  z80_speaker_notify();
+  settle();
+  assert(reads > 1 && !writes && !fault && !disabled && dropped == 1);
+  assert(now >= 250000 && now < 260000);
+  const unsigned startup_reads = reads;
+  for (unsigned i = 0; i < 100; ++i) z80_speaker_service();
+  assert(reads == startup_reads && !writes);
+  device_ready_at = now;
+  z80_speaker_notify_active();
+  settle();
+  assert(reads == startup_reads + 1 && writes == 1 && !fault);
+
+  reset(); device_ready_at = UINT64_MAX;
+  z80_speaker_notify();
+  z80_speaker_notify_active();
+  settle();
+  assert(reads > 2 && !writes && !disabled && !fault && dropped == 2);
+
+  reset(); bus_result = display_i2c::Result::failed;
+  z80_speaker_notify();
+  settle();
+  assert(!writes && disabled && fault == BUS_FAILURE);
+
+  reset(); wrong_version = true;
+  z80_speaker_notify();
+  settle();
+  assert(!writes && disabled && fault == PROTOCOL_MISMATCH);
+
+  reset(); never_execute = true;
+  z80_speaker_notify();
+  settle();
+  assert(!writes && !fault && now >= 50000);
+
+  // Main-loop notifications preserve an OUT packet being collected by IRQ.
+  reset();
+  z80_speaker_out(COMMAND_STOP);
+  z80_speaker_notify();
+  z80_speaker_out(7);
+  read_status(data);
+  assert(writes == 2 && data[S_REQUEST_ID] == 7 && data[S_RESULT] == RESULT_STOPPED);
+
+  // Application playback takes priority over a supervisor cue.
+  reset();
+  z80_speaker_notify();
+  settle();
+  packet_out({COMMAND_PLAY, 1, 1, 0, 100, 100, FX_PRESET, PRESET_COIN});
+  read_status(data);
+  assert(data[S_ACTIVE_ID] == 1 && data[S_PRESET] == PRESET_COIN);
 }
 
 static void test_packets_and_snapshots() {
@@ -388,6 +529,8 @@ static void test_print_status() {
 }
 
 int main() {
+  test_cold_start_readiness();
+  test_supervisor_cues();
   test_idle_pass_is_free();
   test_print_status();
   test_packets_and_snapshots();

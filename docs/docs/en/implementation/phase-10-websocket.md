@@ -181,6 +181,12 @@ SSD1315 uses the SSD1306 command set: initialization selects a 32-row
 multiplex, sequential COM pins and the internal charge pump. The panel stays
 off until all four initial RAM pages have been acknowledged.
 
+Before SRAM loading and verification, core 0 initializes the OLED and sends a
+centered **BOOTING** message through the shared PIO/DMA transport. It finishes
+the page transfers before loading starts; the panel holds the message without
+bus traffic throughout the load. The IP/uptime display returns when loading
+finishes. An absent or failed OLED does not prevent boot.
+
 Two persistent 512-byte bitmaps hold desired and confirmed pixels. The IP
 address occupies pages 0-1 and the uptime pages 2-3. The cached IP field is
 not rasterized on every tick, and only a changed field's pages are compared;
@@ -297,6 +303,21 @@ with the 47 ohm series resistor, volume pot and UF4004 flyback diode.
 Restore SBC power with
 external +5 V first and USB second; disconnect USB first.
 
+At supervisor startup, after the clock and core 1 readiness checks, core 0
+probes `0x42` for a matching protocol status and queues a cheerful C6-E6-G6-C7
+chime. The bounded probe and command transfer finish before SRAM loading;
+on NACK, the startup presence probe retries every 5 ms for up to 250 ms so a
+controller still starting after power-on can respond. A ready controller needs
+no fixed delay. If it stays absent, a diagnostic reports the skipped chime and
+boot continues. PLAY commands are sent once. The ATtiny85 times playback
+independently during loading. The chime plays once
+per supervisor boot. After a successful Z80 clock/reset start, core 0 probes
+again and queues two 1760 Hz, 80 ms pips with 500 ms of silence between them.
+The pips follow any chime still playing. Both cues have priority zero so
+application sounds can replace them. An absent controller skips the cue
+without preventing boot; there is no idle polling. This detects the ATtiny85, not the physical speaker
+connection.
+
 The [speaker bridge](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/stage10_websocket_terminal/speaker_io.cpp)
 implements [port `0x15`](../system/io-ports.md#speaker-port) with unchanged
 DXSVC packets. Core 0 collects bounded packets and reads latched RAM snapshots.
@@ -306,7 +327,7 @@ writes are paced 500 µs apart because the ATtiny85 has a single command slot.
 A command it refuses (NACK) or that finds the bridge queue full is dropped and
 counted. A status request reads the device, re-reading while a command is still
 pending, and releases the waiting Z80 IN with that status. The transfers are PIO and
-DMA, so core 0 never blocks on them, and core 1's network and flash work cannot
+DMA, so runtime service is nonblocking, and core 1's network and flash work cannot
 delay a deferred reply. PIO keeps WAIT asserted while the reply is outstanding. A reply
 still outstanding after 100 ms is released with an invalid status and sound is
 disabled with a `[speaker] FAIL: bridge service stalled` message, well inside

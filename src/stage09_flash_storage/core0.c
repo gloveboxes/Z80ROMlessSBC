@@ -192,6 +192,13 @@ static void core0_i2c_service(bool oled_updates) {
   z80_oled_service(oled_updates);
 }
 
+static void core0_show_booting(bool active) {
+  z80_oled_set_booting(active);
+  // Leave no shared-bus transfer in flight across synchronous SRAM loading.
+  while (!z80_oled_quiescent() || !z80_speaker_quiescent())
+    core0_i2c_service(true);
+}
+
 static void core0_bus_wait(void) {
   core0_i2c_service(false);
   z80_io_trap_drain_writes();
@@ -247,9 +254,15 @@ static void load_image(void) {
   publish_cpu_state();
   if (!Z80_STAGE09_AUTOBOOT)
     printf("\n[boot] Load/verify only; x cancels at a 256-byte boundary.\n");
+#ifdef Z80_STAGE10_NETWORK
+  core0_show_booting(true);
+#endif
   bool loaded = z80_flash_storage_init_observed(observe_boot, NULL);
   loading = false;
   publish_cpu_state();
+#ifdef Z80_STAGE10_NETWORK
+  core0_show_booting(false);
+#endif
   if (!loaded) {
     const z80_boot_status_t *status = z80_flash_boot_status();
     boot_failure = status_boot_error_name(status->error);
@@ -293,6 +306,9 @@ static void start_cpm(void) {
     return;
   }
   running = true;
+#ifdef Z80_STAGE10_NETWORK
+  z80_speaker_notify_active();
+#endif
   __atomic_store_n(&workers_ready, 1, __ATOMIC_RELEASE);
   boot_deadline = make_timeout_time_ms(10000);
   if (!Z80_STAGE09_AUTOBOOT)
@@ -324,6 +340,9 @@ static void start_disk_diagnostic(void) {
     return;
   }
   running = true;
+#ifdef Z80_STAGE10_NETWORK
+  z80_speaker_notify_active();
+#endif
   boot_deadline = make_timeout_time_ms(300000);
   printf("\n[diag] Read-only Z80 INIR/OTIR disk test at %lu MHz: "
          "all 4 drives x 4096 records x 128 bytes. No disk writes. "
@@ -645,6 +664,13 @@ int core0_main(void) {
       tight_loop_contents();
     }
   }
+#ifdef Z80_STAGE10_NETWORK
+  z80_speaker_notify();
+  // Complete the bounded probe and command transfer before the synchronous
+  // SRAM loader. The ATtiny85 handles playback independently during loading.
+  while (!z80_speaker_quiescent())
+    z80_speaker_service();
+#endif
   if (Z80_STAGE09_AUTOBOOT) {
     load_image();
     if (image_verified)
@@ -652,11 +678,11 @@ int core0_main(void) {
   }
   publish_cpu_state();
   while (true) {
-    if (__atomic_load_n(&workers_ready, __ATOMIC_ACQUIRE)) {
 #ifdef Z80_STAGE10_NETWORK
-      // Before the trap poll, so a finished transfer releases its IN this pass.
-      core0_i2c_service(i2c_updates_allowed());
+    // Also finish cues when the CPU is held in reset or a boot has failed.
+    core0_i2c_service(i2c_updates_allowed());
 #endif
+    if (__atomic_load_n(&workers_ready, __ATOMIC_ACQUIRE)) {
       z80_flash_core0_service();
     }
     if (core1_started && z80_io_ports_reboot_requested()) {

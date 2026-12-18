@@ -8,6 +8,10 @@ extern "C" {
 #endif
 /* Core 0 only: shares the I2C bus with the speaker bridge. */
 void z80_oled_service(bool updates_allowed);
+/* Core 0, between transfers: select the loading screen or normal status. */
+void z80_oled_set_booting(bool booting);
+/* True after the selected screen is acknowledged, or if the OLED is absent. */
+bool z80_oled_quiescent(void);
 void z80_oled_print_status(void);
 #ifdef __cplusplus
 }
