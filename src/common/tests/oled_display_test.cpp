@@ -416,10 +416,10 @@ static void test_booting_screen() {
   assert(!z80_oled_quiescent());
   settle();
   assert(z80_oled_quiescent() && oled_display::enabled && !address_reads);
-  assert(!page_has_pixels(0) && page_has_pixels(1) && page_has_pixels(2) &&
-         !page_has_pixels(3));
+  for (unsigned page = 0; page < 4; ++page) assert(page_has_pixels(page));
   uint8_t expected[512] = {};
-  reference_text(expected, 37, 11, "BOOTING");
+  reference_text(expected, 37, 3, "BOOTING");
+  reference_text(expected, 27, 20, "Z80 CPM 64K");
   unsigned page_transfers = 0;
   for (const auto &transaction : machine.transactions) {
     if (transaction.size() != 136 || transaction[1] != 0x80)
