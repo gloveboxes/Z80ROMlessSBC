@@ -10,7 +10,8 @@
 #include "hardware/pwm.h"
 #endif
 
-static volatile uint32_t actual_clock_hz;
+/* Core 0 publishes the accepted run rate for the core 1 device-info service. */
+static uint32_t actual_clock_hz;
 
 void __not_in_flash_func(z80_clock_prepare_stepping)(void) {
   z80_clock_stop();
@@ -28,14 +29,14 @@ void __not_in_flash_func(z80_clock_prepare_stepping)(void) {
 }
 
 uint32_t z80_clock_get_hz(void) {
-  return actual_clock_hz;
+  return __atomic_load_n(&actual_clock_hz, __ATOMIC_RELAXED);
 }
 
 #if defined(Z80_BANKED_PIO)
 bool z80_clock_set_hz(uint32_t hz) {
   if (!z80_banked_pio_clock_start(hz))
     return false;
-  actual_clock_hz = hz;
+  __atomic_store_n(&actual_clock_hz, hz, __ATOMIC_RELAXED);
   return true;
 }
 
@@ -81,7 +82,8 @@ bool z80_clock_set_hz(uint32_t hz) {
   gpio_set_function(PIN_CLK, GPIO_FUNC_PWM);
   pwm_set_enabled(slice_num, true);
   uint64_t product = (uint64_t)best_divider * best_count;
-  actual_clock_hz = (uint32_t)(((uint64_t)sys_clk + product / 2u) / product);
+  uint32_t rate = (uint32_t)(((uint64_t)sys_clk + product / 2u) / product);
+  __atomic_store_n(&actual_clock_hz, rate, __ATOMIC_RELAXED);
   return true;
 }
 

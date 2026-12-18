@@ -10,6 +10,8 @@
 
 uint8_t test_flash[PICO_FLASH_SIZE_BYTES];
 static uint64_t now_us;
+static uint32_t run_hz;
+uint32_t z80_clock_get_hz(void) { return run_hz; }
 static bool interrupts_disabled;
 static uint8_t response[IO_SERVICE_MAX_PAYLOAD + 1];
 static size_t response_length;
@@ -115,9 +117,32 @@ static uint8_t clock_timer_active(void) {
   return z80_io_port_in(23);
 }
 
+static void test_run_clock(void) {
+  const uint8_t request[] = {IO_UTILITY_SYSTEM_INFO, IO_INFO_Z80_CLOCK_MHZ};
+  assert(IO_SERVICE_UTILITY == 0x21 && request[0] == 1 && request[1] == 3);
+  begin(IO_SERVICE_UTILITY, request, 1);
+  assert(finish() == IO_SERVICE_ERROR && response[0] == IO_SERVICE_INVALID_LENGTH);
+  begin(IO_SERVICE_UTILITY, request, sizeof(request));
+  assert(finish() == IO_SERVICE_ERROR && response[0] == IO_SERVICE_UNAVAILABLE);
+  const struct { uint32_t hz; const char *text; } rates[] = {
+    {20000000, "20"}, {26000000, "26"}, {30000000, "30"},
+  };
+  for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
+    run_hz = rates[i].hz;
+    begin(IO_SERVICE_UTILITY, request, sizeof(request));
+    assert(z80_io_port_in(IO_SERVICE_COMMAND_PORT) == IO_SERVICE_BUSY);
+    assert(finish() == IO_SERVICE_RESPONSE_READY);
+    assert(response_length == strlen(rates[i].text));
+    assert(strcmp((char *)response, rates[i].text) == 0);
+  }
+  begin(IO_SERVICE_UTILITY, (const uint8_t[]){1, 4}, 2);
+  assert(finish() == IO_SERVICE_ERROR && response[0] == IO_SERVICE_INVALID_PARAMETER);
+}
+
 int main(void) {
   memset(test_flash, 0xff, sizeof(test_flash));
   z80_io_ports_init();
+  test_run_clock();
   expect_clock(0, "0");
   SNTP_SET_SYSTEM_TIME(0);
   for (uint8_t operation = 1; operation <= 4; ++operation)

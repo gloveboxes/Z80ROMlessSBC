@@ -140,6 +140,18 @@ int main(int argc, char **argv)
     (void)adapter.input(adapter.context, 4);
     (void)adapter.input(adapter.context, 4);
     assert(adapter.input(adapter.context, 2) == 0);
+    /* Utility [1, 3] is a valid Z80 clock request, unavailable on the host. */
+    adapter.output(adapter.context, 2, 0x21);
+    adapter.output(adapter.context, 3, 2);
+    adapter.output(adapter.context, 3, 0);
+    adapter.output(adapter.context, 3, 1);
+    adapter.output(adapter.context, 3, 3);
+    assert(adapter.input(adapter.context, 2) == 0xff);
+    assert(adapter.input(adapter.context, 4) == 1);
+    assert(adapter.input(adapter.context, 4) == 0);
+    assert(adapter.input(adapter.context, 4) == 5);
+    adapter.output(adapter.context, 2, 0);
+    assert(adapter.input(adapter.context, 2) == 0);
     adapter.output(adapter.context, 2, 0x70);
     adapter.output(adapter.context, 3, 1);
     adapter.output(adapter.context, 3, 0);

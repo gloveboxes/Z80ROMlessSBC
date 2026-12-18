@@ -1,4 +1,5 @@
 #include "io_service.h"
+#include "z80sbc/clock.h"
 #include "z80sbc/network_time.h"
 
 #include <stdio.h>
@@ -92,16 +93,25 @@ uint16_t z80_service_random(void) {
 }
 
 size_t z80_service_info(uint8_t selector, char *text, size_t capacity) {
-  if (selector == 1) {
+  if (selector == IO_INFO_HOSTNAME)
+    return get_cached_hostname(text, capacity);
+  if (selector == IO_INFO_WIFI_IP) {
     return z80_io_ports_get_network_address(text, capacity);
   }
-  if (selector == 2) {
+  if (selector == IO_INFO_DEVICE_ID) {
     if (capacity < 2 * PICO_UNIQUE_BOARD_ID_SIZE_BYTES + 1)
       return 0;
     pico_get_unique_board_id_string(text, capacity);
     return strlen(text);
   }
-  return get_cached_hostname(text, capacity);
+  if (selector == IO_INFO_Z80_CLOCK_MHZ) {
+    uint32_t hz = z80_clock_get_hz();
+    if (!hz || hz % 1000000u)
+      return 0;
+    int length = snprintf(text, capacity, "%lu", (unsigned long)(hz / 1000000u));
+    return length > 0 && (size_t)length < capacity ? (size_t)length : 0;
+  }
+  return 0;
 }
 
 bool z80_network_time_synced(void) {

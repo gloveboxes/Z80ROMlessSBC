@@ -29,6 +29,16 @@ enum {
   IO_SERVICE_HTTP = 0x70,
 };
 
+/* IO_SERVICE_UTILITY payload [IO_UTILITY_SYSTEM_INFO, selector].
+ * Replies are counted text without a trailing NUL or units. */
+enum {
+  IO_UTILITY_SYSTEM_INFO = 1,
+  IO_INFO_HOSTNAME = 0,
+  IO_INFO_WIFI_IP = 1,
+  IO_INFO_DEVICE_ID = 2,
+  IO_INFO_Z80_CLOCK_MHZ = 3,
+};
+
 typedef enum {
   IO_SERVICE_READY = 0,
   IO_SERVICE_COMPLETE = 1,

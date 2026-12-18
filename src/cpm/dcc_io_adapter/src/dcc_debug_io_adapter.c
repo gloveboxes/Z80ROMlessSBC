@@ -47,7 +47,7 @@ static io_service_error_t submit_utility(const uint8_t *data, size_t length)
     if (operation > 5)
         return IO_SERVICE_UNKNOWN_OPERATION;
     expected_length =
-        operation == 1 || operation == 2 || operation == 4 ? 2u : 1u;
+        operation == IO_UTILITY_SYSTEM_INFO || operation == 2 || operation == 4 ? 2u : 1u;
     if (length != expected_length)
         return IO_SERVICE_INVALID_LENGTH;
 
@@ -58,8 +58,10 @@ static io_service_error_t submit_utility(const uint8_t *data, size_t length)
                 45, 0, (char *)s_service_result.data,
                 sizeof(s_service_result.data));
             break;
-        case 1:
-            if (data[1] > 2)
+        case IO_UTILITY_SYSTEM_INFO:
+            if (data[1] == IO_INFO_Z80_CLOCK_MHZ)
+                return IO_SERVICE_UNAVAILABLE; /* No physical Z80 clock. */
+            if (data[1] > IO_INFO_Z80_CLOCK_MHZ)
                 return IO_SERVICE_INVALID_PARAMETER;
             response_length = utility_output(
                 48, data[1], (char *)s_service_result.data,

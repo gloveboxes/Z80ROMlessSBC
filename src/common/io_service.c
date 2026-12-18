@@ -167,8 +167,9 @@ static io_service_error_t utility_service(void) {
   uint8_t operation = request.data[0];
   if (operation > 5)
     return IO_SERVICE_UNKNOWN_OPERATION;
-  if (request.length !=
-      ((operation == 1 || operation == 2 || operation == 4) ? 2u : 1u))
+  bool has_argument = operation == IO_UTILITY_SYSTEM_INFO ||
+                      operation == 2 || operation == 4;
+  if (request.length != (has_argument ? 2u : 1u))
     return IO_SERVICE_INVALID_LENGTH;
   if (operation == 4 || operation == 5) {
     if (operation == 4 && request.data[1] > 1)
@@ -189,8 +190,8 @@ static io_service_error_t utility_service(void) {
     result.data[0] = (uint8_t)random;
     result.data[1] = (uint8_t)(random >> 8);
     result.length = 2;
-  } else if (operation == 1) {
-    if (request.data[1] > 2)
+  } else if (operation == IO_UTILITY_SYSTEM_INFO) {
+    if (request.data[1] > IO_INFO_Z80_CLOCK_MHZ)
       return IO_SERVICE_INVALID_PARAMETER;
     result.length = z80_service_info(request.data[1], (char *)result.data,
                                      sizeof(result.data));
@@ -209,7 +210,7 @@ static io_service_error_t utility_service(void) {
     __atomic_store_n(&reboot_requested, 1, __ATOMIC_RELEASE);
     return IO_SERVICE_OK;
   } else {
-    static const char version[] = "Z84C0020PEC @ 20MHz, 64K, Pico 2 W Supervisor\n";
+    static const char version[] = "Z84C0020PEC 64K, Pico 2 W Supervisor";
     memcpy(result.data, version, sizeof(version));
     result.length = sizeof(version) - 1;
   }

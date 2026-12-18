@@ -393,8 +393,19 @@ or compressed bodies fail. TLS/parsing run on core 1, outside Z80 traps.
 
 System-info selectors are 0 = hostname `z80-nexus-xxxxxx` (the final six
 hexadecimal characters of the board ID, in lowercase), 1 = current Wi-Fi
-IPv4 address, and 2 = Pico unique board ID. The IPv4 selector returns
-UNAVAILABLE without a connection, including Phase 9. Reboot requires the
+IPv4 address, 2 = Pico unique board ID and 3 = Z80 run clock. The IPv4
+selector returns UNAVAILABLE without a connection, including Phase 9.
+
+Utility group `0x21` with payload `[1, 3]`
+(`IO_UTILITY_SYSTEM_INFO`, `IO_INFO_Z80_CLOCK_MHZ`) returns the configured
+Z80 clock as decimal text in whole MHz, without units. `DEVICE.COM` displays this
+separately from the board description returned by `[3]`. In C,
+`int mhz = svc_z80_clock_mhz();` returns the rate or a negative service
+error. The rate stays constant during I/O holds. It describes the PIO
+configuration and does not measure instruction throughput or pin timing.
+The desktop adapter returns UNAVAILABLE because it has no physical Z80 clock.
+
+Reboot requires the
 exact confirmation byte `0xA5`; it flushes queued/cached disk writes, then
 core 0 disables traps, holds reset, isolates the data paths and stops the
 clock before watchdog reboot. New disk commands are gated before the reboot
@@ -493,6 +504,14 @@ Read uptime:
   OUT 03,00                 ; operation = uptime seconds
   IN 02 until 02 or FF       ; RESPONSE_READY or ERROR
   IN 04 twice, then length bytes
+
+Read the Z80 clock in MHz (hex bytes)
+  OUT 02,21                  ; utility group
+  OUT 03,02  OUT 03,00       ; two-byte payload
+  OUT 03,01  OUT 03,03       ; system info, Z80 clock
+  IN 02 until 02 or FF       ; RESPONSE_READY or ERROR
+  IN 04 twice, then length bytes
+  Example reply for 30 MHz   02 00 33 30
 
 Set TZ=UTC0:
   OUT 02,30

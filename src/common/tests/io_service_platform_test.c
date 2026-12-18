@@ -9,6 +9,7 @@ static bool locked;
 static const char *configured_timezone;
 static unsigned board_id_reads;
 
+uint32_t z80_clock_get_hz(void) { return 30000000u; }
 uint64_t time_us_64(void) { return now; }
 uint32_t get_rand_32(void) { return 0xfedcba98u; }
 uint32_t save_and_disable_interrupts(void) {
@@ -66,6 +67,9 @@ int main(void) {
   assert(strcmp(text, "198.51.100.123") == 0);
   assert(z80_service_info(2, text, sizeof(text)) == 16);
   assert(strcmp(text, "0123456789ABCDEF") == 0);
+  assert(z80_service_info(3, text, 2) == 0);
+  assert(z80_service_info(3, text, 3) == 2);
+  assert(strcmp(text, "30") == 0);
   assert(!z80_service_clock(1, text, sizeof(text)));
   time_t timestamp = -1;
   assert(z80_network_time(&timestamp) == 0 && timestamp == 0);
