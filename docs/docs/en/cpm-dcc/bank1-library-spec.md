@@ -125,7 +125,7 @@ variable offsets and uses its image end as `heap_base`.
 
 | Library | Image | BSS | Heap | Stack |
 | --- | --- | --- | --- | --- |
-| LIBDEMO `DATA.LIB` | 8,863 bytes, `0100h–239Eh` | 4 bytes | 41,565 bytes, `23A3h–C5FFh` | 512 bytes, `C600h–C7FFh` |
+| LIBDEMO `DATA.LIB` | 8,213 bytes, `0100h–2114h` | 4 bytes | 42,215 bytes, `2119h–C5FFh` | 512 bytes, `C600h–C7FFh` |
 | ISAM `ISAM.LIB` | 43,006 bytes, `0100h–A8FDh` | 1,104 bytes | 5,810 bytes, `AD4Eh–C3FFh` | 1,024 bytes, `C400h–C7FFh` |
 
 Exact figures follow each build. Use DCC's `meminfo()` inside the library
