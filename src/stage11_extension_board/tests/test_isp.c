@@ -8,6 +8,7 @@
 static uint8_t flash[FLASH_BYTES], page_buffer[PAGE_BYTES];
 static unsigned reset_high, reset_low, erases, pages, polls, attempts, commands;
 static unsigned load_word, pages_this_erase, baud_count, baud_rates[PROGRAM_ATTEMPTS];
+static unsigned fuse_reads, incomplete_signature_attempts;
 static unsigned reads[FLASH_BYTES];
 static bool high_next, pins_input[32], reset_state, programming_enabled;
 static bool resync_required;
@@ -16,7 +17,7 @@ static uint8_t signature_last, fuse_low, fuse_high;
 static bool no_echo, busy_forever, busy_after_page, corrupt, spi_failure, fail_load;
 static bool bad_erase, bad_first_read, bad_final_read, late_corrupt, bad_padding;
 static unsigned first_write_failures;
-static bool wrong_target_on_retry, false_ready;
+static bool wrong_target_on_retry, false_ready, unstable_fuses;
 
 void gpio_init(unsigned pin) { (void)pin; }
 void gpio_put(unsigned pin, bool value) {
@@ -25,7 +26,7 @@ void gpio_put(unsigned pin, bool value) {
     if (value) {
         ++reset_high;
         programming_enabled = resync_required = high_next = false;
-        load_word = 0;
+        load_word = fuse_reads = 0;
     } else {
         ++reset_low;
     }
@@ -71,6 +72,7 @@ int spi_write_read_blocking(void *spi, const uint8_t *tx, uint8_t *rx, size_t si
             programming_enabled = !no_echo;
         } else {
             assert(tx[1] == 0x80);
+            assert(fuse_reads == 2);
             ++erases;
             memset(flash, 0xff, sizeof(flash));
             memset(reads, 0, sizeof(reads));
@@ -83,9 +85,16 @@ int spi_write_read_blocking(void *spi, const uint8_t *tx, uint8_t *rx, size_t si
     case 0x30:
         assert(tx[2] <= 2);
         rx[3] = tx[2] == 0 ? 0x1e : tx[2] == 1 ? 0x93 : signature_last;
+        if (baud_count <= incomplete_signature_attempts && tx[2] > 0) {
+            rx[3] = 0xff;
+        }
         break;
     case 0x50: rx[3] = fuse_low; break;
-    case 0x58: rx[3] = fuse_high; break;
+    case 0x58:
+        rx[3] = fuse_high;
+        if (unstable_fuses && fuse_reads == 1) { rx[3] ^= 0x08; }
+        ++fuse_reads;
+        break;
     case 0xf0:
         assert(now_ms >= earliest_poll_ms);
         ++polls;
@@ -144,6 +153,7 @@ static void setup(void) {
     memset(pins_input, 0, sizeof(pins_input));
     reset_high = reset_low = erases = pages = polls = attempts = commands = 0;
     load_word = pages_this_erase = baud_count = 0;
+    fuse_reads = incomplete_signature_attempts = 0;
     high_next = reset_state = programming_enabled = resync_required = false;
     now_ms = earliest_poll_ms = 0;
     signature_last = 0x0b;
@@ -152,7 +162,7 @@ static void setup(void) {
     no_echo = busy_forever = busy_after_page = corrupt = spi_failure = fail_load = false;
     bad_erase = bad_first_read = bad_final_read = late_corrupt = bad_padding = false;
     first_write_failures = 0;
-    wrong_target_on_retry = false_ready = false;
+    wrong_target_on_retry = false_ready = unstable_fuses = false;
 }
 
 static void check_released(void) {
@@ -197,13 +207,28 @@ int main(void) {
     check_released();
     setup(); first_write_failures = PROGRAM_ATTEMPTS;
     assert(!program_target(image, 65) && erases == PROGRAM_ATTEMPTS && pages == PROGRAM_ATTEMPTS);
-    assert(baud_count == PROGRAM_ATTEMPTS && baud_rates[2] == 5000);
+    assert(baud_count == PROGRAM_ATTEMPTS && baud_rates[2] == 2500);
     check_released();
     setup(); first_write_failures = 1; wrong_target_on_retry = true;
     assert(!program_target(image, 65) && erases == 1 && pages == 1);
     check_released();
     setup(); no_echo = true;
-    assert(!program_target(image, 2) && erases == 0 && attempts == 3);
+    assert(!program_target(image, 2) && erases == 0 && attempts == PROGRAM_ATTEMPTS * 3);
+    check_released();
+    setup(); incomplete_signature_attempts = 1;
+    assert(program_target(image, 65) && erases == 1 && pages == 2);
+    assert(baud_count == 2 && baud_rates[1] == 5000 && attempts == 3);
+    check_released();
+    setup(); incomplete_signature_attempts = 2;
+    assert(program_target(image, 65) && erases == 1 && pages == 2);
+    assert(baud_count == 3 && baud_rates[2] == 2500 && attempts == 4);
+    check_released();
+    setup(); incomplete_signature_attempts = PROGRAM_ATTEMPTS;
+    assert(!program_target(image, 65) && erases == 0 && baud_count == PROGRAM_ATTEMPTS);
+    assert(flash[0] == 0xa5);
+    check_released();
+    setup(); unstable_fuses = true;
+    assert(!program_target(image, 65) && erases == 0 && baud_count == PROGRAM_ATTEMPTS);
     check_released();
     setup(); signature_last = 0x0a;
     assert(!program_target(image, 2) && erases == 0);

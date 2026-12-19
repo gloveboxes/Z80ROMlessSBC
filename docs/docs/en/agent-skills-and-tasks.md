@@ -42,6 +42,8 @@ The task catalog below mirrors
 Run visible tasks with **Tasks: Run Task**. Hidden setup tasks run automatically
 as prerequisites.
 
+Pico firmware build tasks use CMake `Release` mode (`-O3` for C and C++).
+
 !!! warning "Tasks can change files or connected hardware"
     Tasks marked **Pico** interrupt the target board and replace flash only
     after a safety confirmation. Apply external +5 V before USB, remove USB

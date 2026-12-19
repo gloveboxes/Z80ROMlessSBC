@@ -126,8 +126,9 @@ steps 4-7 above.
 ## What the programmer does
 
 The program enters ISP at 10 kHz, checks the `AC 53 00 00` response
-(third received byte must be `53`), checks signature `1E 93 0B` and
-fuses, and issues `AC 80 00 00` to erase the chip. Erase and page writes
+(third received byte must be `53`), confirms signature `1E 93 0B` and
+consistent valid fuses on two consecutive reads, and issues `AC 80 00 00`
+to erase the chip. Erase and page writes
 allow 12 ms and 6 ms respectively before polling busy with a bounded timeout,
 providing margin over the [ATtiny85 programming delays](https://ww1.microchip.com/downloads/en/DeviceDoc/atmel-2586-avr-8-bit-microcontroller-attiny25-attiny45-attiny85_datasheet.pdf#page=153).
 
@@ -135,8 +136,10 @@ After erase, the programmer re-enters ISP, checks the target again and
 verifies that the first 64-byte page is blank. It writes and verifies each
 page, then checks all 8192 flash bytes, including erased padding. A read
 mismatch requires two consecutive correct rereads to continue. A failed
-erase, write or verification triggers a fresh ISP session and chip erase
-at 5 kHz, up to two retries. Each attempt validates the target before erasing.
+ISP enable, target identification, erase, write or verification triggers
+a fresh ISP session at 5 kHz, then 2.5 kHz if necessary. There are at most
+three attempts. Each attempt validates the target before erasing, so an
+incomplete signature such as `1E FF FF` causes a communication retry.
 
 On completion, MOSI/SCK/MISO become inputs and RESET is released high. After
 a final failure the target firmware may be incomplete. Fix the fault, reset

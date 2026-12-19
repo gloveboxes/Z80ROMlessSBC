@@ -12,7 +12,6 @@
 #define PIN_SCK 18u
 #define PIN_MOSI 19u
 #define ISP_BAUD 10000u
-#define ISP_RETRY_BAUD (ISP_BAUD / 2u)
 #define PROGRAM_ATTEMPTS 3u
 #define ERASE_SETTLE_MS 12u
 #define PAGE_SETTLE_MS 6u
@@ -76,7 +75,7 @@ static bool enter_programming(void) {
     return false;
 }
 
-static bool identify_target(void) {
+static bool read_target(uint8_t *low, uint8_t *high) {
     uint8_t signature[3];
     for (uint8_t i = 0; i < 3; ++i) {
         signature[i] = instruction(0x30, 0, i, 0, NULL);
@@ -88,19 +87,32 @@ static bool identify_target(void) {
     printf("Signature: %02x %02x %02x\n",
            signature[0], signature[1], signature[2]);
     if (signature[0] != 0x1e || signature[1] != 0x93 || signature[2] != 0x0b) {
-        printf("ERROR: Target is not an ATtiny85; refusing to erase.\n");
+        printf("ERROR: Unexpected ISP signature (expected 1e 93 0b).\n");
         return false;
     }
-    uint8_t low = instruction(0x50, 0, 0, 0, NULL);
-    uint8_t high = instruction(0x58, 0x08, 0, 0, NULL);
+    *low = instruction(0x50, 0, 0, 0, NULL);
+    *high = instruction(0x58, 0x08, 0, 0, NULL);
     if (!transfer_ok) {
         printf("ERROR: SPI fuse read failed.\n");
         return false;
     }
-    printf("Fuses: low=%02x high=%02x (not modified).\n", low, high);
-    if ((low & 0x4f) != 0x42 || (high & 0xf0) != 0xd0) {
+    printf("Fuses: low=%02x high=%02x (not modified).\n", *low, *high);
+    if ((*low & 0x4f) != 0x42 || (*high & 0xf0) != 0xd0) {
         printf("ERROR: Requires internal 8 MHz RC, RESET enabled, SPI enabled "
                "and debugWIRE/CKOUT/always-on watchdog disabled; refusing to erase.\n");
+        return false;
+    }
+    return true;
+}
+
+static bool identify_target(void) {
+    uint8_t low, high, confirmed_low, confirmed_high;
+    if (!read_target(&low, &high) ||
+        !read_target(&confirmed_low, &confirmed_high)) {
+        return false;
+    }
+    if (low != confirmed_low || high != confirmed_high) {
+        printf("ERROR: Inconsistent ISP fuse readings.\n");
         return false;
     }
     return true;
@@ -194,7 +206,7 @@ static bool program_target(const uint8_t *firmware, size_t size) {
     }
     for (unsigned attempt = 0; attempt < PROGRAM_ATTEMPTS; ++attempt) {
         transfer_ok = true;
-        unsigned baud = spi_init(spi0, attempt == 0 ? ISP_BAUD : ISP_RETRY_BAUD);
+        unsigned baud = spi_init(spi0, ISP_BAUD >> attempt);
         spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
         gpio_set_function(PIN_MISO, GPIO_FUNC_SPI);
         gpio_set_function(PIN_SCK, GPIO_FUNC_SPI);
@@ -202,14 +214,13 @@ static bool program_target(const uint8_t *firmware, size_t size) {
         printf("Programming attempt %u/%u. ISP clock: %u Hz.\n",
                attempt + 1, PROGRAM_ATTEMPTS, baud);
         if (!enter_programming() || !identify_target()) {
-            break;
-        }
-        if (erase_and_program(firmware, size)) {
+            printf("Target validation failed; skipping chip erase for this attempt.\n");
+        } else if (erase_and_program(firmware, size)) {
             success = true;
             break;
         }
         if (attempt + 1 < PROGRAM_ATTEMPTS) {
-            printf("Retrying with a fresh ISP session and chip erase.\n");
+            printf("Retrying with a fresh ISP session at a slower clock.\n");
         }
     }
 done:

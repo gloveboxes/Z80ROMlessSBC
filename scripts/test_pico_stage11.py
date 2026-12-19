@@ -308,6 +308,7 @@ class Stage11Tests(unittest.TestCase):
                     patch.object(pico_build.subprocess, "run") as run:
                 self.assertEqual(pico_build.main(), 0)
                 configure = run.call_args_list[0].args[0]
+                self.assertIn("-DCMAKE_BUILD_TYPE=Release", configure)
                 source = pico_build.REPO_ROOT
                 if standalone:
                     source /= "src/stage11_extension_board"

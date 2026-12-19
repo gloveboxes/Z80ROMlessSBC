@@ -109,6 +109,7 @@ def main() -> int:
         configure = [
             "cmake", "-S", str(source_dir), "-B", str(build_dir),
             "-G", "Ninja", f"-DPICO_BOARD={args.board}",
+            "-DCMAKE_BUILD_TYPE=Release",
         ]
         if args.sdk_path:
             configure.append(f"-DPICO_SDK_PATH={args.sdk_path.expanduser().resolve()}")
