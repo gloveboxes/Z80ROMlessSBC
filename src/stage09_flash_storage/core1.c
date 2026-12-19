@@ -51,6 +51,11 @@ static void forward_terminal_byte(uint8_t value) {
 #endif
 }
 
+static size_t terminal_rx_room(void) {
+  z80_terminal_buffer_stats_t stats = z80_terminal_get_buffer_stats();
+  return stats.rx_capacity - stats.rx_used;
+}
+
 static void receive_usb_byte(uint8_t value) {
   uint32_t state = __atomic_load_n(&cpu_state, __ATOMIC_ACQUIRE);
   if (command_pending) {
@@ -155,12 +160,26 @@ static void service_usb(void) {
   if (!connected)
     return;
   uint8_t input[32];
-  size_t received = z80_usb_console_read(input, sizeof(input));
+  size_t capacity = sizeof(input);
+  bool limit_input = (state & CPU_RUNNING) != 0;
+#ifdef Z80_STAGE10_NETWORK
+  limit_input = limit_input && !browser_connected &&
+                ((state & CPU_STOPPING) || !z80_network_setup_active());
+#endif
+  /* CP/M can still receive bytes while stopping. Leave the unread suffix
+   * in USB, including supervisor commands queued behind a paste. */
+  if (limit_input) {
+    size_t room = terminal_rx_room();
+    if (capacity > room)
+      capacity = room;
+  }
+  size_t received =
+      capacity ? z80_usb_console_read(input, capacity) : 0;
   for (size_t index = 0; index < received; ++index)
     receive_usb_byte(input[index]);
   /* Only a lone Escape waits on the clock; other passes skip the time read. */
   if (ansi_input_escape_pending() && (state & CPU_RUNNING) &&
-      !command_pending && usb_owns_terminal())
+      !command_pending && usb_owns_terminal() && terminal_rx_room())
     forward_terminal_byte(
         ansi_input_process(0, to_ms_since_boot(get_absolute_time())));
   if (z80_terminal_output_pending() && usb_owns_terminal()) {

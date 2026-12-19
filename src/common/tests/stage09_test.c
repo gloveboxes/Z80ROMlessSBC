@@ -99,7 +99,7 @@ static z80_io_trap_reset_fault_t retained_reset_fault;
 static uint32_t fake_control_errors;
 static char output[16384];
 static size_t output_length;
-static uint8_t input[64];
+static uint8_t input[1024];
 static size_t input_index;
 static size_t input_length;
 
@@ -334,7 +334,7 @@ uint32_t tud_cdc_write_available(void) {
 }
 static unsigned usb_reads;
 size_t z80_usb_console_read(uint8_t *data, size_t capacity) {
-  assert(fake_core == 1 && connected && capacity == 32);
+  assert(fake_core == 1 && connected && capacity > 0 && capacity <= 32);
   ++usb_reads;
   size_t count = 0;
   while (count < capacity && input_index < input_length)
@@ -768,6 +768,43 @@ static void test_usb_backpressure_and_disconnect(void) {
   service_usb();
   assert(z80_terminal_rx_drop_count() == 1);
   assert(strstr(output, "FAIL: terminal overflow"));
+}
+
+static void test_usb_paste_backpressure(void) {
+  reset_fixture();
+  command('l');
+  command('g');
+  usb_was_connected = true;
+
+  const size_t paste_length = sizeof(input) - 2;
+  input_length = sizeof(input);
+  for (size_t index = 0; index < paste_length; ++index)
+    input[index] = (uint8_t)('A' + index % 26);
+  input[paste_length] = USB_COMMAND_ESCAPE;
+  input[paste_length + 1] = 's';
+  for (unsigned pass = 0; pass < 4; ++pass)
+    service_usb();
+  assert(input_index == 128);
+  z80_terminal_buffer_stats_t stats = z80_terminal_get_buffer_stats();
+  assert(stats.rx_used == 128);
+  service_usb();
+  stop_requested = true;
+  size_t status_start = output_length;
+  service_usb();
+  assert(input_index == 128);
+  assert(strstr(output + status_start, "[system] uptime=") == NULL);
+  assert(z80_terminal_rx_drop_count() == 0);
+
+  for (size_t index = 0; index < paste_length; ++index) {
+    assert(virtual_read(1, NULL) & 1u);
+    assert(virtual_read(0, NULL) == (uint8_t)('A' + index % 26));
+    if (input_index < input_length)
+      service_usb();
+  }
+  assert(input_index == input_length);
+  assert(strstr(output + status_start, "[system] uptime=") != NULL);
+  assert(!(virtual_read(1, NULL) & 1u));
+  assert(z80_terminal_rx_drop_count() == 0);
 }
 
 static void test_disconnect_during_output(void) {
@@ -1740,6 +1777,7 @@ int main(void) {
   test_status_uptime();
   test_status_clock();
   test_usb_backpressure_and_disconnect();
+  test_usb_paste_backpressure();
   test_usb_batched_output();
   test_disconnect_during_output();
   test_reset_reporting();

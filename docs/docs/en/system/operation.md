@@ -66,8 +66,10 @@ consumes no GPIO and appears as `/dev/cu.usbmodem...` on macOS. It lets
 the same `0x00`/`0x01` virtual-port contract and bounded queues be tested
 without lwIP timing in the loop. Keep diagnostics framed or on a separate
 CDC interface so debug text cannot become CP/M input. Those applications
-uses ordinary bytes as terminal input and reserves Ctrl-] followed by one
-command byte for framed diagnostics. [Phase 10](../implementation/phase-10-websocket.md)
+use ordinary bytes as terminal input and reserve Ctrl-] followed by one
+command byte for framed diagnostics. When the CP/M input queue fills, USB
+pauses reads until CP/M frees space or stops. Ctrl-] commands share that
+stream and can wait behind a paste. [Phase 10](../implementation/phase-10-websocket.md)
 selects Wi-Fi/WebSocket exclusively while a browser is connected. USB remains
 the CP/M fallback before connection and after disconnect; framed Ctrl-]
 diagnostics remain available even while the browser owns CP/M. Network setup
