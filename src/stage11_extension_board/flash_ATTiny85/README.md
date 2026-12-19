@@ -100,8 +100,9 @@ recovery equipment.
    and opens its USB console. The safety confirmation authorizes
    interrupting its running firmware; SDK USB firmware is rebooted into
    BOOTSEL automatically.
-4. Type uppercase **P**. This explicitly authorizes one erase/program
-   cycle. The programmer holds the ATtiny85 in reset until you do so.
+4. Type uppercase **P**. This authorizes programming, including up to three
+   erase/program attempts if recovery is needed. The programmer holds the
+   ATtiny85 in reset until you do so.
 5. Wait for **SUCCESS: Flash verified.** If programming fails, fix the
    fault and reset the programmer before retrying; do not move an
    incompletely programmed target to the testing board.
@@ -126,14 +127,20 @@ steps 4-7 above.
 
 The program enters ISP at 10 kHz, checks the `AC 53 00 00` response
 (third received byte must be `53`), checks signature `1E 93 0B` and
-fuses, issues `AC 80 00 00`, and polls busy with a bounded timeout.
-It programs the embedded image, verifies the entire flash (including
-erased padding), makes MOSI/SCK/MISO inputs, and releases RESET high.
+fuses, and issues `AC 80 00 00` to erase the chip. Erase and page writes
+allow 12 ms and 6 ms respectively before polling busy with a bounded timeout,
+providing margin over the [ATtiny85 programming delays](https://ww1.microchip.com/downloads/en/DeviceDoc/atmel-2586-avr-8-bit-microcontroller-attiny25-attiny45-attiny85_datasheet.pdf#page=153).
 
-A failure is reported explicitly and RESET is also released. After an
-erase/write failure the target firmware may be incomplete. The programmer
-does not automatically retry an erase, and does not program again until
-the Pico is reset and `P` is entered again.
+After erase, the programmer re-enters ISP, checks the target again and
+verifies that the first 64-byte page is blank. It writes and verifies each
+page, then checks all 8192 flash bytes, including erased padding. A read
+mismatch requires two consecutive correct rereads to continue. A failed
+erase, write or verification triggers a fresh ISP session and chip erase
+at 5 kHz, up to two retries. Each attempt validates the target before erasing.
+
+On completion, MOSI/SCK/MISO become inputs and RESET is released high. After
+a final failure the target firmware may be incomplete. Fix the fault, reset
+the Pico and enter `P` again.
 
 **Chip erase destroys existing flash and clears lock bits. It also erases
 EEPROM unless the EESAVE fuse is programmed. No backup is made.**

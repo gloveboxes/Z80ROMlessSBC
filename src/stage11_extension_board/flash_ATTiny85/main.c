@@ -12,6 +12,10 @@
 #define PIN_SCK 18u
 #define PIN_MOSI 19u
 #define ISP_BAUD 10000u
+#define ISP_RETRY_BAUD (ISP_BAUD / 2u)
+#define PROGRAM_ATTEMPTS 3u
+#define ERASE_SETTLE_MS 12u
+#define PAGE_SETTLE_MS 6u
 #define FLASH_BYTES 8192u
 #define PAGE_BYTES 64u /* ATtiny85: 32 words, not 32 bytes. */
 
@@ -30,7 +34,10 @@ static uint8_t instruction(uint8_t opcode, uint8_t high, uint8_t low,
     return rx[3];
 }
 
-static bool wait_ready(const char *operation) {
+static bool wait_ready(const char *operation, unsigned settle_ms) {
+    /* ATtiny85 datasheet table 20-11: allow at least 9 ms for erase and
+       4.5 ms for page write, even if a noisy MISO reports ready early. */
+    sleep_ms(settle_ms);
     absolute_time_t deadline = make_timeout_time_ms(100);
     do {
         uint8_t busy = instruction(0xf0, 0, 0, 0, NULL);
@@ -81,7 +88,7 @@ static bool identify_target(void) {
     printf("Signature: %02x %02x %02x\n",
            signature[0], signature[1], signature[2]);
     if (signature[0] != 0x1e || signature[1] != 0x93 || signature[2] != 0x0b) {
-        printf("ERROR: Target is not an ATtiny85; nothing erased.\n");
+        printf("ERROR: Target is not an ATtiny85; refusing to erase.\n");
         return false;
     }
     uint8_t low = instruction(0x50, 0, 0, 0, NULL);
@@ -93,8 +100,44 @@ static bool identify_target(void) {
     printf("Fuses: low=%02x high=%02x (not modified).\n", low, high);
     if ((low & 0x4f) != 0x42 || (high & 0xf0) != 0xd0) {
         printf("ERROR: Requires internal 8 MHz RC, RESET enabled, SPI enabled "
-               "and debugWIRE/CKOUT/always-on watchdog disabled; nothing erased.\n");
+               "and debugWIRE/CKOUT/always-on watchdog disabled; refusing to erase.\n");
         return false;
+    }
+    return true;
+}
+
+static uint8_t read_flash_byte(size_t offset) {
+    uint16_t word = (uint16_t)(offset / 2);
+    return instruction((offset & 1u) ? 0x28 : 0x20,
+                       word >> 8, word & 0xff, 0, NULL);
+}
+
+static bool verify_range(const uint8_t *firmware, size_t size,
+                         size_t start, size_t end, const char *operation) {
+    for (size_t offset = start; offset < end; ++offset) {
+        uint8_t expected = offset < size ? firmware[offset] : 0xff;
+        uint8_t actual = read_flash_byte(offset);
+        if (!transfer_ok) {
+            printf("ERROR: SPI flash read failed at 0x%04x.\n", (unsigned)offset);
+            return false;
+        }
+        if (actual == expected) {
+            continue;
+        }
+        printf("%s 0x%04x: expected %02x, received %02x; rechecking.\n",
+               operation, (unsigned)offset, expected, actual);
+        /* Confirm a suspected transient with two consecutive correct reads. */
+        for (unsigned check = 0; check < 2; ++check) {
+            sleep_ms(1);
+            actual = read_flash_byte(offset);
+            if (!transfer_ok || actual != expected) {
+                printf("ERROR: %s 0x%04x: expected %02x, received %02x%s.\n",
+                       operation, (unsigned)offset, expected, actual,
+                       transfer_ok ? "" : " (SPI transfer failed)");
+                return false;
+            }
+        }
+        printf("Read recovered at 0x%04x.\n", (unsigned)offset);
     }
     return true;
 }
@@ -117,51 +160,58 @@ static bool write_flash(const uint8_t *firmware, size_t size) {
         }
         uint16_t address = (uint16_t)(page / 2);
         instruction(0x4c, address >> 8, address & 0xff, 0, NULL);
-        if (!wait_ready("flash page write")) {
+        if (!wait_ready("flash page write", PAGE_SETTLE_MS) ||
+            !verify_range(firmware, size, page, page + PAGE_BYTES, "Page verify")) {
             return false;
         }
-        printf("Written page %u/%u.\n", (unsigned)(page / PAGE_BYTES + 1),
+        printf("Written and verified page %u/%u.\n", (unsigned)(page / PAGE_BYTES + 1),
                (unsigned)((size + PAGE_BYTES - 1) / PAGE_BYTES));
     }
     return true;
 }
 
-static bool verify_flash(const uint8_t *firmware, size_t size) {
-    for (size_t offset = 0; offset < FLASH_BYTES; ++offset) {
-        uint16_t word = (uint16_t)(offset / 2);
-        uint8_t actual = instruction((offset & 1u) ? 0x28 : 0x20,
-                                     word >> 8, word & 0xff, 0, NULL);
-        if (!transfer_ok) {
-            printf("ERROR: SPI flash read failed at 0x%04x.\n", (unsigned)offset);
-            return false;
-        }
-        uint8_t expected = offset < size ? firmware[offset] : 0xff;
-        if (actual != expected) {
-            printf("ERROR: Verify 0x%04x: expected %02x, received %02x.\n",
-                   (unsigned)offset, expected, actual);
-            return false;
-        }
+static bool erase_and_program(const uint8_t *firmware, size_t size) {
+    printf("Erasing flash (EEPROM is also erased unless EESAVE is programmed).\n");
+    instruction(0xac, 0x80, 0, 0, NULL);
+    if (!wait_ready("chip erase", ERASE_SETTLE_MS)) {
+        return false;
     }
-    return true;
+    /* Start loading page zero from a freshly synchronized ISP session. */
+    if (!enter_programming() || !identify_target() ||
+        !verify_range(NULL, 0, 0, PAGE_BYTES, "Erase verify") ||
+        !write_flash(firmware, size)) {
+        return false;
+    }
+    printf("Verifying all 8192 flash bytes, including erased padding...\n");
+    return verify_range(firmware, size, 0, FLASH_BYTES, "Verify");
 }
 
 static bool program_target(const uint8_t *firmware, size_t size) {
-    transfer_ok = true;
     bool success = false;
     if (!firmware || size == 0 || size > FLASH_BYTES) {
         printf("ERROR: Invalid firmware size: %u.\n", (unsigned)size);
         goto done;
     }
-    if (!enter_programming() || !identify_target()) {
-        goto done;
+    for (unsigned attempt = 0; attempt < PROGRAM_ATTEMPTS; ++attempt) {
+        transfer_ok = true;
+        unsigned baud = spi_init(spi0, attempt == 0 ? ISP_BAUD : ISP_RETRY_BAUD);
+        spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+        gpio_set_function(PIN_MISO, GPIO_FUNC_SPI);
+        gpio_set_function(PIN_SCK, GPIO_FUNC_SPI);
+        gpio_set_function(PIN_MOSI, GPIO_FUNC_SPI);
+        printf("Programming attempt %u/%u. ISP clock: %u Hz.\n",
+               attempt + 1, PROGRAM_ATTEMPTS, baud);
+        if (!enter_programming() || !identify_target()) {
+            break;
+        }
+        if (erase_and_program(firmware, size)) {
+            success = true;
+            break;
+        }
+        if (attempt + 1 < PROGRAM_ATTEMPTS) {
+            printf("Retrying with a fresh ISP session and chip erase.\n");
+        }
     }
-    printf("Erasing flash (EEPROM is also erased unless EESAVE is programmed).\n");
-    instruction(0xac, 0x80, 0, 0, NULL);
-    if (!wait_ready("chip erase") || !write_flash(firmware, size)) {
-        goto done;
-    }
-    printf("Verifying all 8192 flash bytes, including erased padding...\n");
-    success = verify_flash(firmware, size);
 done:
     /* Isolate shared ISP pins before the newly flashed USI/buzzer starts. */
     gpio_set_function(PIN_SCK, GPIO_FUNC_SIO);
@@ -196,18 +246,13 @@ int main(void) {
     printf("\nStage 11 ATtiny85 ISP: %u-byte compiled image.\n",
            (unsigned)sizeof(attiny85_firmware));
     printf("SPI0: MISO GP16, RESET GP17, SCK GP18, MOSI GP19.\n");
-    printf("WARNING: This erases the target. Type P to program once.\n");
+    printf("WARNING: This erases the target. Type P to program (up to %u erase attempts).\n",
+           PROGRAM_ATTEMPTS);
     int input;
     do {
         input = getchar_timeout_us(100000);
     } while (input != 'P');
 
-    unsigned baud = spi_init(spi0, ISP_BAUD);
-    spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
-    gpio_set_function(PIN_MISO, GPIO_FUNC_SPI);
-    gpio_set_function(PIN_SCK, GPIO_FUNC_SPI);
-    gpio_set_function(PIN_MOSI, GPIO_FUNC_SPI);
-    printf("ISP clock: %u Hz.\n", baud);
     program_target(attiny85_firmware, sizeof(attiny85_firmware));
     for (;;) {
         tight_loop_contents();

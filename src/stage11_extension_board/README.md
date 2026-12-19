@@ -152,8 +152,10 @@ ctest --test-dir build/stage11-tests --output-on-failure
 ```
 
 Tests compile the actual programmer/target sources against small hardware
-fakes. They cover ISP byte/word/page boundaries, padding, full-flash
-verification, signature/fuse/transport/timeout failures and RESET release;
+fakes. They cover ISP byte/word/page boundaries, erase/write settling,
+padding, full-flash verification, byte-zero corruption and read recovery,
+bounded programming retries, signature/fuse/transport/timeout failures and
+RESET release;
 USI receive/transmit states, master ACK/NACK, partial/maximal packets,
 mailbox backpressure, coherent status reads, acknowledged events/overflow,
 all nonzero 16-bit frequencies, effect boundaries, repeats, rests, clock wrap,
