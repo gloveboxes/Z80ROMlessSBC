@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #define DISK_BYTES (128u * 32u * 128u)
 
@@ -96,6 +97,70 @@ static void write_test_environment(const char *root, char *environment_path,
     assert(fclose(environment) == 0);
 }
 
+/* The framed service is exercised through the real adapter port API. */
+static size_t service(dcc_debug_io_adapter_t *adapter, uint8_t group,
+                      const uint8_t *request, size_t length, uint8_t *reply,
+                      uint8_t expected_status)
+{
+    adapter->output(adapter->context, 2, group);
+    assert(adapter->input(adapter->context, 2) == 3);
+    adapter->output(adapter->context, 3, (uint8_t)length);
+    adapter->output(adapter->context, 3, (uint8_t)(length >> 8));
+    for (size_t i = 0; i < length; ++i)
+        adapter->output(adapter->context, 3, request[i]);
+    assert(adapter->input(adapter->context, 2) == expected_status);
+    size_t count = 0;
+    if (expected_status == 2 || expected_status == 255) {
+        count = adapter->input(adapter->context, 4);
+        count |= (size_t)adapter->input(adapter->context, 4) << 8;
+        assert(count <= 2048);
+        for (size_t i = 0; i < count; ++i)
+            reply[i] = adapter->input(adapter->context, 4);
+    }
+    if (expected_status != 2)
+        adapter->output(adapter->context, 2, 0);
+    assert(adapter->input(adapter->context, 2) == 0);
+    return count;
+}
+
+static void test_environment_and_models(dcc_debug_io_adapter_t *adapter,
+                                        const char *server, const char *expected)
+{
+    static const char key[] = "CHAT_SERVER_IP";
+    uint8_t request[4 + sizeof(key) + 255] = {2, sizeof(key) - 1};
+    uint8_t reply[2049];
+    memcpy(request + 2, key, sizeof(key) - 1);
+    assert(service(adapter, 0x30, request, sizeof(key) + 1, reply, 255) == 1);
+    assert(reply[0] == 20);
+    const char *ip = server ? server : "192.0.2.42";
+    size_t length = strlen(ip);
+    request[0] = 3;
+    request[sizeof(key) + 1] = (uint8_t)length;
+    request[sizeof(key) + 2] = 0;
+    memcpy(request + sizeof(key) + 3, ip, length);
+    assert(service(adapter, 0x30, request, sizeof(key) + 3 + length, reply, 1) == 0);
+    request[0] = 2;
+    assert(service(adapter, 0x30, request, sizeof(key) + 1, reply, 2) == length);
+    assert(memcmp(reply, ip, length) == 0);
+
+    if (server) {
+        uint8_t operation = 6;
+        assert(service(adapter, 0x50, &operation, 1, reply, 1) == 0);
+        operation = 7;
+        time_t deadline = time(NULL) + 15;
+        size_t count;
+        do {
+            count = service(adapter, 0x50, &operation, 1, reply, 2);
+            assert(count >= 2 && time(NULL) < deadline);
+        } while (reply[0] == 1);
+        reply[count] = 0;
+        assert(reply[0] == 2);
+        assert(!reply[1]);
+        assert(strcmp((const char *)reply + 2, expected) == 0);
+        printf("Model discovery through adapter ports: %s\n", reply + 2);
+    }
+}
+
 int main(int argc, char **argv)
 {
     test_host_t host = {0};
@@ -104,7 +169,7 @@ int main(int argc, char **argv)
     char error[256];
     char environment_path[1024];
 
-    assert(argc == 2);
+    assert(argc == 2 || argc == 4);
     write_test_environment(argv[1], environment_path, sizeof(environment_path));
     config.abi_version = DCC_DEBUG_IO_ADAPTER_ABI_VERSION;
     config.struct_size = sizeof(config);
@@ -207,6 +272,8 @@ int main(int argc, char **argv)
                                      sizeof(output), 130) == 1);
         assert(output[0] == 0x1b);
     }
+    test_environment_and_models(&adapter, argc == 4 ? argv[2] : NULL,
+                                argc == 4 ? argv[3] : NULL);
     adapter.close(adapter.context);
     assert(host.clears >= 2);
     puts("I/O adapter port routing and terminal pipeline passed");

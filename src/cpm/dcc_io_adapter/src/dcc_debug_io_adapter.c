@@ -5,6 +5,8 @@
 #include "PortDrivers/environment_io.h"
 #include "PortDrivers/host_files_io.h"
 #include "PortDrivers/host_http_io.h"
+#include "PortDrivers/host_chat_models.h"
+#include "environment_service.h"
 #include "PortDrivers/speaker_io.h"
 #include "PortDrivers/utility_io.h"
 #include "io_service.h"
@@ -98,9 +100,20 @@ io_service_error_t z80_io_service_submit(uint8_t command, const uint8_t *data,
 {
     memset(&s_service_result, 0, sizeof(s_service_result));
     s_service_result.generation = generation;
-    s_service_result.error = command == IO_SERVICE_UTILITY
-                                ? submit_utility(data, length)
-                                : IO_SERVICE_UNAVAILABLE;
+    switch (command) {
+    case IO_SERVICE_UTILITY:
+        s_service_result.error = submit_utility(data, length);
+        break;
+    case IO_SERVICE_ENVIRONMENT:
+        s_service_result.error = z80_environment_service(data, length, &s_service_result);
+        break;
+    case IO_SERVICE_CHAT:
+        s_service_result.error = host_chat_models_service(data, length, &s_service_result);
+        break;
+    default:
+        s_service_result.error = IO_SERVICE_UNAVAILABLE;
+        break;
+    }
     s_service_result_ready = 1;
     return IO_SERVICE_OK;
 }
@@ -131,6 +144,7 @@ static uint8_t adapter_input(void *context, uint8_t port)
 {
     adapter_context_t *adapter = (adapter_context_t *)context;
     host_http_io_poll();
+    host_chat_models_poll();
     if ((port >= IO_SERVICE_COMMAND_PORT && port <= IO_SERVICE_RESPONSE_PORT) ||
         port == IO_TIMER_PORT)
         return z80_io_port_in(port);
@@ -145,6 +159,7 @@ static void adapter_output(void *context, uint8_t port, uint8_t data)
 {
     adapter_context_t *adapter = (adapter_context_t *)context;
     host_http_io_poll();
+    host_chat_models_poll();
     if ((port >= IO_SERVICE_COMMAND_PORT && port <= IO_SERVICE_RESPONSE_PORT) ||
         port == IO_TIMER_PORT) {
         z80_io_port_out(port, data);
@@ -172,6 +187,7 @@ static size_t adapter_terminal_poll(
 {
     adapter_context_t *adapter = (adapter_context_t *)context;
     host_http_io_poll();
+    host_chat_models_poll();
     return dcc_debug_terminal_input_poll(
         &adapter->terminal, output, output_size, now_ms);
 }
@@ -184,6 +200,7 @@ static void adapter_close(void *context)
     interrupt_timer_close();
     speaker_io_close();
     weather_io_close();
+    host_chat_models_close();
     host_http_io_close();
     host_files_close();
     environment_io_close();
@@ -237,6 +254,7 @@ int dcc_debug_io_adapter_init(const dcc_debug_io_adapter_config_t *config,
     environment_io_init(config->environment_file);
     z80_io_ports_init();
     host_http_io_init();
+    host_chat_models_init();
     weather_io_init();
     speaker_io_init(SPEAKER_IO_CLOCK_AUDIO);
     time_reset();

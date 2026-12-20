@@ -263,6 +263,8 @@ All requests use group `0x50` through shared ports 2/3/4:
 | `[3]` | Submit the assembled request asynchronously; COMPLETE, or BUSY/empty-request error |
 | `[4]` | One status byte: `0` EOF, `1` WAITING, `2` DATA_READY, `3` FAILED |
 | `[5, maximum_u16]` | `[status, count_u16, text_bytes...]`, with status **after** removing the returned bytes |
+| `[6]` | Start asynchronous model discovery using `CHAT_SERVER_IP`; returns BUSY if chat or discovery is active |
+| `[7]` | `[state, truncated, text...]`; state 0 idle, 1 waiting, 2 ready, 3 failed. Text is comma-separated model names when ready or a diagnostic on failure |
 
 Errors are returned as `\nChat: <message>\n` text, after which the status is
 FAILED instead of EOF. CHATC11 shows the text but keeps neither it nor the
@@ -280,7 +282,9 @@ the mailbox reply; as with ENV, it does not undo service side effects.
 
 #### Ollama configuration
 
-Run the USB-shell wizard with **Ctrl-] c → 3 Ollama chat**:
+Run **`C:SETTINGS`**, set the server IPv4 address (option 3), then select **4. Ollama model** to fetch and choose from the installed models. The chooser checks the configured address before discovery and also offers manual entry. Model discovery is available on the Pico and the curl-enabled desktop adapter.
+
+The USB-shell wizard is available with **Ctrl-] c → 3 Ollama chat**:
 
 1. Enter the server's IPv4 address. The port is always 11434.
 2. Core 1 fetches `GET /v1/models` (10-second timeout) and lists up to 16

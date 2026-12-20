@@ -24,6 +24,10 @@ set(ADAPTER_SOURCES
     host/PortDrivers/environment_io.c
     host/PortDrivers/host_files_io.c
     host/PortDrivers/host_http_io.c
+    host/PortDrivers/host_chat_models.c
+    ../../common/chat.c
+    ../../common/chat_stream.c
+    ../../common/environment_service.c
     ../../common/http_io.c
     ../../common/http_stream.c
     ../../common/io_ports.c

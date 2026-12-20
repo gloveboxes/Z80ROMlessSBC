@@ -715,6 +715,17 @@ static bool start_chat(const char *address, const char *header,
 }
 static void cancel_chat(void) { ++chat_cancels; }
 
+static bool start_models(const char *address, const char *header,
+                         size_t header_length, const char *body,
+                         size_t body_length, uint32_t timeout_ms) {
+  assert(strcmp(address, "192.168.1.26") == 0);
+  assert(header_length == strlen(header));
+  assert(strncmp(header, "GET /v1/models HTTP/1.0\r\n", 25) == 0);
+  assert(!body && !body_length && timeout_ms == 10000);
+  return true;
+}
+
+
 static void test_chat_port_abi(void) {
   cli("CHAT_SERVER_IP=192.168.1.26", IO_SERVICE_RESPONSE_READY);
   z80_chat_init(start_chat, cancel_chat);
@@ -765,7 +776,7 @@ static void test_chat_port_abi(void) {
   operation[1] = operation[2] = 255;
   error(IO_SERVICE_CHAT, operation, 3, IO_SERVICE_INVALID_PARAMETER);
   error(IO_SERVICE_CHAT, operation, 2, IO_SERVICE_INVALID_LENGTH);
-  operation[0] = 6;
+  operation[0] = 8;
   error(IO_SERVICE_CHAT, operation, 1, IO_SERVICE_UNKNOWN_OPERATION);
   operation[0] = 2;
   call(IO_SERVICE_CHAT, operation, 1, IO_SERVICE_COMPLETE);
@@ -807,6 +818,24 @@ static void test_chat_port_abi(void) {
   assert(chat_starts == 3 && z80_chat_active());
   operation[0] = 2;
   call(IO_SERVICE_CHAT, operation, 1, IO_SERVICE_COMPLETE);
+
+  /* Model discovery uses the same mailbox framing as the SETTINGS client. */
+  z80_chat_init(start_models, cancel_chat);
+  z80_chat_network_poll(true, 1);
+  operation[0] = 6;
+  call(IO_SERVICE_CHAT, operation, 1, IO_SERVICE_COMPLETE);
+  error(IO_SERVICE_CHAT, operation, 1, IO_SERVICE_BUSY_ERROR);
+  operation[0] = 7;
+  call(IO_SERVICE_CHAT, operation, 1, IO_SERVICE_RESPONSE_READY);
+  assert(reply_length == 2 && reply[0] == Z80_CHAT_MODELS_WAITING);
+  static const char models[] = "HTTP/1.0 200 OK\r\n\r\n"
+      "{\"data\":[{\"id\":\"first:latest\"},{\"id\":\"second:8b\"}]}";
+  assert(z80_chat_receive((const uint8_t *)models, sizeof(models) - 1) == sizeof(models) - 1);
+  z80_chat_closed();
+  call(IO_SERVICE_CHAT, operation, 1, IO_SERVICE_RESPONSE_READY);
+  static const char csv[] = "first:latest,second:8b";
+  assert(reply_length == sizeof(csv) + 1 && reply[0] == Z80_CHAT_MODELS_READY &&
+         reply[1] == 0 && memcmp(reply + 2, csv, sizeof(csv) - 1) == 0);
 }
 
 int main(void) {

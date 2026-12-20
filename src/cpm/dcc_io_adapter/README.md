@@ -75,8 +75,10 @@ the private file when present and otherwise copies the example to
 
 This mapping mirrors the authoritative switch in
 `esp32-altair-8800/port_drivers/io_ports.c`. The optional Sense HAT extensions
-from `altair_local` and the ESP32 chat ports 120-124 are excluded; chat is an
-Ollama service on the Pico firmware only.
+from `altair_local` and the ESP32 chat ports 120-124 are excluded.
+The shared ROMLESS-SVC/1 ENV group and Ollama model discovery operations 6 and 7
+use the same request formats as the Pico. Model discovery uses asynchronous
+libcurl on the desktop adapter. Chat completions run on the Pico firmware.
 
 The adapter environment file must define `DRIVE_A` through `DRIVE_D`, each
 pointing to a 524,288-byte native image. The same file may contain `OWM_*` and

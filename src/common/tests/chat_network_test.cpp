@@ -368,6 +368,24 @@ int main() {
   assert(test_reply.data[0] == Z80_CHAT_EOF);
   z80_chat_network_poll(true, 7);
 
+  /* Model discovery through the shared chat service. */
+  operation(6);
+  operation(7);
+  assert(test_reply.length == 2 && test_reply.data[0] == Z80_CHAT_MODELS_WAITING);
+  { const uint8_t start[] = {6}; io_service_result_t busy = {};
+    assert(z80_chat_service(start, sizeof(start), &busy) == IO_SERVICE_BUSY_ERROR); }
+  handshake();
+  fragment("HTTP/1.0 200 OK\r\n\r\n{\"data\":[{\"id\":\"one\"},{\"id\":\"two:2\"}]}");
+  receive_buffer(nullptr);
+  service();
+  operation(7);
+  assert(test_reply.data[0] == Z80_CHAT_MODELS_READY && test_reply.data[1] == 0);
+  assert(std::string(reinterpret_cast<char *>(test_reply.data + 2), test_reply.length - 2) == "one,two:2");
+  test_env.erase("CHAT_SERVER_IP");
+  { const uint8_t start[] = {6}; io_service_result_t missing = {};
+    assert(z80_chat_service(start, sizeof(start), &missing) == IO_SERVICE_INVALID_STATE); }
+  test_env["CHAT_SERVER_IP"] = "192.168.1.26";
+
   /* Model listing: HTTP/1.0 GET, streamed id parse, READY on server close. */
   test_wire.clear();
   z80_chat_models_start("10.0.0.5");
@@ -408,12 +426,17 @@ int main() {
   service();
   assert(z80_chat_models_state() == Z80_CHAT_MODELS_READY);
   assert(z80_chat_model_count() == Z80_CHAT_MODELS_MAX && z80_chat_models_truncated());
+  operation(7);
+  assert(test_reply.data[0] == Z80_CHAT_MODELS_READY && test_reply.data[1] == 1);
 
   z80_chat_models_start("10.0.0.5");
   handshake();
   fragment("HTTP/1.1 404 Not Found\r\n\r\n");
   assert(z80_chat_models_state() == Z80_CHAT_MODELS_FAILED && !z80_chat_active());
   assert(std::string(z80_chat_models_error()) == "Ollama server replied HTTP 404");
+  operation(7);
+  assert(test_reply.data[0] == Z80_CHAT_MODELS_FAILED);
+  assert(std::string(reinterpret_cast<char *>(test_reply.data + 2), test_reply.length - 2) == "Ollama server replied HTTP 404");
   service();
   assert(!client);
 

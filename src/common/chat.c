@@ -108,7 +108,7 @@ static void list_feed(const uint8_t *data, size_t length) {
         list.skip = false;
       }
     } else if (c != '"') {
-      if (c == '\\' || (unsigned char)c <= ' ' ||
+      if (c == '\\' || c == ',' || (unsigned char)c <= ' ' ||
           list.length == Z80_CHAT_MODEL_NAME_MAX)
         list.skip = true;
       else
@@ -246,11 +246,41 @@ io_service_error_t z80_chat_service(const uint8_t *data, size_t length,
   if (!length)
     return IO_SERVICE_INVALID_LENGTH;
   uint8_t operation = data[0];
-  if (operation > 5)
+  if (operation > 7)
     return IO_SERVICE_UNKNOWN_OPERATION;
   if ((operation == 1 && length < 2) ||
       (operation == 5 ? length != 3 : operation != 1 && length != 1))
     return IO_SERVICE_INVALID_LENGTH;
+  if (operation == 6) {
+    if (active || models_active)
+      return IO_SERVICE_BUSY_ERROR;
+    if (!load_address())
+      return IO_SERVICE_INVALID_STATE;
+    char server[sizeof(address)];
+    memcpy(server, address, sizeof(server));
+    z80_chat_models_start(server);
+    return IO_SERVICE_OK;
+  }
+  if (operation == 7) {
+    size_t used = 2;
+    result->has_response = true;
+    result->data[0] = (uint8_t)models_state;
+    result->data[1] = truncated ? 1 : 0;
+    if (models_state == Z80_CHAT_MODELS_READY) {
+      for (size_t i = 0; i < model_count; ++i) {
+        size_t n = strlen(models[i]);
+        if (i) result->data[used++] = ',';
+        memcpy(result->data + used, models[i], n);
+        used += n;
+      }
+    } else if (models_state == Z80_CHAT_MODELS_FAILED) {
+      size_t n = strlen(models_error);
+      memcpy(result->data + used, models_error, n);
+      used += n;
+    }
+    result->length = used;
+    return IO_SERVICE_OK;
+  }
   if (operation == 0) {
     /* CHATC11 resets the request before resetting the response, including
      * after its local buffer fills or its idle timeout expires. */

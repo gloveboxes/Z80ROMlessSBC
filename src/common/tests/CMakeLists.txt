@@ -76,7 +76,7 @@ if(UNIX AND NOT APPLE)
 endif()
 add_test(NAME stage10_speaker_bridge COMMAND speaker_bridge_test)
 set_tests_properties(stage10_speaker_bridge PROPERTIES TIMEOUT 5)
-add_executable(io_ports_test io_ports_test.c ../io_ports.c ../io_service.c
+add_executable(io_ports_test io_ports_test.c ../io_ports.c ../io_service.c ../environment_service.c
   ../http_io.c ../http_stream.c
   ../chat.c ../chat_stream.c
   ../weather.c ../../cpm/dcc_io_adapter/port_drivers/json_scan.c
@@ -104,7 +104,7 @@ add_executable(clock_service_test clock_service_test.c ../io_ports.c
   ../http_io.c ../http_stream.c
   ../chat.c ../chat_stream.c
   ../weather.c ../../cpm/dcc_io_adapter/port_drivers/json_scan.c
-  ../io_service.c ../io_service_platform.c ../environment_store.c
+  ../io_service.c ../environment_service.c ../io_service_platform.c ../environment_store.c
   ../../cpm/dcc_io_adapter/host/PortDrivers/environment_io.c)
 target_include_directories(clock_service_test PRIVATE fakes ../include ..)
 target_compile_definitions(clock_service_test PRIVATE Z80_ENV_FLASH=1)

@@ -23,6 +23,7 @@ TESTS = (
     "banked_heap_z80_test.py",
     "memperf_z80_test.py",
     "allocperf_z80_test.py",
+    "settings_z80_test.py",
 )
 
 

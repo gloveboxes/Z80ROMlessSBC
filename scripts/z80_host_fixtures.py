@@ -27,6 +27,21 @@ def build(workspace: Path, dcc: Path, selection: str | None) -> None:
         run([str(dcc / "dccmake"), *flags], folder)
 
     full = selection is None
+    if full or selection == "settings_z80_test.py":
+        source = Path(__file__).resolve().parents[1] / "Apps"
+        apps = workspace / "Apps"
+        folder = apps / "disk-c-apps/SETTINGS"
+        folder.mkdir(parents=True)
+        (apps / "COMMON").mkdir()
+        for name in ("SETTINGS.C", "dccmake.txt"):
+            shutil.copy2(source / "disk-c-apps/SETTINGS" / name, folder / name)
+        for name in ("DXSVC.C", "DXSVC.H"):
+            shutil.copy2(source / "COMMON" / name, apps / "COMMON" / name)
+        run([str(dcc / "dccmake")], folder)
+        fixture = workspace / "build/z80-fixtures/settings"
+        fixture.mkdir(parents=True)
+        shutil.copy2(folder / "build/SETTINGS.COM", fixture / "SETTINGS.COM")
+
     if full or selection == "banked_heap_z80_test.py":
         example("BANKED", "dcc-define=BANKED_ONE_CYCLE", "dcc-build-dir=build/emulator")
         example("PRIMEBK1")

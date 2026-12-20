@@ -61,6 +61,7 @@ target_link_libraries(z80_runtime_pio PUBLIC
 add_library(z80_io_services STATIC
   common/io_ports.c
   common/io_service.c
+  common/environment_service.c
   common/io_service_platform.c
   common/http_io.c
   common/http_stream.c

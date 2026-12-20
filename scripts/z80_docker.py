@@ -458,7 +458,7 @@ def run_tests(arguments: list[str]) -> None:
     needs_dcc = selected is None or selected in {
         "banked_heap_z80_test.py", "allocperf_z80_test.py", "memperf_z80_test.py",
         "bank_sdk_z80_test.py", "bank1_bdos_z80_test.py",
-        "bank1_system_boot_z80_test.py", "benchmark:sdk",
+        "bank1_system_boot_z80_test.py", "settings_z80_test.py", "benchmark:sdk",
     }
     ft_mount = []
     ft_argument = []

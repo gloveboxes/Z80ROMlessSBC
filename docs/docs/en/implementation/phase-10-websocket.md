@@ -393,9 +393,10 @@ audible playback and Z80 wait latency require bench validation.
 
 ## System environment variables
 
-**One settings store, two ways to edit it:**
+**One settings store, three ways to edit it:**
 
 - **USB configuration:** press **Ctrl-] c** and choose a menu. It validates and saves the ENV values below.
+- **CP/M settings:** run **`C:SETTINGS`** for validated Wi-Fi, Ollama, weather and timezone settings. Secrets are masked. Select **11. Reboot system** and confirm to apply Wi-Fi changes.
 - **CP/M command line:** run **`C:ENV`** to list settings, or **`C:ENV NAME=VALUE`** to update one.
 
 | Used by | ENV variables | Purpose / values |
@@ -407,6 +408,16 @@ audible playback and Z80 wait latency require bench validation.
 | Local time | `TZ` | [POSIX timezone string](#network-time-and-clock-services); empty means UTC |
 
 ### Update from CP/M
+
+In **`C:SETTINGS`**, **5. Maximum reply tokens** accepts `1`-`4096`.
+
+In **`C:SETTINGS`**, select **9. Weather units**. If unset, choose `metric`,
+`imperial` or `standard` from the numbered list, or select **0** to leave it unset.
+
+For **10. Timezone**, enter `+0` for UTC or a signed offset such as `+11`
+or `-03:30`. Fixed offsets do not adjust for daylight saving. For
+daylight saving, enter a complete POSIX timezone string instead.
+SETTINGS displays the saved value in POSIX form: `+11` is shown as `UTC-11`.
 
 ```text
 C:ENV -H
