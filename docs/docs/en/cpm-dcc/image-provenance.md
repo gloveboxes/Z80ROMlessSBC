@@ -24,13 +24,16 @@ relocated entry vectors.
 
 - Added the `CLEAR` command to clear the terminal screen.
 - Removed Ctrl+S flow control and printer support from CP/M.
+- BDOS console output does not poll console status, so keys typed during
+  output stay queued in the terminal until a program reads them.
 
 ## Changes for this board
 
 - **Z80 CP/M port:** `src/cpm/cpm64_z80.asm` replaces the original CCP/BDOS
-  at build time. Optimisations and removed features leave 246 bytes of padding
-  (54 in CCP, 192 in BDOS) after adding `CLEAR`. Section sizes are unchanged;
-  CCP and BDOS move upward by `0x0300`.
+  at build time. Optimisations and removed features leave 251 bytes of padding
+  (54 in CCP, 197 in BDOS) after adding `CLEAR`. Section sizes are unchanged;
+  CCP and BDOS move upward by `0x0300`. BDOS data stays at `FAECh` because
+  bank-1 resident code addresses the DMA pointer at `FAF1h` directly.
   See the [memory map](../system/cpm-execution.md#cpm-memory-map-reference) for the running system's layout.
 - **Custom BIOS:** `src/cpm/z80_bios.asm` replaces the Altair BIOS and cold
   loader. It uses the board's Pico-serviced terminal and flash-disk ports,

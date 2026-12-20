@@ -1533,9 +1533,6 @@ L_EC48:
         or a
         jr nz,L_EC62
         push bc
-        call L_EC23
-        pop bc
-        push bc
         call BIOS_BASE+0x0c
         pop bc
 L_EC62:
@@ -3449,6 +3446,8 @@ BDOS_FUNCTION_40:
         call L_F607
         ret nz
         jp L_F503
+; Bank-1 resident code addresses BDOS data directly (A_F8B1 at FAF1h).
+        defs 0xfaec-$,0
 A_F8AC:
         db 0xe5
 A_F8AD:

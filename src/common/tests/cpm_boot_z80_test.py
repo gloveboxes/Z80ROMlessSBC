@@ -96,6 +96,8 @@ class CpmBootExecution(unittest.TestCase):
         self.corrupt_config_readback = False
         self.bypass_on_config_read = False
         self.input_ports: set[int] = set()
+        self.status_reads = 0
+        self.console_log: list[tuple[int, int]] = []
         self.diagnostic_bytes = bytearray()
         self.diagnostic_active = False
         self.machine.set_input_callback(self.read_port)
@@ -107,6 +109,7 @@ class CpmBootExecution(unittest.TestCase):
         if port == 0:
             return self.input.popleft() if self.input else 0
         if port == 1:
+            self.status_reads += 1
             return 0x82 | bool(self.input)
         if port == 0x10:
             if self.disk_error:
@@ -123,6 +126,7 @@ class CpmBootExecution(unittest.TestCase):
         port = address & 0x17
         if port == 0:
             self.output.append(value)
+            self.console_log.append((value, self.status_reads))
         elif port == 5:
             self.markers.append(value)
         elif port == 6:
@@ -235,6 +239,26 @@ class CpmBootExecution(unittest.TestCase):
         self.assertGreaterEqual(self.markers.count(0xC0), 2)
         self.assertEqual(self.machine.memory[5], 0xC3)
         self.assertEqual(bytes(self.machine.memory[6:8]), b"\x06\xEE")
+
+    def test_bdos_output_polls_console_status_once_per_character(self) -> None:
+        self.until_prompt()
+        start = len(self.console_log)
+        self.assertIn(b"WARM", self.command("WARMEXIT"))
+        log = self.console_log[start:]
+        text = bytes(value for value, _ in log)
+        first = text.index(b"WARM", text.index(b"WARMEXIT") + len(b"WARMEXIT"))
+        # Only the BIOS CONOUT TX-room check reads port 01h; BDOS output
+        # leaves typed input queued in the terminal for a later read.
+        reads = [log[i][1] - log[i - 1][1] for i in range(first + 1, first + 4)]
+        self.assertEqual(reads, [1, 1, 1])
+
+    def test_input_typed_during_output_is_kept(self) -> None:
+        self.until_prompt()
+        start = len(self.output)
+        self.input.extend(b"WARMEXIT\rDIR\r")
+        output = self.until_prompt(start)
+        self.assertIn(b"WARM", output)
+        self.assertIn(b"DUMP", output)
 
     def configure(self, mode: int, command: str) -> None:
         offset = build_images.AUTORUN_OFFSET
