@@ -1,6 +1,8 @@
 #include "oled_display.h"
 #include "display_i2c.h"
+#include "network_portal.h"
 #include "../common/io_service.h"
+#include "pico/mutex.h"
 #include "pico/stdlib.h"
 #include "z80sbc/ram_func.h"
 #include "z80sbc/ram_timer.h"
@@ -19,9 +21,14 @@ enum class Failure : uint8_t { none, no_device, nack, bus };
 constexpr unsigned WIDTH = 128;
 constexpr unsigned PAGES = 4;  // 128x32: four 8-pixel pages.
 constexpr uint8_t ALL_PAGES = (1u << PAGES) - 1;
-constexpr unsigned IP_Y = 2;       // Pages 0-1.
+constexpr unsigned SSID_Y = 0;     // Page 0.
+constexpr unsigned IP_Y = 9;       // Page 1.
 constexpr unsigned UPTIME_Y = 20;  // Pages 2-3.
-constexpr unsigned FIELD_ROWS = 10;  // Scale-2 glyphs are 10 pixels tall.
+constexpr unsigned FIELD_ROWS = 7;
+constexpr unsigned GLYPH_COLUMNS = 5;
+constexpr unsigned STATUS_VALUE_X = 33;  // Room for the longest label and 16 value cells.
+constexpr unsigned MAX_SSID_CHARS = (WIDTH - STATUS_VALUE_X + 1) / (GLYPH_COLUMNS + 1);
+constexpr char BOOT_CAPTION[] = "Z80 | CPM | 2 x 64K";
 // 2x2 dot in the bottom-right corner: rows 30-31 of page 3, below the uptime field.
 constexpr unsigned HEARTBEAT_COLUMN = WIDTH - 2;
 // A second 2x2 dot, two pixels to its left, blinks with it while a browser
@@ -36,6 +43,12 @@ uint8_t address = 0x3c;
 bool transfer_active;
 bool enabled;
 bool booting;
+bool portal_screen;
+uint32_t portal_active;
+auto_init_mutex(ssid_mutex);
+char wifi_ssid[MAX_SSID_CHARS + 1];
+uint32_t ssid_generation;
+uint32_t seen_ssid_generation;
 uint8_t framebuffer[PAGES * WIDTH];
 uint8_t confirmed[PAGES * WIDTH];
 uint8_t valid_pages;
@@ -65,127 +78,157 @@ uint32_t last_published_status = UINT32_MAX;
 bool address_error;
 uint32_t transfers;
 
-constexpr uint16_t glyph(unsigned a, unsigned b, unsigned c, unsigned d, unsigned e) {
-  return (a << 12) | (b << 9) | (c << 6) | (d << 3) | e;
-}
+struct GlyphRows {
+  // Five low bits per row, most significant pixel on the left.
+  uint8_t rows[7];
+};
 
-constexpr uint16_t character(char c) {
+constexpr GlyphRows glyph_rows(char c) {
   switch (c) {
-  case '0': return glyph(7, 5, 5, 5, 7);
-  case '1': return glyph(2, 6, 2, 2, 7);
-  case '2': return glyph(7, 1, 7, 4, 7);
-  case '3': return glyph(7, 1, 7, 1, 7);
-  case '4': return glyph(5, 5, 7, 1, 1);
-  case '5': return glyph(7, 4, 7, 1, 7);
-  case '6': return glyph(7, 4, 7, 5, 7);
-  case '7': return glyph(7, 1, 1, 2, 2);
-  case '8': return glyph(7, 5, 7, 5, 7);
-  case '9': return glyph(7, 5, 7, 1, 7);
-  case 'B': return glyph(6, 5, 6, 5, 6);
-  case 'C': return glyph(7, 4, 4, 4, 7);
-  case 'E': return glyph(7, 4, 6, 4, 7);
-  case 'F': return glyph(7, 4, 6, 4, 4);
-  case 'G': return glyph(7, 4, 5, 5, 7);
-  case 'I': return glyph(7, 2, 2, 2, 7);
-  case 'K': return glyph(5, 5, 6, 5, 5);
-  case 'L': return glyph(4, 4, 4, 4, 7);
-  case 'M': return glyph(5, 7, 7, 5, 5);
-  case 'N': return glyph(5, 7, 7, 7, 5);
-  case 'O': return glyph(7, 5, 5, 5, 7);
-  case 'P': return glyph(7, 5, 7, 4, 4);
-  case 'R': return glyph(6, 5, 6, 5, 5);
-  case 'T': return glyph(7, 2, 2, 2, 2);
-  case 'U': return glyph(5, 5, 5, 5, 7);
-  case 'Z': return glyph(7, 1, 2, 4, 7);
-  case 'd': return glyph(1, 1, 7, 5, 7);
-  case ':': return glyph(0, 2, 0, 2, 0);
-  case '.': return glyph(0, 0, 0, 0, 2);
-  case ' ': return 0;
-  default: assert(false && "Unsupported status display character"); return 0;
+  case '0': return {14, 17, 17, 17, 17, 17, 14};
+  case '1': return {4, 12, 4, 4, 4, 4, 14};
+  case '2': return {14, 17, 1, 2, 4, 8, 31};
+  case '3': return {30, 1, 1, 14, 1, 1, 30};
+  case '4': return {2, 6, 10, 18, 31, 2, 2};
+  case '5': return {31, 16, 16, 30, 1, 17, 14};
+  case '6': return {6, 8, 16, 30, 17, 17, 14};
+  case '7': return {31, 1, 2, 4, 8, 8, 8};
+  case '8': return {14, 17, 17, 14, 17, 17, 14};
+  case '9': return {14, 17, 17, 15, 1, 2, 12};
+  case 'A': return {14, 17, 17, 31, 17, 17, 17};
+  case 'B': return {30, 17, 17, 30, 17, 17, 30};
+  case 'C': return {14, 17, 16, 16, 16, 17, 14};
+  case 'D': return {30, 17, 17, 17, 17, 17, 30};
+  case 'E': return {31, 16, 16, 30, 16, 16, 31};
+  case 'F': return {31, 16, 16, 30, 16, 16, 16};
+  case 'G': return {14, 17, 16, 23, 17, 17, 15};
+  case 'H': return {17, 17, 17, 31, 17, 17, 17};
+  case 'I': return {14, 4, 4, 4, 4, 4, 14};
+  case 'J': return {7, 2, 2, 2, 2, 18, 12};
+  case 'K': return {17, 18, 20, 24, 20, 18, 17};
+  case 'L': return {16, 16, 16, 16, 16, 16, 31};
+  case 'M': return {17, 27, 21, 21, 17, 17, 17};
+  case 'N': return {17, 25, 25, 21, 19, 19, 17};
+  case 'O': return {14, 17, 17, 17, 17, 17, 14};
+  case 'P': return {30, 17, 17, 30, 16, 16, 16};
+  case 'Q': return {14, 17, 17, 17, 21, 18, 13};
+  case 'R': return {30, 17, 17, 30, 20, 18, 17};
+  case 'S': return {15, 16, 16, 14, 1, 1, 30};
+  case 'T': return {31, 4, 4, 4, 4, 4, 4};
+  case 'U': return {17, 17, 17, 17, 17, 17, 14};
+  case 'V': return {17, 17, 17, 17, 17, 10, 4};
+  case 'W': return {17, 17, 17, 21, 21, 21, 10};
+  case 'X': return {17, 17, 10, 4, 10, 17, 17};
+  case 'Y': return {17, 17, 10, 4, 4, 4, 4};
+  case 'Z': return {31, 1, 2, 4, 8, 16, 31};
+  case 'a': return {0, 0, 14, 1, 15, 17, 15};
+  case 'b': return {16, 16, 30, 17, 17, 17, 30};
+  case 'c': return {0, 0, 14, 17, 16, 17, 14};
+  case 'd': return {1, 1, 15, 17, 17, 17, 15};
+  case 'e': return {0, 0, 14, 17, 31, 16, 15};
+  case 'f': return {6, 8, 30, 8, 8, 8, 8};
+  case 'g': return {0, 15, 17, 15, 1, 17, 14};
+  case 'h': return {16, 16, 30, 17, 17, 17, 17};
+  case 'i': return {4, 0, 12, 4, 4, 4, 14};
+  case 'j': return {2, 0, 6, 2, 2, 18, 12};
+  case 'k': return {16, 16, 18, 20, 24, 20, 18};
+  case 'l': return {12, 4, 4, 4, 4, 4, 14};
+  case 'm': return {0, 0, 26, 21, 21, 17, 17};
+  case 'n': return {0, 0, 30, 17, 17, 17, 17};
+  case 'o': return {0, 0, 14, 17, 17, 17, 14};
+  case 'p': return {0, 0, 30, 17, 17, 30, 16};
+  case 'q': return {0, 0, 15, 17, 17, 15, 1};
+  case 'r': return {0, 0, 22, 25, 16, 16, 16};
+  case 's': return {0, 0, 15, 16, 14, 1, 30};
+  case 't': return {4, 4, 15, 4, 4, 4, 3};
+  case 'u': return {0, 0, 17, 17, 17, 19, 13};
+  case 'v': return {0, 0, 17, 17, 17, 10, 4};
+  case 'w': return {0, 0, 17, 17, 21, 21, 10};
+  case 'x': return {0, 0, 17, 10, 4, 10, 17};
+  case 'y': return {0, 17, 17, 15, 1, 17, 14};
+  case 'z': return {0, 0, 31, 2, 4, 8, 31};
+  case '-': return {0, 0, 0, 14, 0, 0, 0};
+  case '.': return {0, 0, 0, 0, 0, 0, 4};
+  case ':': return {0, 0, 4, 0, 0, 4, 0};
+  case '_': return {0, 0, 0, 0, 0, 0, 31};
+  case '|': return {4, 4, 4, 4, 4, 4, 4};
+  case '+': return {0, 4, 4, 31, 4, 4, 0};
+  case '&': return {12, 18, 20, 8, 21, 18, 13};
+  case '!': return {4, 4, 4, 4, 4, 0, 4};
+  case '\'': return {4, 4, 8, 0, 0, 0, 0};
+  case '(': return {2, 4, 8, 8, 8, 4, 2};
+  case ')': return {8, 4, 2, 2, 2, 4, 8};
+  case ' ': return {};
   }
+  return {14, 17, 1, 2, 4, 0, 4};  // Unknown character: question mark.
 }
 
-constexpr unsigned SCALE = 2;
-
-// Spacing is proportional: '.' and ':' use only their one-pixel middle column
-// and ' ' is a one-column gap, so "IP: 255.255.255.255" fits 128 pixels exactly.
-constexpr unsigned glyph_columns(char c) {
-  return c == '.' || c == ':' ? 1 : c == ' ' ? 0 : 3;
-}
-
-// Pixels from the first column to the last ink column, without a trailing gap.
-constexpr unsigned text_width(const char *value) {
-  unsigned x = 0;
-  for (; *value; ++value)
-    x += (glyph_columns(*value) + 1) * SCALE;
-  return x ? x - SCALE : 0;
-}
-
-constexpr bool supported(unsigned c) {
-  return (c >= '0' && c <= '9') || c == 'B' || c == 'C' || c == 'M' ||
-         c == 'G' || c == 'T' ||
-         c == 'E' || c == 'F' || c == 'I' ||
-         c == 'L' || c == 'N' || c == 'O' || c == 'P' || c == 'R' ||
-         c == 'U' || c == 'Z' || c == 'K' || c == 'd' ||
-         c == ':' || c == '.' || c == ' ';
-}
-
-// Each glyph column pre-scaled to display pixels: bit n is pixel row n of a
-// SCALE-times-taller column, ready to shift into place and OR into two pages.
-struct Glyph {
-  uint8_t columns = 3;
-  uint16_t column[3] = {};
-};
 struct GlyphTable {
-  Glyph glyph[128] = {};
+  uint8_t columns[128][GLYPH_COLUMNS] = {};
 };
+
 constexpr GlyphTable build_glyphs() {
   GlyphTable table;
   for (unsigned c = 0; c < 128; ++c) {
-    if (!supported(c))
-      continue;
-    Glyph &out = table.glyph[c];
-    out.columns = static_cast<uint8_t>(glyph_columns(static_cast<char>(c)));
-    unsigned first = out.columns == 1 ? 1 : 0;
-    uint16_t pixels = character(static_cast<char>(c));
-    for (unsigned col = 0; col < out.columns; ++col)
-      for (unsigned row = 0; row < 5; ++row)
-        if (pixels & (1u << (14 - row * 3 - first - col)))
-          for (unsigned dy = 0; dy < SCALE; ++dy)
-            out.column[col] |= static_cast<uint16_t>(1u << (row * SCALE + dy));
+    auto glyph = glyph_rows(static_cast<char>(c));
+    for (unsigned col = 0; col < GLYPH_COLUMNS; ++col)
+      for (unsigned row = 0; row < FIELD_ROWS; ++row)
+        if (glyph.rows[row] & (16u >> col))
+          table.columns[c][col] |= 1u << row;
   }
   return table;
 }
-// RAM-resident: drawing never waits on an XIP cache miss.
+
+// Pretranspose rows into display columns and keep the table in RAM.
 constexpr GlyphTable GLYPHS __not_in_flash("oled_glyphs") = build_glyphs();
 
-// Draws scale-2 3x5 glyphs into a page-organized bitmap `stride` columns wide.
-void __not_in_flash_func(draw_text)(uint8_t *pixels, unsigned stride,
-                                    [[maybe_unused]] unsigned rows, unsigned x,
-                                    unsigned y, const char *value) {
+constexpr unsigned text_width(const char *value) {
+  unsigned width = 0;
+  for (; *value; ++value)
+    width += GLYPH_COLUMNS + 1;
+  return width ? width - 1 : 0;
+}
+
+void __not_in_flash_func(draw_text)(uint8_t *pixels, unsigned x, unsigned y,
+                                    const char *value) {
+  assert(y + FIELD_ROWS <= PAGES * 8);
   const unsigned shift = y % 8;
-  assert(shift + 5 * SCALE <= 16);  // The glyph spans two pages.
-  uint8_t *low = pixels + (y / 8) * stride;
-  uint8_t *high = low + stride;
-  for (; *value; ++value) {
-    const Glyph &glyph = GLYPHS.glyph[static_cast<uint8_t>(*value) & 0x7f];
-    assert(x + glyph.columns * SCALE <= stride && y + 5 * SCALE <= rows);
-    for (unsigned col = 0; col < glyph.columns; ++col) {
-      uint32_t bits = static_cast<uint32_t>(glyph.column[col]) << shift;
-      uint8_t lower = static_cast<uint8_t>(bits);
-      uint8_t upper = static_cast<uint8_t>(bits >> 8);
-      for (unsigned dx = 0; dx < SCALE; ++dx, ++x) {
-        low[x] |= lower;
-        if (upper)
-          high[x] |= upper;
-      }
+  uint8_t *page_pixels = pixels + y / 8 * WIDTH;
+  for (; *value; ++value, ++x) {
+    assert(x + GLYPH_COLUMNS <= WIDTH);
+    const auto c = static_cast<uint8_t>(*value);
+    for (uint8_t column : GLYPHS.columns[c < 128 ? c : '?']) {
+      unsigned bits = column << shift;
+      page_pixels[x] |= static_cast<uint8_t>(bits);
+      if (bits >> 8)
+        page_pixels[WIDTH + x] |= static_cast<uint8_t>(bits >> 8);
+      ++x;
     }
-    x += SCALE;
   }
 }
 
-void text(unsigned y, const char *value, unsigned x = 0) {
-  draw_text(framebuffer, WIDTH, PAGES * 8, x, y, value);
+void status_text(unsigned y, const char *label, const char *value) {
+  draw_text(framebuffer, 0, y, label);
+  draw_text(framebuffer, STATUS_VALUE_X, y, value);
+}
+
+void centered(unsigned y, const char *caption) {
+  draw_text(framebuffer, (WIDTH - text_width(caption)) / 2, y, caption);
+}
+
+static_assert(text_width("BOOTING") <= WIDTH && text_width(BOOT_CAPTION) <= WIDTH);
+static_assert(text_width("JOIN WI-FI") <= WIDTH && text_width(Z80_PORTAL_SSID) <= WIDTH &&
+              text_width(Z80_PORTAL_IP) <= WIDTH);
+static_assert(text_width("SSID:") < STATUS_VALUE_X);
+static_assert(STATUS_VALUE_X + text_width("255.255.255.255") <= WIDTH);
+
+void __not_in_flash_func(invalidate_screen)() {
+  memset(framebuffer, 0, sizeof(framebuffer));
+  valid_pages = dirty_pages = 0;
+  ip_valid = heartbeat = web_dot = false;
+  uptime_minute = UINT64_MAX;
+  next_tick_us = 0;
+  clock_started = gate_open = false;
 }
 
 // Clears the field's rows with one masked pass per page, four columns at a time.
@@ -211,8 +254,7 @@ void __not_in_flash_func(clear_field)(unsigned y) {
 
 constexpr unsigned UPTIME_PAGE = UPTIME_Y / 8;
 static_assert(UPTIME_Y + FIELD_ROWS <= (UPTIME_PAGE + 2) * 8);
-static_assert(text_width("U: 99999999d 23:59") <= WIDTH);
-static_assert(text_width("999999999d 23:59") <= WIDTH);
+static_assert(STATUS_VALUE_X + text_width("999999999d 23:59") <= WIDTH);
 
 // Sets or clears one 2x2 dot in rows 30-31 without touching other bits.
 void __not_in_flash_func(set_dot)(unsigned column, bool on) {
@@ -239,14 +281,7 @@ char *__not_in_flash_func(put_number)(char *out, uint32_t value, unsigned digits
   return out;
 }
 
-char *__not_in_flash_func(put_text)(char *out, const char *value) {
-  while (*value)
-    *out++ = *value++;
-  return out;
-}
-
-// "U: HH:MM", or "U: Dd HH:MM" from one day, dropping the label only when
-// nine day digits need its space. `out` holds at least 24 characters.
+// "HH:MM", or "Dd HH:MM" from one day. `out` holds at least 17 characters.
 void __not_in_flash_func(format_uptime)(char *out, uint64_t minutes_total) {
   // Hours exceed 32 bits only past 2^32 minutes, so the 64-bit divides stay
   // off the usual path.
@@ -263,7 +298,7 @@ void __not_in_flash_func(format_uptime)(char *out, uint64_t minutes_total) {
     days = static_cast<uint32_t>(total_hours / 24);
     hours = static_cast<uint32_t>(total_hours - uint64_t{days} * 24);
   }
-  char *end = put_text(out, "U: ");
+  char *end = out;
   if (days) {
     end = put_number(end, days, 1);
     *end++ = 'd';
@@ -273,8 +308,6 @@ void __not_in_flash_func(format_uptime)(char *out, uint64_t minutes_total) {
   *end++ = ':';
   end = put_number(end, minutes, 2);
   *end = '\0';
-  if (days && text_width(out) > WIDTH)
-    memmove(out, out + 3, static_cast<size_t>(end - out) - 2);
 }
 
 // Column of the first / last byte that differs between two pages, found four
@@ -312,6 +345,18 @@ unsigned __not_in_flash_func(last_difference)(const uint8_t *a, const uint8_t *b
 // Redraws only fields whose text changed; unchanged pages are not compared.
 void __not_in_flash_func(render)() {
   uint8_t changed_pages = valid_pages == ALL_PAGES ? 0 : ALL_PAGES;
+  uint32_t ssid_version = __atomic_load_n(&ssid_generation, __ATOMIC_ACQUIRE);
+  if (!ip_valid || ssid_version != seen_ssid_generation) {
+    char ssid[sizeof(wifi_ssid)];
+    mutex_enter_blocking(&ssid_mutex);
+    memcpy(ssid, wifi_ssid, sizeof(ssid));
+    seen_ssid_generation = __atomic_load_n(&ssid_generation, __ATOMIC_RELAXED);
+    mutex_exit(&ssid_mutex);
+    clear_field(SSID_Y);
+    if (ssid[0])
+      status_text(SSID_Y, "SSID:", ssid);
+    changed_pages |= 1u << (SSID_Y / 8);
+  }
   // The lock-free counter skips the address lock and copy while it is unchanged.
   uint32_t generation = z80_io_ports_network_address_generation();
   if (!ip_valid || generation != seen_address_generation) {
@@ -321,21 +366,19 @@ void __not_in_flash_func(render)() {
     address_error = ip_length == 0 && ip[0] != '\0';
     const char *ip_text = address_error ? "ERROR" : (ip_length ? ip : "OFFLINE");
     if (!ip_valid || strcmp(cached_ip, ip_text) != 0) {
-      char line[24];
-      put_text(put_text(line, "IP: "), ip_text)[0] = '\0';
       clear_field(IP_Y);
-      text(IP_Y, line);
+      status_text(IP_Y, "IP:", ip_text);
       strncpy(cached_ip, ip_text, sizeof(cached_ip) - 1);
       cached_ip[sizeof(cached_ip) - 1] = '\0';
       ip_valid = true;
-      changed_pages |= 0x03;
+      changed_pages |= 1u << (IP_Y / 8);
     }
   }
   if (clock_minute != uptime_minute) {
     char uptime[32];
     format_uptime(uptime, clock_minute);
     clear_field(UPTIME_Y);
-    text(UPTIME_Y, uptime);
+    status_text(UPTIME_Y, "U:", uptime);
     uptime_minute = clock_minute;
     changed_pages |= 0x0c;
   }
@@ -426,13 +469,17 @@ void __not_in_flash_func(service)(bool updates_allowed) {
     return;
   if (state == State::uninitialized)
     state = State::scanning;
-  if (state == State::ready && booting) {
+  if (state == State::ready && (booting || portal_screen)) {
     if (valid_pages == ALL_PAGES)
       return;
-    constexpr const char *caption = "Z80 CPM 64K";
-    static_assert(text_width(caption) <= WIDTH);
-    text(3, "BOOTING", (WIDTH - text_width("BOOTING")) / 2);
-    text(20, caption, (WIDTH - text_width(caption)) / 2);
+    if (booting) {
+      centered(3, "BOOTING");
+      centered(20, BOOT_CAPTION);
+    } else {
+      centered(2, "JOIN WI-FI");
+      centered(12, Z80_PORTAL_SSID);
+      centered(22, Z80_PORTAL_IP);
+    }
     dirty_pages = ALL_PAGES;
     for (unsigned p = 0; p < PAGES; ++p) {
       diff_first[p] = 0;
@@ -509,10 +556,16 @@ void __not_in_flash_func(publish)(bool updates_allowed) {
     gate_open = false;
     if (state == State::ready && !transfer_active)
       return;
-  } else if (gate_open && state == State::ready && !transfer_active &&
-             static_cast<int32_t>(z80_time_us_32() -
-                                  static_cast<uint32_t>(next_tick_us)) < 0) {
-    return;
+  } else if (state == State::ready && !transfer_active) {
+    bool show_portal = !booting && __atomic_load_n(&portal_active, __ATOMIC_RELAXED);
+    if (show_portal != portal_screen) {
+      portal_screen = show_portal;
+      invalidate_screen();
+    } else if ((show_portal && valid_pages == ALL_PAGES) ||
+               (gate_open && static_cast<int32_t>(
+                   z80_time_us_32() - static_cast<uint32_t>(next_tick_us)) < 0)) {
+      return;
+    }
   }
   service(updates_allowed);
   uint32_t snapshot = static_cast<uint32_t>(state) |
@@ -562,13 +615,21 @@ extern "C" void z80_oled_set_booting(bool value) {
   if (booting == value)
     return;
   booting = value;
-  memset(framebuffer, 0, sizeof(framebuffer));
-  valid_pages = dirty_pages = 0;
-  ip_valid = heartbeat = web_dot = false;
-  uptime_minute = UINT64_MAX;
-  next_tick_us = 0;
-  clock_started = false;
-  gate_open = false;
+  invalidate_screen();
+}
+
+extern "C" void z80_oled_set_portal_active(bool active) {
+  __atomic_store_n(&oled_display::portal_active, active ? 1u : 0u, __ATOMIC_RELAXED);
+}
+
+extern "C" void z80_oled_set_wifi_ssid(const char *ssid) {
+  using namespace oled_display;
+  mutex_enter_blocking(&ssid_mutex);
+  if (strncmp(wifi_ssid, ssid, MAX_SSID_CHARS) != 0) {
+    strncpy(wifi_ssid, ssid, MAX_SSID_CHARS);
+    __atomic_fetch_add(&ssid_generation, 1, __ATOMIC_RELEASE);
+  }
+  mutex_exit(&ssid_mutex);
 }
 
 extern "C" bool z80_oled_quiescent(void) {

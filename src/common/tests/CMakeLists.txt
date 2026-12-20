@@ -404,6 +404,7 @@ add_test(NAME terminal_concurrent_rings COMMAND terminal_queue_test)
 set_tests_properties(terminal_concurrent_rings PROPERTIES TIMEOUT 15)
 
 add_executable(network_setup_test network_setup_test.c
+  ../../stage10_websocket_terminal/network_portal_http.c
   ../../cpm/dcc_io_adapter/host/PortDrivers/environment_io.c)
 target_include_directories(network_setup_test PRIVATE fakes ../include ..)
 target_compile_definitions(network_setup_test PRIVATE Z80_ENV_FLASH=1)

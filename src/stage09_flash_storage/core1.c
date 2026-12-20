@@ -241,8 +241,11 @@ static void core1_service(void) {
 #ifdef Z80_STAGE10_NETWORK
   if (pausing)
     z80_network_terminal_core1_service();
-  else if (active)
-    z80_network_core1_service();
+  else if (active) {
+    uint32_t state = __atomic_load_n(&cpu_state, __ATOMIC_ACQUIRE);
+    z80_network_core1_service(!usb_was_connected &&
+                             (state & (CPU_RUNNING | CPU_STOPPING)) == CPU_RUNNING);
+  }
 #endif
 }
 

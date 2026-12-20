@@ -603,7 +603,7 @@ static int env_get_value(const char *key, char *value, size_t value_length)
     return ENV_STATUS_OK;
 }
 
-static int env_set_value(const char *key, const char *value)
+static int env_stage_value(const char *key, const char *value)
 {
     int idx;
     const char *src;
@@ -627,8 +627,30 @@ static int env_set_value(const char *key, const char *value)
     }
     strncpy(s_entries[idx].value, src, ENV_VALUE_SIZE - 1);
     s_entries[idx].value[ENV_VALUE_SIZE - 1] = '\0';
+    return ENV_STATUS_OK;
+}
+
+static int env_set_value(const char *key, const char *value)
+{
+    int status = env_stage_value(key, value);
+    return status == ENV_STATUS_OK ? env_commit() : status;
+}
+
+#ifdef Z80_ENV_FLASH
+int environment_io_set_wifi(const char *ssid, const char *password)
+{
+    static const char ssid_key[] = "WIFI_SSID", password_key[] = "WIFI_PASSWORD";
+    int status = environment_io_load_status();
+    if (status != ENV_STATUS_OK)
+        return status;
+    size_t needed = (env_find_index(ssid_key) < 0) + (env_find_index(password_key) < 0);
+    if (needed > ENV_MAX_ENTRIES - s_count)
+        return ENV_STATUS_FULL;
+    env_stage_value(ssid_key, ssid);
+    env_stage_value(password_key, password);
     return env_commit();
 }
+#endif
 
 static int env_delete_value(const char *key)
 {

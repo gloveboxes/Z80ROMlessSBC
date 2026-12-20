@@ -29,6 +29,13 @@ void z80_network_setup_core1_service(void);
 bool z80_network_setup_quiescent(void);
 const z80_network_config_t *z80_network_config(void);
 
+typedef enum {
+  Z80_PORTAL_IDLE, Z80_PORTAL_PENDING, Z80_PORTAL_SAVED, Z80_PORTAL_FAILED
+} z80_portal_save_t;
+bool z80_network_setup_portal_needed(void);
+bool z80_network_setup_portal_submit(const z80_network_config_t *credentials);
+z80_portal_save_t z80_network_setup_portal_result(void);
+
 #ifdef __cplusplus
 }
 #endif

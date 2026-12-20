@@ -335,6 +335,9 @@ static void reset() {
   oled_display::address = 0x3c;
   oled_display::transfer_active = oled_display::enabled = false;
   oled_display::booting = false;
+  oled_display::portal_screen = false;
+  z80_oled_set_portal_active(false);
+  z80_oled_set_wifi_ssid("");
   memset(oled_display::framebuffer, 0, sizeof(oled_display::framebuffer));
   memset(oled_display::confirmed, 0, sizeof(oled_display::confirmed));
   oled_display::valid_pages = oled_display::dirty_pages = 0;
@@ -409,6 +412,76 @@ static bool page_has_pixels(unsigned page) {
 
 static void reference_text(uint8_t *pixels, unsigned x, unsigned y, const char *value);
 
+static void test_status_ssid() {
+  reset();
+  settle();
+  assert(!page_has_pixels(0));
+
+  z80_oled_set_wifi_ssid("MyHome_Network-123456789");
+  now = 1'000'000;
+  settle();
+  uint8_t expected[512] = {};
+  reference_text(expected, 0, 0, "SSID:");
+  reference_text(expected, 33, 0, "MyHome_Network-1");
+  reference_text(expected, 0, 9, "IP:");
+  reference_text(expected, 33, 9, "192.168.1.123");
+  assert(memcmp(oled_display::confirmed, expected, 2 * 128) == 0);
+
+  z80_oled_set_wifi_ssid("Cafe & Co");
+  now = 2'000'000;
+  settle();
+  memset(expected, 0, 128);
+  reference_text(expected, 0, 0, "SSID:");
+  reference_text(expected, 33, 0, "Cafe & Co");
+  assert(memcmp(oled_display::confirmed, expected, 2 * 128) == 0);
+
+  z80_oled_set_wifi_ssid("");
+  now = 3'000'000;
+  settle();
+  assert(!page_has_pixels(0));
+  assert(memcmp(oled_display::confirmed + 128, expected + 128, 128) == 0);
+}
+
+static void test_portal_screen() {
+  reset();
+  machine.device_address = 0x3c;
+  settle();
+  assert(address_reads == 1);
+
+  z80_oled_set_portal_active(true);
+  service_once(false);
+  assert(!oled_display::portal_screen);
+  settle();
+  uint8_t portal_pixels[512];
+  memcpy(portal_pixels, oled_display::confirmed, sizeof(portal_pixels));
+  auto pixel = [&portal_pixels](unsigned x, unsigned y) {
+    return (portal_pixels[y / 8 * 128 + x] >> (y % 8)) & 1u;
+  };
+  for (unsigned y = 0; y < 32; ++y) {
+    unsigned ink = 0;
+    for (unsigned x = 0; x < 128; ++x) {
+      unsigned bit = pixel(x, y);
+      if (x < 19 || x >= 108)
+        assert(!bit);
+      ink |= bit;
+    }
+    // Three seven-pixel lines with blank space between them.
+    assert(ink == (y >= 2 && y < 29 && (y - 2) % 10 < 7));
+  }
+  assert(pixel(36, 2) && !pixel(35, 2));  // Top stroke of J.
+  assert(pixel(19, 12) && !pixel(19, 13) && pixel(23, 13));  // Z diagonal.
+  assert(pixel(33, 22) && !pixel(34, 22));  // Thin stroke at the top of 1.
+  auto transactions = machine.transactions.size();
+  now += 2'000'000;
+  service_once();
+  assert(machine.transactions.size() == transactions && address_reads == 1);
+
+  z80_oled_set_portal_active(false);
+  settle();
+  assert(address_reads == 2);
+  assert(memcmp(oled_display::confirmed, portal_pixels, sizeof(portal_pixels)));
+}
+
 static void test_booting_screen() {
   reset();
   machine.device_address = 0x3c;
@@ -418,8 +491,8 @@ static void test_booting_screen() {
   assert(z80_oled_quiescent() && oled_display::enabled && !address_reads);
   for (unsigned page = 0; page < 4; ++page) assert(page_has_pixels(page));
   uint8_t expected[512] = {};
-  reference_text(expected, 37, 3, "BOOTING");
-  reference_text(expected, 27, 20, "Z80 CPM 64K");
+  reference_text(expected, 43, 3, "BOOTING");
+  reference_text(expected, 7, 20, "Z80 | CPM | 2 x 64K");
   unsigned page_transfers = 0;
   for (const auto &transaction : machine.transactions) {
     if (transaction.size() != 136 || transaction[1] != 0x80)
@@ -445,7 +518,8 @@ static void test_booting_screen() {
   settle();
   assert(z80_oled_quiescent() && address_reads == 1);
   assert(memcmp(boot_pixels, oled_display::confirmed, sizeof(boot_pixels)) != 0);
-  for (unsigned page = 0; page < 4; ++page) assert(page_has_pixels(page));
+  assert(!page_has_pixels(0));
+  for (unsigned page = 1; page < 4; ++page) assert(page_has_pixels(page));
 
   reset();
   machine.device_address = 0;
@@ -473,8 +547,9 @@ static void test_startup() {
     assert(diagnostic_output == expected);
     assert(memcmp(oled_display::framebuffer, oled_display::confirmed,
                   sizeof(oled_display::confirmed)) == 0);
-    for (unsigned page = 0; page < 4; ++page)
-      assert(page_has_pixels(page));  // IP in pages 0-1, uptime in pages 2-3.
+    assert(!page_has_pixels(0));
+    for (unsigned page = 1; page < 4; ++page)
+      assert(page_has_pixels(page));  // IP on page 1, uptime on pages 2-3.
     unsigned pages = 0;
     bool panel_on = false, configured = false;
     for (const auto &transaction : machine.transactions) {
@@ -549,7 +624,7 @@ static void test_minute_uptime_and_cached_ip() {
   }
 
   // A marker in the cached IP bitmap survives ticks; an address change redraws it.
-  oled_display::framebuffer[128] ^= 0x01;  // Row 8, inside the IP field.
+  oled_display::framebuffer[128] ^= 0x02;  // Row 9, inside the IP field.
   uint8_t marker = oled_display::framebuffer[128];
   now = 61'000'000; settle();
   assert(oled_display::framebuffer[128] == marker);
@@ -559,7 +634,7 @@ static void test_minute_uptime_and_cached_ip() {
   assert(strcmp(oled_display::cached_ip, fake_ip) == 0);
   assert(oled_display::framebuffer[128] != marker);
   for (size_t i = writes; i < machine.transactions.size(); ++i)  // IP pages, plus heartbeat.
-    assert(machine.transactions[i][2] == 0xb0 || machine.transactions[i][2] == 0xb1 ||
+    assert(machine.transactions[i][2] == 0xb1 ||
            (machine.transactions[i][2] == 0xb3 && machine.transactions[i].size() == 10));
   set_ip("");
   now = 63'000'000; settle();
@@ -572,13 +647,11 @@ static void test_minute_uptime_and_cached_ip() {
   service_once(false);
   now = 100ull * 3600 * 1'000'000; settle();
   assert(strcmp(oled_display::cached_ip, "255.255.255.255") == 0);
-  // The longest line ends exactly at the right edge: ink in column 127, not beyond.
-  bool right_edge = false;
-  for (unsigned page = 0; page < 2; ++page)
-    right_edge |= oled_display::confirmed[page * 128 + 127] != 0;
-  assert(right_edge);
-  // Both lines start with their labels at column 0.
-  assert(oled_display::confirmed[0] != 0 || oled_display::confirmed[128] != 0);
+  uint8_t expected[512] = {};
+  reference_text(expected, 0, 9, "IP:");
+  reference_text(expected, 33, 9, "255.255.255.255");
+  assert(memcmp(expected, oled_display::confirmed, 2 * 128) == 0);
+  // The uptime line keeps its label.
   assert(oled_display::confirmed[2 * 128] != 0 || oled_display::confirmed[3 * 128] != 0);
 }
 
@@ -631,51 +704,45 @@ static void test_heartbeat_bits() {
 
 // Compare the entire row so stale text outside the uptime is also detected.
 static void assert_uptime_line(const char *expected) {
-  std::vector<uint8_t> drawn(oled_display::framebuffer + 2 * 128,
-                             oled_display::framebuffer + 4 * 128);
-  oled_display::clear_field(oled_display::UPTIME_Y);
-  oled_display::text(oled_display::UPTIME_Y, expected);
-  assert(memcmp(drawn.data(), oled_display::framebuffer + 2 * 128, drawn.size()) == 0);
+  uint8_t pixels[512] = {};
+  reference_text(pixels, 0, 20, "U:");
+  reference_text(pixels, 33, 20, expected);
+  assert(memcmp(pixels + 256, oled_display::confirmed + 256, 128) == 0);
+  for (unsigned x = 0; x < 128; ++x)
+    assert((oled_display::confirmed[384 + x] & 0x3f) == pixels[384 + x]);
 }
 
-// Independent per-pixel reference for the pre-scaled glyph table.
+// Independent per-pixel reference for the column-oriented renderer.
 static void reference_text(uint8_t *pixels, unsigned x, unsigned y, const char *value) {
   for (; *value; ++value) {
-    uint16_t bits = oled_display::character(*value);
-    bool narrow = *value == '.' || *value == ':';
-    unsigned columns = narrow ? 1 : *value == ' ' ? 0 : 3;
-    for (unsigned row = 0; row < 5; ++row)
-      for (unsigned col = 0; col < columns; ++col) {
-        unsigned source = narrow ? 1 : col;
-        if (!(bits & (1u << (14 - row * 3 - source))))
-          continue;
-        for (unsigned dy = 0; dy < 2; ++dy)
-          for (unsigned dx = 0; dx < 2; ++dx) {
-            unsigned px = x + col * 2 + dx, py = y + row * 2 + dy;
-            pixels[(py / 8) * 128 + px] |= static_cast<uint8_t>(1u << (py % 8));
-          }
-      }
-    x += (columns + 1) * 2;
+    auto glyph = oled_display::glyph_rows(*value);
+    for (unsigned row = 0; row < 7; ++row)
+      for (unsigned col = 0; col < 5; ++col)
+        if (glyph.rows[row] & (16u >> col)) {
+          unsigned py = y + row;
+          pixels[(py / 8) * 128 + x + col] |= static_cast<uint8_t>(1u << (py % 8));
+        }
+    x += 6;
   }
 }
 
 static void test_text_matches_reference() {
   const char *samples[] = {"0123456789", "EFILNOPRUd", "U: 12:34", "IP: 255.255.255.255",
-                           "OFFLINE", "ERROR", "99999999d 23:59"};
-  for (unsigned y : {0u, 2u, 3u, 6u, 8u, 20u})
+                           "OFFLINE", "ERROR", "U: 999999999d 23:59"};
+  for (unsigned y : {0u, 2u, 3u, 6u, 8u, 20u, 25u})
     for (unsigned x : {0u, 1u, 5u})
       for (const char *sample : samples) {
         if (x + oled_display::text_width(sample) > 128) continue;
         uint8_t fast[4 * 128] = {}, expected[4 * 128] = {};
-        oled_display::draw_text(fast, 128, 32, x, y, sample);
+        oled_display::draw_text(fast, x, y, sample);
         reference_text(expected, x, y, sample);
         assert(memcmp(fast, expected, sizeof(fast)) == 0);
       }
-  // clear_field clears exactly its ten rows, whatever the page alignment.
+  // clear_field clears exactly its seven rows, whatever the page alignment.
   memset(oled_display::framebuffer, 0xff, sizeof(oled_display::framebuffer));
   oled_display::clear_field(oled_display::UPTIME_Y);
   for (unsigned y = 0; y < 32; ++y) {
-    bool field = y >= oled_display::UPTIME_Y && y < oled_display::UPTIME_Y + 10;
+    bool field = y >= oled_display::UPTIME_Y && y < oled_display::UPTIME_Y + 7;
     for (unsigned x = 0; x < 128; ++x)
       assert(((oled_display::framebuffer[(y / 8) * 128 + x] >> (y % 8)) & 1) == !field);
   }
@@ -689,11 +756,9 @@ static void test_format_uptime_matches_snprintf() {
     oled_display::format_uptime(fast, minutes);
     unsigned long long hours = minutes / 60, days = hours / 24;
     if (days)
-      snprintf(expected, sizeof(expected), "U: %llud %02llu:%02llu", days, hours % 24, minutes % 60);
+      snprintf(expected, sizeof(expected), "%llud %02llu:%02llu", days, hours % 24, minutes % 60);
     else
-      snprintf(expected, sizeof(expected), "U: %02llu:%02llu", hours, minutes % 60);
-    if (days && oled_display::text_width(expected) > 128)
-      memmove(expected, expected + 3, strlen(expected) - 2);
+      snprintf(expected, sizeof(expected), "%02llu:%02llu", hours, minutes % 60);
     assert(strcmp(fast, expected) == 0);
   }
 }
@@ -720,19 +785,19 @@ static void test_uptime_format() {
   reset(); settle();
   // Jumps beyond the 32-bit timer window follow a pause, which closes the gate.
   auto jump = [](uint64_t time) { service_once(false); now = time; settle(); };
-  assert_uptime_line("U: 00:00");
+  assert_uptime_line("00:00");
   jump(23 * hour_us + 59 * minute_us);
-  assert_uptime_line("U: 23:59");
+  assert_uptime_line("23:59");
   jump(24 * hour_us);
-  assert_uptime_line("U: 1d 00:00");
+  assert_uptime_line("1d 00:00");
   jump((4 * 24 + 5) * hour_us + 23 * minute_us);
-  assert_uptime_line("U: 4d 05:23");
+  assert_uptime_line("4d 05:23");
   jump((999ull * 24 + 23) * hour_us + 59 * minute_us);
-  assert_uptime_line("U: 999d 23:59");
+  assert_uptime_line("999d 23:59");
   jump((1000ull * 24 + 1) * hour_us + 2 * minute_us);
-  assert_uptime_line("U: 1000d 01:02");
+  assert_uptime_line("1000d 01:02");
   jump((99'999'999ull * 24 + 23) * hour_us + 59 * minute_us);
-  assert_uptime_line("U: 99999999d 23:59");
+  assert_uptime_line("99999999d 23:59");
   jump(100'000'000ull * 24 * hour_us);
   assert_uptime_line("100000000d 00:00");
   jump(123'456'789ull * 24 * hour_us);
@@ -805,12 +870,13 @@ static void test_web_terminal_dot() {
 static void test_chaining_and_pause() {
   // Completed pages chain into the next page in the same service pass.
   reset(); settle();
+  z80_oled_set_wifi_ssid("MyHome");
   set_ip("10.0.0.2");
   now = 1'000'000;
   service_once();  // Renders and starts the first page in one pass.
   assert(oled_display::transfer_active);
   unsigned expected = __builtin_popcount(oled_display::dirty_pages);
-  assert(expected == 3);  // Both IP pages plus the heartbeat page.
+  assert(expected == 3);  // SSID, IP, and heartbeat pages.
   unsigned sent = 0;
   while (oled_display::transfer_active) {
     run_dma(); service_once(); ++sent;
@@ -970,6 +1036,8 @@ static void test_shared_bus_reads() {
 
 int main() {
   test_booting_screen();
+  test_portal_screen();
+  test_status_ssid();
   test_startup();
   test_minute_uptime_and_cached_ip();
   test_idle_fast_path();

@@ -35,7 +35,7 @@ enum {
   TIMEZONE,
   FIELD_COUNT
 };
-enum { REQUEST_NONE, REQUEST_LOAD, REQUEST_SAVE };
+enum { REQUEST_NONE, REQUEST_LOAD, REQUEST_SAVE, REQUEST_PORTAL_SAVE };
 
 static const struct {
   const char *key;
@@ -63,7 +63,11 @@ static unsigned request;
 static bool result_ready;
 static int result_status;
 static uint32_t settings_state;
+static uint32_t settings_generation;
 static z80_network_config_t config;
+static bool ssid_present;
+static z80_network_config_t portal_credentials;
+static z80_portal_save_t portal_result;
 static unsigned step, menu, edit_count, edit_position;
 static unsigned edit_fields[4];
 static char values[FIELD_COUNT][256];
@@ -214,6 +218,8 @@ static void submit(unsigned work, unsigned state) {
 
 void z80_network_setup_init(void) {
   request = REQUEST_NONE;
+  portal_result = Z80_PORTAL_IDLE;
+  memset(&portal_credentials, 0, sizeof(portal_credentials));
   result_ready = false;
   __atomic_store_n(&settings_state, SETTINGS_UNKNOWN, __ATOMIC_RELEASE);
   step = SETUP_IDLE;
@@ -497,11 +503,14 @@ bool z80_network_setup_input(uint8_t value) {
 
 static int read_config(void) {
   int status = environment_io_load_status();
+  settings_generation = environment_io_generation();
   memset(&config, 0, sizeof(config));
+  ssid_present = false;
   if (status == 0) {
     char value[256];
     bool found = environment_io_get("WIFI_SSID", value, sizeof(value));
-    bool valid = found && value[0] && strlen(value) < sizeof(config.ssid);
+    ssid_present = found && value[0];
+    bool valid = ssid_present && strlen(value) < sizeof(config.ssid);
     if (valid)
       strcpy(config.ssid, value);
     found = environment_io_get("WIFI_PASSWORD", value, sizeof(value));
@@ -546,13 +555,34 @@ static int delete_value(const char *key) {
 }
 
 void z80_network_setup_core1_service(void) {
-  if (__atomic_load_n(&settings_state, __ATOMIC_ACQUIRE) == SETTINGS_UNKNOWN) {
+  unsigned state = __atomic_load_n(&settings_state, __ATOMIC_ACQUIRE);
+  if (state == SETTINGS_UNKNOWN ||
+      (state == SETTINGS_MISSING && !ssid_present &&
+       settings_generation != environment_io_generation())) {
     int status = read_config();
     if (status != 0)
       printf("[config] FAIL: ENV read status=%d\n", status);
   }
   if (request == REQUEST_NONE)
     return;
+  if (request == REQUEST_PORTAL_SAVE) {
+    bool eligible = z80_network_setup_portal_needed();
+    int status = 0;
+    if (eligible)
+      status = environment_io_set_wifi(portal_credentials.ssid,
+                                       portal_credentials.password);
+    memset(&portal_credentials, 0, sizeof(portal_credentials));
+    int read_status = read_config();
+    if (!status)
+      status = read_status;
+    if (status)
+      printf("[config] FAIL: portal ENV save status=%d\n", status);
+    else if (!eligible)
+      printf("[config] Portal save cancelled: Wi-Fi settings changed.\n");
+    portal_result = status || !eligible ? Z80_PORTAL_FAILED : Z80_PORTAL_SAVED;
+    request = REQUEST_NONE;
+    return;
+  }
   int status = read_config();
   if (request == REQUEST_SAVE && status == 0) {
     for (unsigned i = 0; i < edit_count && status == 0; ++i) {
@@ -591,4 +621,24 @@ const z80_network_config_t *z80_network_config(void) {
   return __atomic_load_n(&settings_state, __ATOMIC_ACQUIRE) == SETTINGS_READY
              ? &config
              : NULL;
+}
+
+bool z80_network_setup_portal_needed(void) {
+  return __atomic_load_n(&settings_state, __ATOMIC_ACQUIRE) == SETTINGS_MISSING &&
+         !ssid_present && step == SETUP_IDLE;
+}
+
+bool z80_network_setup_portal_submit(const z80_network_config_t *credentials) {
+  if (!z80_network_setup_portal_needed() || request != REQUEST_NONE ||
+      !credentials->ssid[0] || !valid_value(SSID, credentials->ssid) ||
+      !valid_value(PASSWORD, credentials->password))
+    return false;
+  portal_credentials = *credentials;
+  portal_result = Z80_PORTAL_PENDING;
+  request = REQUEST_PORTAL_SAVE;
+  return true;
+}
+
+z80_portal_save_t z80_network_setup_portal_result(void) {
+  return portal_result;
 }

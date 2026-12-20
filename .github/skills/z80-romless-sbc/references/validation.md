@@ -111,13 +111,17 @@ cmake -S . -B build -G Ninja \
 cmake --build build --target z80_cpm_images -j
 ```
 
-Phase 10 provisions `WIFI_SSID`, `WIFI_PASSWORD` and `FS_SERVER` over USB
-through the unified Ctrl-] c configuration shell and saves them in ENV; do not
-pass credentials to CMake. Remote FS is optional. Quitting after saved changes
+Phase 10 provisions Wi-Fi through the
+[setup portal](../../../../docs/docs/en/implementation/phase-10-websocket.md#2-set-up-wi-fi)
+when no USB serial session is open and no SSID is stored. The unified Ctrl-] c
+USB shell also provisions Wi-Fi and the optional `FS_SERVER`. Both save to ENV;
+do not pass credentials to CMake. Quitting the USB shell after saved changes
 announces and performs a disk-flushed, safe-stop reboot; unchanged settings do
-not reboot.
-Without settings, CP/M continues over USB. Never expose real credentials
-in logs or commits. `FS_SERVER` is stored only, with no remote-FS controller.
+not reboot. Never expose real credentials in logs or commits. `FS_SERVER` is
+stored only, with no remote-FS controller.
+After saving from the portal, verify the browser terminal answers on port 80
+as soon as the station has an IP address. Do not wait for portal TCP
+connections to expire or reboot before checking.
 
 Phase 10 weather reads `OWM_KEY`, `OWM_LOCATION` and optional `OWM_UNITS`
 from ENV. Do not compile keys into firmware. Native `weather_*` and

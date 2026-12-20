@@ -9,6 +9,7 @@ static int setup_printf(const char *format, ...);
 #include "../../stage10_websocket_terminal/network_setup.c"
 #undef printf
 #include "z80sbc/environment.h"
+#include "../../stage10_websocket_terminal/network_portal_http.h"
 
 static uint8_t snapshot[Z80_ENV_SNAPSHOT_BYTES];
 static size_t snapshot_length;
@@ -222,7 +223,87 @@ static void test_chat_wizard(void) {
   assert(!changed);
 }
 
+static void test_portal(void) {
+  z80_network_config_t credentials = {0};
+  const char probe[] = "GET /generate_204 HTTP/1.1\r\nHost: connectivity.test\r\n\r\n";
+  const char form[] = "GET / HTTP/1.1\r\nHost: " Z80_PORTAL_IP "\r\n\r\n";
+  assert(z80_portal_http_parse(probe, strlen(probe), &credentials) ==
+         PORTAL_HTTP_REDIRECT);
+  assert(z80_portal_http_parse(form, strlen(form), &credentials) ==
+         PORTAL_HTTP_FORM);
+  const char body[] = "ssid=Wi%2BFi+Lab&password=Test%26%3D%2Bkey";
+  char post[512];
+  int length = snprintf(post, sizeof(post),
+                        "POST /save HTTP/1.1\r\nHost: " Z80_PORTAL_IP "\r\n"
+                        "Origin: " Z80_PORTAL_URL "\r\n"
+                        "Content-Type: application/x-www-form-urlencoded\r\n"
+                        "Content-Length: %zu\r\n\r\n%s", strlen(body), body);
+  assert(length > 0 && (size_t)length < sizeof(post));
+  char last = post[length - 1];
+  post[length - 1] = '\0';
+  assert(z80_portal_http_parse(post, length - 1, &credentials) == PORTAL_HTTP_MORE);
+  post[length - 1] = last;
+  assert(z80_portal_http_parse(post, length, &credentials) == PORTAL_HTTP_SUBMIT);
+  assert(!strcmp(credentials.ssid, "Wi+Fi Lab"));
+  assert(!strcmp(credentials.password, "Test&=+key"));
+
+  z80_network_setup_init();
+  assert(!z80_network_setup_portal_needed());
+  read_error = -2;
+  service();
+  assert(!z80_network_setup_portal_needed());
+  read_error = 0;
+  environment_io_close();
+  z80_network_setup_init();
+  service();
+  assert(z80_network_setup_portal_needed());
+  uint32_t before = writes;
+  z80_network_setup_usb_service(true, true);
+  assert(!z80_network_setup_portal_needed());
+  assert(!z80_network_setup_portal_submit(&credentials));
+  service();
+  z80_network_setup_usb_service(false, true);
+  assert(z80_network_setup_portal_needed());
+  assert(z80_network_setup_portal_submit(&credentials));
+  assert(!z80_network_setup_quiescent() && writes == before);
+  assert(!z80_network_setup_portal_submit(&credentials));
+  write_error = -3;
+  service();
+  assert(z80_network_setup_portal_result() == Z80_PORTAL_FAILED);
+  assert(writes == before && !z80_network_config() && z80_network_setup_portal_needed());
+  char value[65];
+  assert(!environment_io_get("WIFI_SSID", value, sizeof(value)));
+  assert(!environment_io_get("WIFI_PASSWORD", value, sizeof(value)));
+  write_error = 0;
+  assert(z80_network_setup_portal_submit(&credentials));
+  service();
+  assert(z80_network_setup_portal_result() == Z80_PORTAL_SAVED);
+  assert(writes == before + 1 && !z80_network_setup_portal_needed());
+  expect_value("WIFI_SSID", "Wi+Fi Lab");
+  expect_value("WIFI_PASSWORD", "Test&=+key");
+  assert(!strstr(output, "Test&=+key"));
+
+  char *origin = strstr(post, "Origin: http://");
+  origin[15] = '0';
+  assert(z80_portal_http_parse(post, length, &credentials) == PORTAL_HTTP_INVALID);
+  origin[15] = '1';
+  char *escaped = strstr(post, "%2B");
+  escaped[1] = escaped[2] = '0';
+  assert(z80_portal_http_parse(post, length, &credentials) == PORTAL_HTTP_INVALID);
+
+  on_core1 = true;
+  assert(save_value("WIFI_PASSWORD", "short") == 0);
+  on_core1 = false;
+  z80_network_setup_init();
+  service();
+  assert(!z80_network_config() && !z80_network_setup_portal_needed());
+
+  environment_io_close();
+  snapshot_length = writes = 0;
+}
+
 int main(void) {
+  test_portal();
   z80_network_setup_init();
   assert(!z80_network_config());
   service();

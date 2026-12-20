@@ -200,8 +200,10 @@ void z80_network_terminal_core1_service(void) {
   assert(fake_core == 1 && workers_ready && flash_pause_request);
   ++terminal_network_services;
 }
-void z80_network_core1_service(void) {
+void z80_network_core1_service(bool allow_portal) {
   assert(fake_core == 1 && disk_services && io_services);
+  assert(allow_portal == (!connected &&
+                         (cpu_state & (CPU_RUNNING | CPU_STOPPING)) == CPU_RUNNING));
   ++network_services;
 }
 void z80_oled_service(bool updates_allowed) {

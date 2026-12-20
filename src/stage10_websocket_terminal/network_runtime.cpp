@@ -7,7 +7,9 @@
 #include "pico/stdlib.h"
 #include "lwip/apps/sntp.h"
 #include "lwip/netif.h"
+#include "network_portal.h"
 #include "network_setup.h"
+#include "oled_display.h"
 #include "z80sbc/io_ports.h"
 #include "../common/io_service.h"
 
@@ -28,6 +30,7 @@ uint32_t published_ipv4;
 
 void clear_address() {
   ++network_generation;
+  z80_oled_set_wifi_ssid("");
   z80_io_ports_set_network_address("");
   published_ipv4 = 0;
   address_deadline = nil_time;
@@ -89,10 +92,9 @@ extern "C" uint32_t z80_network_generation(void) {
   return network_generation;
 }
 
-extern "C" bool z80_network_poll(void) {
+extern "C" bool z80_network_poll(bool allow_portal) {
   if (!z80_wireless_init())
     return false;
-  cyw43_arch_poll();
   const z80_network_config_t *config = z80_network_config();
   if (config == nullptr) {
     if (wifi_state != WifiState::uninitialized) {
@@ -101,8 +103,11 @@ extern "C" bool z80_network_poll(void) {
       wifi_state = WifiState::uninitialized;
       active_config = {};
     }
-    return false;
   }
+  bool portal_active = z80_network_portal_service(allow_portal);
+  cyw43_arch_poll();
+  if (portal_active || config == nullptr)
+    return false;
   if (strcmp(active_config.ssid, config->ssid) != 0 ||
       strcmp(active_config.password, config->password) != 0) {
     clear_address();
@@ -145,6 +150,7 @@ extern "C" bool z80_network_poll(void) {
       }
       cyw43_arch_lwip_end();
       wifi_state = WifiState::online;
+      z80_oled_set_wifi_ssid(active_config.ssid);
     } else if (status < CYW43_LINK_DOWN || time_reached(association_deadline)) {
       cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
       retry_deadline = make_timeout_time_ms(RETRY_DELAY_MS);

@@ -59,6 +59,16 @@ static std::vector<uint32_t> closed;
 static std::vector<uint8_t> challenge;
 static z80_network_config_t test_config = {"test", "password", "192.0.2.2"};
 static bool config_available = true;
+static bool portal_active;
+static bool portal_allowed;
+static std::string oled_ssid;
+void z80_oled_set_wifi_ssid(const char *ssid) {
+  oled_ssid = ssid;
+}
+bool z80_network_portal_service(bool allowed) {
+  portal_allowed = allowed;
+  return allowed && portal_active;
+}
 const z80_network_config_t *z80_network_config() {
   return config_available ? &test_config : nullptr;
 }
@@ -265,8 +275,8 @@ static void ready_client(uint32_t id) {
   assert(connected && protocol_ready && active_connection == (int32_t)id);
 }
 
-static bool poll_network() {
-  bool online = z80_network_poll();
+static bool poll_network(bool allow_portal = false) {
+  bool online = z80_network_poll(allow_portal);
   z80_web_terminal_poll(online, z80_network_generation());
   assert_output_usage();
   return online;
@@ -908,6 +918,7 @@ int main() {
   outgoing = {'U'};
   assert(!poll_network());
   assert(std::string(interface.hostname) == "z80-nexus-123456");
+  assert(oled_ssid.empty());
   assert(outgoing == std::vector<uint8_t>{'U'} && disconnects == 0);
   power_mode_result = -1;
   assert(!poll_network());
@@ -919,6 +930,7 @@ int main() {
   assert(!poll_network());
   assert(poll_network());
   assert(server_started && server->listening_port == 80);
+  assert(oled_ssid == test_config.ssid);
   assert(power_mode_calls == 2 &&
          power_mode_setting == CYW43_NO_POWERSAVE_MODE);
   assert(time_client_starts == 1 && std::string(service_address) == "192.0.2.1");
@@ -965,10 +977,12 @@ int main() {
   test_handover();
   fake_link = CYW43_LINK_DOWN;
   assert(!poll_network() && !connected && service_address[0] == '\0');
+  assert(oled_ssid.empty());
   advance(RETRY_DELAY_MS);
   assert(!poll_network());
   fake_link = CYW43_LINK_UP;
   assert(poll_network() && time_client_starts == 1);
+  assert(oled_ssid == test_config.ssid);
   uint32_t before_fs_change = z80_network_generation();
   strcpy(test_config.fs_server, "192.0.2.99");
   assert(poll_network() && z80_network_generation() == before_fs_change);
@@ -979,7 +993,7 @@ int main() {
   received = {'K'};
   unsigned old_disconnects = disconnects;
   test_config.password[0] = '\0';
-  assert(!z80_network_poll());
+  assert(!z80_network_poll(false));
   assert(outgoing == std::vector<uint8_t>{'U'} &&
          received == std::vector<uint8_t>{'K'} && disconnects == old_disconnects);
   z80_web_terminal_poll(false, z80_network_generation());
@@ -997,6 +1011,13 @@ int main() {
   unsigned offline_sends = sends;
   assert(!poll_network());
   assert(sends == offline_sends && !lock_depth);
+  portal_active = true;
+  config_available = true;
+  assert(!poll_network(true) && portal_allowed && !connected && !service_address[0]);
+  assert(wifi_state == WifiState::uninitialized);
+  config_available = false;
+  assert(!poll_network(false) && !portal_allowed);
+  portal_active = false;
   test_input_ack_recovery();
   test_disconnect_diagnostics();
   test_protocol_errors();

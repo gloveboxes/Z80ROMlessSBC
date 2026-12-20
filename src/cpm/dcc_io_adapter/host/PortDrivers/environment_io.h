@@ -60,6 +60,11 @@ int environment_io_load_status(void);
  */
 uint32_t environment_io_generation(void);
 
+#ifdef Z80_ENV_FLASH
+/* Persist both Wi-Fi values in one snapshot. Core 1 only. */
+int environment_io_set_wifi(const char *ssid, const char *password);
+#endif
+
 size_t environment_output(int port, uint8_t data, char *buffer, size_t buffer_length);
 uint8_t environment_input(uint8_t port);
 

@@ -8,9 +8,9 @@
 extern "C" {
 #endif
 
-bool z80_network_poll(void);
+bool z80_network_poll(bool allow_portal);
 uint32_t z80_network_generation(void);
-void z80_network_core1_service(void);
+void z80_network_core1_service(bool allow_portal);
 /* Keep supervisor transport alive while disk/application workers are paused. */
 void z80_network_terminal_core1_service(void);
 

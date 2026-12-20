@@ -22,6 +22,14 @@ add_custom_command(
 add_custom_target(z80_terminal_html
   DEPENDS ${stage10_generated_dir}/static_html_hex.h)
 
+add_custom_command(
+  OUTPUT ${stage10_generated_dir}/setup_html.h
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/embed_html.py --portal
+          ${CMAKE_CURRENT_LIST_DIR}/Terminal/setup.html
+          ${stage10_generated_dir}/setup_html.h
+  DEPENDS Terminal/setup.html embed_html.py
+  VERBATIM)
+
 set(ws_source ${CMAKE_CURRENT_LIST_DIR}/lib/pico-ws-server)
 if(NOT EXISTS ${ws_source}/include/pico_ws_server/web_socket_server.h)
   message(FATAL_ERROR "Initialize submodules: git submodule update --init --recursive")
@@ -45,7 +53,8 @@ target_link_libraries(z80_pico_ws_server PUBLIC
   pico_stdlib pico_cyw43_arch_lwip_poll pico_mbedtls lwipopts_provider)
 
 add_library(z80_terminal STATIC
-  network_services.c network_runtime.cpp
+  ${stage10_generated_dir}/setup_html.h
+  network_services.c network_runtime.cpp network_portal.c network_portal_http.c
   display_i2c.cpp
   speaker_io.cpp
   oled_display.cpp
@@ -55,6 +64,7 @@ add_library(z80_terminal STATIC
   chat_network.cpp
   http_network.cpp
   network_setup.c)
+target_compile_definitions(z80_terminal PRIVATE Z80_ENV_FLASH=1)
 pico_generate_pio_header(z80_terminal ${CMAKE_CURRENT_LIST_DIR}/display_i2c.pio)
 target_include_directories(z80_terminal PUBLIC
   ${CMAKE_CURRENT_LIST_DIR}
@@ -62,7 +72,8 @@ target_include_directories(z80_terminal PUBLIC
   ${CMAKE_CURRENT_LIST_DIR}/../common
   ${CMAKE_CURRENT_LIST_DIR}/../common/include)
 set_source_files_properties(
-  network_services.c network_runtime.cpp display_i2c.cpp speaker_io.cpp oled_display.cpp web_terminal.cpp
+  network_services.c network_runtime.cpp network_portal.c network_portal_http.c
+  display_i2c.cpp speaker_io.cpp oled_display.cpp web_terminal.cpp
   ../common/weather_http.c weather_network.cpp chat_network.cpp http_network.cpp network_setup.c
   PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 target_link_libraries(z80_terminal PUBLIC

@@ -144,6 +144,9 @@ Follow maintained sources rather than creating parallel transport abstractions:
 - `src/stage10_websocket_terminal/network_runtime.cpp` owns connectivity,
   retry/SNTP state and address/generation publication. It must not depend on
   terminal session state or consume console bytes.
+- `src/stage10_websocket_terminal/network_portal.c` serves setup on the AP
+  interface only. It yields to USB serial and queues credential writes for
+  the ENV worker; it does not publish the AP address as a station address.
 - `src/stage10_websocket_terminal/web_terminal.cpp` owns HTTP/WebSocket,
   protocol sequencing, heartbeat, consumption ACKs and session teardown.
   It consumes published network state, not Wi-Fi configuration internals.

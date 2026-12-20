@@ -30,8 +30,10 @@ git submodule update --init --recursive
 
 ## Connect over USB
 
-**Initial configuration must be done over USB from the command line**, not
-in the browser. [Install a serial terminal](toolchain.md#install-a-serial-terminal):
+Use USB for firmware and disk updates, serial configuration and the CP/M
+console. For first-time Wi-Fi without a serial session, use the
+[setup portal](implementation/phase-10-websocket.md#2-set-up-wi-fi).
+[Install a serial terminal](toolchain.md#install-a-serial-terminal):
 PuTTY on Windows or picocom on macOS and Linux.
 
 1. Power the PCB via USB-C **before** connecting the Pico's Micro-USB cable.

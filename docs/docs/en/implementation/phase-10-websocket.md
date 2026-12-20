@@ -15,7 +15,7 @@
 - **Hardware:** onboard Wi-Fi, the [3.3 V SSD1315 status OLED](#ssd1315-status-oled)
   and optional [ATtiny85 speaker](#attiny85-speaker).
 
-## First connection and USB provisioning
+## First connection and Wi-Fi setup
 
 See [shared application disks](../system/firmware-build.md#shared-application-disks)
 to rebuild the apps from the submodule before deploying the disks.
@@ -50,7 +50,26 @@ applications; install updated applications into the source disk first.
     These commands build only; they do not deploy. Flash verification proves
     written bytes, not a successful CP/M boot.
 
-### 2. Set Wi-Fi over USB
+### 2. Set up Wi-Fi
+
+**Without a USB serial session:** If no Wi-Fi SSID is stored, the Pico starts
+the **Z80-Nexus-Setup** access point a few seconds after CP/M starts. The OLED
+shows the setup network and its IP address while the portal is active. Join
+the network and open the sign-in prompt, or go to **`http://192.168.4.1/`**.
+Enter the 2.4 GHz network name and password, use **Show password** to check
+your entry, then select **Save and connect**. The Pico
+stores both values in ENV, closes the setup network and joins your Wi-Fi
+without rebooting. Rejoin your Wi-Fi and find the Pico's IP in the router's
+device list. Incorrect saved credentials do not reopen the portal; correct
+them over USB.
+
+!!! warning "Use the portal in a trusted location"
+    The setup network is open and the form uses unencrypted HTTP. Use USB
+    instead if nearby devices must not be able to see your credentials.
+    Opening a USB serial session closes the setup network; a USB power
+    connection by itself does not.
+
+**Over USB:**
 
 1. Open the USB terminal. CP/M starts without waiting for Wi-Fi or a browser.
 2. Press **Ctrl-] c** to open configuration. Missing/invalid Wi-Fi credentials open it automatically.
@@ -63,7 +82,7 @@ flushing disks cannot save unsaved application RAM.
 
 ### 3. Open the browser terminal
 
-1. Press **Ctrl-] s** on USB to display the Pico's address.
+1. Find the Pico's address in your router's device list, or press **Ctrl-] s** on USB.
 2. Open **`http://<pico-ip>/`**. HTTP and WebSocket share default port **80**.
 3. Press **Enter** for a fresh CP/M prompt, then try `DIR`.
 
@@ -127,21 +146,22 @@ periodic diagnostics into CP/M output.
 
 ## SSD1315 status OLED
 
-The 0.91-inch, monochrome 128x32 I2C OLED shows two lines and a heartbeat:
+The 0.91-inch, monochrome 128x32 I2C OLED shows three status lines with a
+shared value column, plus a heartbeat:
 
+- **Wi-Fi network:** `SSID: ` followed by the connected network name, cropped
+  to fit the first line. This line is blank when disconnected.
 - **IP address:** `IP: 192.168.1.10`, checked once per second through a lock-free change counter;
   the rendered bitmap is cached and redrawn only when the address changes. With
   no address it shows `IP: OFFLINE`.
-- **Uptime:** the second line starts at the left edge with `U: HH:MM`
+- **Uptime:** the third line starts at the left edge with `U: HH:MM`
   for the first day (up to `U: 23:59`), then days, for example
   `U: 4d 05:23`. The uptime is redrawn once per uptime minute; only changed
   column spans are sent. The default HTTP port needs no display label.
-  The `U:` label fits through eight day digits; with nine day digits it is
-  dropped so the clock still fits throughout the 64-bit microsecond range.
+  The `U:` label fits throughout the 64-bit microsecond range.
 
-Text uses 3x5 glyphs at double size with proportional spacing: `.` and `:` take
-one pixel column, so the longest address, `IP: 255.255.255.255`, fits the
-128-pixel width exactly.
+The boot, Wi-Fi setup and status screens use the same 5x7 font. A full IPv4
+address fits on one line with its `IP:` label.
 - **Heartbeat:** a 2x2 dot in the bottom-right corner toggles once per second
   while the Z80 runs. It shows display-service activity, not CP/M application
   health or a latency measurement.
@@ -183,7 +203,7 @@ multiplex, sequential COM pins and the internal charge pump. The panel stays
 off until all four initial RAM pages have been acknowledged.
 
 Before SRAM loading and verification, core 0 initializes the OLED and sends a
-centered **BOOTING** heading with **Z80 CPM 64K** beneath it, both in the
+centered **BOOTING** heading with **Z80 | CPM | 2 x 64K** beneath it, both in the
 same large font, through the shared PIO/DMA transport. It finishes
 the page transfers before loading starts; the panel holds the message without
 bus traffic throughout the load. The IP/uptime display returns when loading
@@ -420,7 +440,10 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
 - <input type="checkbox" data-checklist-id="rx-ready-controls" aria-label="CP/M keys and status tested"> **Keys:** test Ctrl+C, Ctrl+Z, Ctrl+M/Enter, ESC, arrows, Insert/Delete and Page Up/Down. Ctrl+M is carriage return. On a tablet, test the **Keys** pad: the arrows send the same WordStar cursor codes (Ctrl-E/S/D/X), held keys repeat, taps do not raise the on-screen keyboard, and the floating pad can be dragged by any non-key part of the panel and keeps its position after rotation.
 - <input type="checkbox" data-checklist-id="cpm-storage-acceptance" aria-label="Combined terminal and disk operations tested"> **Disks:** repeat [Phase 9 sentinel, A-D, warm-boot and copy tests](phase-9-flash-storage.md#pass-gate) through the browser.
 - <input type="checkbox" data-checklist-id="reconnect-races" aria-label="USB fallback and Wi-Fi recovery tested"> **Recovery:** disconnect browser/Wi-Fi during output and writes; verify USB fallback and no stale replay. Suspend the browser computer; verify missed-pong counting and fallback after the third consecutive missed response. Without a browser, Wi-Fi changes must preserve USB queues.
-- **Settings:** reboot and verify persistence. Reject invalid/overlong values, hide secrets and report failed saves.
+- **Settings:** with ENV readable and the SSID unset, check that USB serial
+  suppresses or closes the setup AP. Close serial, join the AP and save Wi-Fi;
+  verify that the AP closes, the Pico joins Wi-Fi and settings survive reboot.
+  Reject invalid/overlong values, hide secrets and report failed saves.
 - **Weather:** run CLOCK with Wi-Fi/time ready; verify conditions, units and forecast while typing and using disks. Drop Wi-Fi: cached values remain readable with increasing age. Test invalid/missing keys and recovery without reboot.
 - **Performance:** compare CLOCK redraws and active-play BREAKOUT response. Record bytes/second, key-to-echo latency and maximum network-poll gaps during reads, cached writes and flash commits.
 
