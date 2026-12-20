@@ -417,39 +417,39 @@ static void reference_text(uint8_t *pixels, unsigned x, unsigned y, const char *
 static void test_status_ssid() {
   reset();
   settle();
-  assert(!page_has_pixels(0));
+  assert(!page_has_pixels(2));
 
   z80_oled_set_wifi_ssid("MyHome_Network-123456789");
   now = 1'000'000;
   settle();
   uint8_t expected[512] = {};
-  reference_text(expected, 0, 0, "ID:");
-  reference_text(expected, 21, 0, "MyHome_Network-123");
-  reference_text(expected, 0, 9, "IP:");
-  reference_text(expected, 21, 9, "192.168.1.123");
-  assert(memcmp(oled_display::confirmed, expected, 2 * 128) == 0);
+  reference_text(expected, 0, 16, "ID:");
+  reference_text(expected, 21, 16, "MyHome_Network-123");
+  reference_text(expected, 0, 25, "IP:");
+  reference_text(expected, 21, 25, "192.168.1.123");
+  assert(memcmp(oled_display::confirmed + 256, expected + 256, 256) == 0);
 
   z80_oled_set_wifi_ssid("Cafe & Co");
   now = 2'000'000;
   settle();
-  memset(expected, 0, 128);
-  reference_text(expected, 0, 0, "ID:");
-  reference_text(expected, 21, 0, "Cafe & Co");
-  assert(memcmp(oled_display::confirmed, expected, 2 * 128) == 0);
+  memset(expected + 256, 0, 128);
+  reference_text(expected, 0, 16, "ID:");
+  reference_text(expected, 21, 16, "Cafe & Co");
+  assert(memcmp(oled_display::confirmed + 256, expected + 256, 256) == 0);
 
   z80_oled_set_wifi_ssid("");
   now = 3'000'000;
   settle();
-  assert(!page_has_pixels(0));
-  assert(memcmp(oled_display::confirmed + 128, expected + 128, 128) == 0);
+  assert(!page_has_pixels(2));
+  assert(memcmp(oled_display::confirmed + 384, expected + 384, 128) == 0);
 }
 
 static void assert_signal_bars(unsigned bars) {
-  constexpr unsigned heights[] = {2, 4, 6, 7};
+  constexpr unsigned heights[] = {2, 4, 6, 8};
   unsigned left = 129 - 3 * bars;
-  for (unsigned y = 20; y < 27; ++y) {
+  for (unsigned y = 6; y < 14; ++y) {
     for (unsigned x = 117; x < 128; ++x) {
-      bool lit = x >= left && (x - left) % 3 < 2 && y >= 27 - heights[(x - left) / 3];
+      bool lit = x >= left && (x - left) % 3 < 2 && y >= 14 - heights[(x - left) / 3];
       assert(bool(oled_display::confirmed[y / 8 * 128 + x] & (1u << (y % 8))) == lit);
     }
   }
@@ -475,7 +475,7 @@ static void test_signal_bars() {
   z80_oled_set_wifi_signal_bars(4);
   now = 61'000'000; settle();
   assert_signal_bars(4);  // Concurrent minute redraw and heartbeat.
-  assert((oled_display::confirmed[3 * 128 + 127] & 0xc0) == 0xc0);
+  assert(oled_display::confirmed[127] == 0xc3);  // Tallest bar and heartbeat share a byte.
   now = 120'000'000; settle();
   assert_signal_bars(4);  // Another uptime redraw leaves the bars intact.
 
@@ -489,11 +489,10 @@ static void test_signal_bars() {
   now = UINT64_MAX - 2'000'000; settle();
   assert_signal_bars(4);
   uint8_t expected[512] = {};
-  reference_text(expected, 0, 20, "UP:");
-  reference_text(expected, 21, 20, "213503982d 08:01");
-  assert(memcmp(expected + 256, oled_display::confirmed + 256, 117) == 0);
-  for (unsigned x = 0; x < 117; ++x)
-    assert((oled_display::confirmed[384 + x] & 0x3f) == expected[384 + x]);
+  reference_text(expected, 0, 7, "UP:");
+  reference_text(expected, 21, 7, "213503982d 08:01");
+  assert(memcmp(expected, oled_display::confirmed, 117) == 0);
+  assert(memcmp(expected + 128, oled_display::confirmed + 128, 117) == 0);
 
   z80_oled_set_wifi_signal_bars(0);
   now += 1'000'000; settle();
@@ -576,8 +575,8 @@ static void test_booting_screen() {
   settle();
   assert(z80_oled_quiescent() && address_reads == 1);
   assert(memcmp(boot_pixels, oled_display::confirmed, sizeof(boot_pixels)) != 0);
-  assert(!page_has_pixels(0));
-  for (unsigned page = 1; page < 4; ++page) assert(page_has_pixels(page));
+  assert(!page_has_pixels(2));
+  for (unsigned page : {0u, 1u, 3u}) assert(page_has_pixels(page));
 
   reset();
   machine.device_address = 0;
@@ -605,9 +604,9 @@ static void test_startup() {
     assert(diagnostic_output == expected);
     assert(memcmp(oled_display::framebuffer, oled_display::confirmed,
                   sizeof(oled_display::confirmed)) == 0);
-    assert(!page_has_pixels(0));
-    for (unsigned page = 1; page < 4; ++page)
-      assert(page_has_pixels(page));  // IP on page 1, uptime on pages 2-3.
+    assert(!page_has_pixels(2));
+    for (unsigned page : {0u, 1u, 3u})
+      assert(page_has_pixels(page));  // Uptime on pages 0-1, IP on page 3.
     unsigned pages = 0;
     bool panel_on = false, configured = false;
     for (const auto &transaction : machine.transactions) {
@@ -654,8 +653,8 @@ static void test_startup() {
 
 static void test_minute_uptime_and_cached_ip() {
   reset(); settle();
-  auto cached_uptime = std::vector<uint8_t>(oled_display::confirmed + 2 * 128,
-                                            oled_display::confirmed + 4 * 128);
+  auto cached_uptime = std::vector<uint8_t>(oled_display::confirmed,
+                                            oled_display::confirmed + 2 * 128);
   for (unsigned second = 1; second < 60; ++second) {
     unsigned reads = address_reads;
     auto writes = machine.transactions.size();
@@ -663,37 +662,37 @@ static void test_minute_uptime_and_cached_ip() {
     settle();
     assert(address_reads == reads);  // Unchanged counter: no address lock or copy...
     // ...and only the heartbeat's two pixel bytes are sent.
-    uint8_t dot = second & 1 ? 0xc0 : 0;
+    uint8_t dot = second & 1 ? 0x03 : 0;
     assert(machine.transactions.size() == writes + 1);
     assert((machine.transactions.back() == std::vector<uint8_t>{
-        0x78, 0x80, 0xb3, 0x80, 0x0e, 0x80, 0x17, 0x40, dot, dot}));
+        0x78, 0x80, 0xb0, 0x80, 0x0e, 0x80, 0x17, 0x40, dot, dot}));
     assert(oled_display::uptime_minute == 0);
   }
   auto writes = machine.transactions.size();
   now = 60'000'000; settle();
   assert(oled_display::uptime_minute == 1);
-  assert(memcmp(cached_uptime.data(), oled_display::confirmed + 2 * 128, 256) != 0);
-  // Only uptime pages 2-3 are sent, and only their changed column span.
+  assert(memcmp(cached_uptime.data(), oled_display::confirmed, 256) != 0);
+  // Only uptime pages 0-1 are sent, and only their changed column span.
   assert(machine.transactions.size() > writes && machine.transactions.size() <= writes + 2);
   for (size_t i = writes; i < machine.transactions.size(); ++i) {
     const auto &transaction = machine.transactions[i];
-    assert(transaction[2] == 0xb2 || transaction[2] == 0xb3);
+    assert(transaction[2] == 0xb0 || transaction[2] == 0xb1);
     assert(transaction.size() < 136);
   }
 
   // A marker in the cached IP bitmap survives ticks; an address change redraws it.
-  oled_display::framebuffer[128] ^= 0x02;  // Row 9, inside the IP field.
-  uint8_t marker = oled_display::framebuffer[128];
+  oled_display::framebuffer[384] ^= 0x02;  // Row 25, inside the IP field.
+  uint8_t marker = oled_display::framebuffer[384];
   now = 61'000'000; settle();
-  assert(oled_display::framebuffer[128] == marker);
+  assert(oled_display::framebuffer[384] == marker);
   writes = machine.transactions.size();
   set_ip("10.0.0.2");
   now = 62'000'000; settle();
   assert(strcmp(oled_display::cached_ip, fake_ip) == 0);
-  assert(oled_display::framebuffer[128] != marker);
-  for (size_t i = writes; i < machine.transactions.size(); ++i)  // IP pages, plus heartbeat.
-    assert(machine.transactions[i][2] == 0xb1 ||
-           (machine.transactions[i][2] == 0xb3 && machine.transactions[i].size() == 10));
+  assert(oled_display::framebuffer[384] != marker);
+  for (size_t i = writes; i < machine.transactions.size(); ++i)  // IP page, plus heartbeat.
+    assert(machine.transactions[i][2] == 0xb3 ||
+           (machine.transactions[i][2] == 0xb0 && machine.transactions[i].size() == 10));
   set_ip("");
   now = 63'000'000; settle();
   assert(strcmp(oled_display::cached_ip, "OFFLINE") == 0);
@@ -706,11 +705,11 @@ static void test_minute_uptime_and_cached_ip() {
   now = 100ull * 3600 * 1'000'000; settle();
   assert(strcmp(oled_display::cached_ip, "255.255.255.255") == 0);
   uint8_t expected[512] = {};
-  reference_text(expected, 0, 9, "IP:");
-  reference_text(expected, 21, 9, "255.255.255.255");
-  assert(memcmp(expected, oled_display::confirmed, 2 * 128) == 0);
+  reference_text(expected, 0, 25, "IP:");
+  reference_text(expected, 21, 25, "255.255.255.255");
+  assert(memcmp(expected + 384, oled_display::confirmed + 384, 128) == 0);
   // The uptime line keeps its label.
-  assert(oled_display::confirmed[2 * 128] != 0 || oled_display::confirmed[3 * 128] != 0);
+  assert(oled_display::confirmed[0] != 0 || oled_display::confirmed[128] != 0);
 }
 
 static void test_idle_fast_path() {
@@ -736,24 +735,23 @@ static void test_idle_fast_path() {
   now = 2'000'000; settle();
   assert(address_reads == reads + 2);
   for (size_t i = writes; i < machine.transactions.size(); ++i)
-    assert(machine.transactions[i][2] == 0xb3);  // Heartbeat page only.
+    assert(machine.transactions[i][2] == 0xb0);  // Heartbeat page only.
 }
 
 static void test_heartbeat_bits() {
   // The heartbeat changes only its own two bits and survives uptime redraws.
   reset(); settle();
-  assert(!oled_display::heartbeat && oled_display::confirmed[3 * 128 + 126] == 0);
-  oled_display::framebuffer[3 * 128 + 126] |= 0x01;
-  oled_display::confirmed[3 * 128 + 126] |= 0x01;
+  assert(!oled_display::heartbeat && oled_display::confirmed[126] == 0);
+  oled_display::framebuffer[126] |= 0x04;
+  oled_display::confirmed[126] |= 0x04;
   for (uint64_t second = 1; second <= 2; ++second) {
     now = second * 1'000'000; settle();
-    assert((oled_display::confirmed[3 * 128 + 126] & 0x01) != 0);
-    assert((oled_display::confirmed[3 * 128 + 126] & 0xc0) == (second & 1 ? 0xc0 : 0));
+    assert(oled_display::confirmed[126] == (second & 1 ? 0x07 : 0x04));
   }
   now = 61'000'000; settle();  // Odd second and a new uptime minute together.
   assert(oled_display::uptime_minute == 1);
-  assert((oled_display::confirmed[3 * 128 + 126] & 0xc0) == 0xc0);
-  assert((oled_display::confirmed[3 * 128 + 127] & 0xc0) == 0xc0);
+  assert(oled_display::confirmed[126] == 0x07);
+  assert(oled_display::confirmed[127] == 0x03);
   // Paused: the dot freezes, no transfer starts.
   auto writes = machine.transactions.size();
   now = 62'000'000; service_once(false); service_once(false);
@@ -763,11 +761,11 @@ static void test_heartbeat_bits() {
 // Compare the entire row so stale text outside the uptime is also detected.
 static void assert_uptime_line(const char *expected) {
   uint8_t pixels[512] = {};
-  reference_text(pixels, 0, 20, "UP:");
-  reference_text(pixels, 21, 20, expected);
-  assert(memcmp(pixels + 256, oled_display::confirmed + 256, 128) == 0);
+  reference_text(pixels, 0, 7, "UP:");
+  reference_text(pixels, 21, 7, expected);
   for (unsigned x = 0; x < 128; ++x)
-    assert((oled_display::confirmed[384 + x] & 0x3f) == pixels[384 + x]);
+    assert((oled_display::confirmed[x] & 0x80) == pixels[x]);
+  assert(memcmp(pixels + 128, oled_display::confirmed + 128, 128) == 0);
 }
 
 // Independent per-pixel reference for the column-oriented renderer.
@@ -865,19 +863,19 @@ static void test_uptime_format() {
 }
 
 static void test_web_terminal_dot() {
-  constexpr unsigned web = 3 * 128 + 122, beat = 3 * 128 + 126;
+  constexpr unsigned web = 122, beat = 126;
   reset(); settle();
   // No browser: only the heartbeat's two bytes are sent, exactly as before.
   auto writes = machine.transactions.size();
   now = 1'000'000; settle();
   assert(machine.transactions.size() == writes + 1);
   assert((machine.transactions.back() == std::vector<uint8_t>{
-      0x78, 0x80, 0xb3, 0x80, 0x0e, 0x80, 0x17, 0x40, 0xc0, 0xc0}));
+      0x78, 0x80, 0xb0, 0x80, 0x0e, 0x80, 0x17, 0x40, 0x03, 0x03}));
   assert(oled_display::confirmed[web] == 0 && oled_display::confirmed[web + 1] == 0);
 
   // Connected: both dots blink together, in one transaction per second.
-  oled_display::framebuffer[web] |= 0x01;  // A neighbouring pixel survives.
-  oled_display::confirmed[web] |= 0x01;
+  oled_display::framebuffer[web] |= 0x04;  // A neighbouring pixel survives.
+  oled_display::confirmed[web] |= 0x04;
   browser_connected = true;
   for (uint64_t second = 2; second <= 5; ++second) {
     writes = machine.transactions.size();
@@ -885,19 +883,18 @@ static void test_web_terminal_dot() {
     now = second * 1'000'000; settle();
     // Read only on lit seconds: dark seconds clear both dots regardless.
     assert(browser_reads == reads + (second & 1));
-    uint8_t dot = second & 1 ? 0xc0 : 0;
+    uint8_t dot = second & 1 ? 0x03 : 0;
     assert(machine.transactions.size() == writes + 1);
     if (second == 2)  // Web dot already dark: only the heartbeat span is sent.
       assert((machine.transactions.back() == std::vector<uint8_t>{
-          0x78, 0x80, 0xb3, 0x80, 0x0e, 0x80, 0x17, 0x40, 0, 0}));
+          0x78, 0x80, 0xb0, 0x80, 0x0e, 0x80, 0x17, 0x40, 0, 0}));
     else
       assert((machine.transactions.back() == std::vector<uint8_t>{
-          0x78, 0x80, 0xb3, 0x80, 0x0a, 0x80, 0x17, 0x40,
-          static_cast<uint8_t>(dot | 0x01), dot, 0, 0, dot, dot}));
-    assert((oled_display::confirmed[web] & 0xc0) == dot);
-    assert((oled_display::confirmed[web + 1] & 0xc0) == dot);
-    assert((oled_display::confirmed[beat] & 0xc0) == dot);
-    assert(oled_display::confirmed[web] & 0x01);
+          0x78, 0x80, 0xb0, 0x80, 0x0a, 0x80, 0x17, 0x40,
+          static_cast<uint8_t>(dot | 0x04), dot, 0, 0, dot, dot}));
+    assert(oled_display::confirmed[web] == (dot | 0x04));
+    assert(oled_display::confirmed[web + 1] == dot);
+    assert(oled_display::confirmed[beat] == dot);
   }
 
   // Idle passes between ticks do not read the browser state.
@@ -910,13 +907,13 @@ static void test_web_terminal_dot() {
   assert(oled_display::web_dot);
   browser_connected = false;
   now = 8'000'000; settle();
-  assert(!oled_display::web_dot && (oled_display::confirmed[web] & 0xc0) == 0);
+  assert(!oled_display::web_dot && (oled_display::confirmed[web] & 0x03) == 0);
   writes = machine.transactions.size();
   now = 9'000'000; settle();
   assert((machine.transactions.back() == std::vector<uint8_t>{
-      0x78, 0x80, 0xb3, 0x80, 0x0e, 0x80, 0x17, 0x40, 0xc0, 0xc0}));
+      0x78, 0x80, 0xb0, 0x80, 0x0e, 0x80, 0x17, 0x40, 0x03, 0x03}));
   assert(machine.transactions.size() == writes + 1);
-  assert((oled_display::confirmed[web] & 0xc0) == 0);
+  assert((oled_display::confirmed[web] & 0x03) == 0);
 
   // Paused: both dots freeze and nothing is sent.
   browser_connected = true;

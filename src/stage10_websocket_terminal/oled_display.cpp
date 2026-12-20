@@ -21,9 +21,9 @@ enum class Failure : uint8_t { none, no_device, nack, bus };
 constexpr unsigned WIDTH = 128;
 constexpr unsigned PAGES = 4;  // 128x32: four 8-pixel pages.
 constexpr uint8_t ALL_PAGES = (1u << PAGES) - 1;
-constexpr unsigned SSID_Y = 0;     // Page 0.
-constexpr unsigned IP_Y = 9;       // Page 1.
-constexpr unsigned UPTIME_Y = 20;  // Pages 2-3.
+constexpr unsigned UPTIME_Y = 7;
+constexpr unsigned SSID_Y = 16;
+constexpr unsigned IP_Y = 25;
 constexpr unsigned FIELD_ROWS = 7;
 constexpr unsigned GLYPH_COLUMNS = 5;
 constexpr unsigned STATUS_VALUE_X = 21;  // Room for the longest label and 18 value cells.
@@ -32,12 +32,12 @@ constexpr unsigned MAX_SSID_CHARS = (WIDTH - STATUS_VALUE_X + 1) / (GLYPH_COLUMN
 constexpr unsigned SIGNAL_X = WIDTH - 11;
 constexpr unsigned UPTIME_TEXT_COLUMNS = SIGNAL_X - 1;
 constexpr char BOOT_CAPTION[] = "Z80 | CPM | 2 x 64K";
-// 2x2 dot in the bottom-right corner: rows 30-31 of page 3, below the uptime field.
+// 2x2 dot in the top-right corner, above the uptime field.
 constexpr unsigned HEARTBEAT_COLUMN = WIDTH - 2;
 // A second 2x2 dot, two pixels to its left, blinks with it while a browser
 // owns the web terminal.
 constexpr unsigned WEB_DOT_COLUMN = HEARTBEAT_COLUMN - 4;
-constexpr uint8_t HEARTBEAT_BITS = 0xc0;
+constexpr uint8_t HEARTBEAT_BITS = 0x03;
 // Reduced from the 0x7f reset level to slow burn-in of the static status layout.
 constexpr uint8_t CONTRAST = 0x40;
 State state = State::uninitialized;
@@ -205,7 +205,7 @@ void __not_in_flash_func(draw_text)(uint8_t *pixels, unsigned x, unsigned y,
     for (uint8_t column : GLYPHS.columns[c < 128 ? c : '?']) {
       unsigned bits = column << shift;
       page_pixels[x] |= static_cast<uint8_t>(bits);
-      if (bits >> 8)
+      if (shift + FIELD_ROWS > 8 && (bits >> 8))
         page_pixels[WIDTH + x] |= static_cast<uint8_t>(bits >> 8);
       ++x;
     }
@@ -261,18 +261,22 @@ void __not_in_flash_func(clear_field)(unsigned y, unsigned columns = WIDTH) {
 }
 
 constexpr unsigned UPTIME_PAGE = UPTIME_Y / 8;
+constexpr uint8_t UPTIME_PAGES = 0x03u << UPTIME_PAGE;
 static_assert(UPTIME_Y + FIELD_ROWS <= (UPTIME_PAGE + 2) * 8);
 static_assert(UPTIME_TEXT_COLUMNS % 4 == 0);
 static_assert(STATUS_VALUE_X + text_width("999999999d 23:59") <= UPTIME_TEXT_COLUMNS);
 
 // Right-justified ascending bars on the uptime baseline, preserving the heartbeat bits.
 void __not_in_flash_func(draw_signal_bars)(unsigned bars) {
-  constexpr unsigned mask = ((1u << FIELD_ROWS) - 1) << (UPTIME_Y % 8);
-  constexpr unsigned heights[] = {2, 4, 6, 7};
+  constexpr unsigned heights[] = {2, 4, 6, 8};
+  constexpr unsigned bottom = UPTIME_Y % 8 + FIELD_ROWS;
+  constexpr unsigned tallest = heights[3];
+  constexpr unsigned mask = ((1u << tallest) - 1) << (bottom - tallest);
+  static_assert((mask & HEARTBEAT_BITS) == 0);
   unsigned first_bar = 4 - bars;
   for (unsigned bar = 0; bar < 4; ++bar) {
     unsigned height = bar >= first_bar ? heights[bar - first_bar] : 0;
-    unsigned bits = ((1u << height) - 1) << (UPTIME_Y % 8 + FIELD_ROWS - height);
+    unsigned bits = ((1u << height) - 1) << (bottom - height);
     for (unsigned x = SIGNAL_X + 3 * bar; x < SIGNAL_X + 3 * bar + 2; ++x) {
       uint8_t &upper = framebuffer[UPTIME_PAGE * WIDTH + x];
       uint8_t &lower = framebuffer[(UPTIME_PAGE + 1) * WIDTH + x];
@@ -282,13 +286,13 @@ void __not_in_flash_func(draw_signal_bars)(unsigned bars) {
   }
 }
 
-// Sets or clears one 2x2 dot in rows 30-31 without touching other bits.
+// Sets or clears one 2x2 dot in rows 0-1 without touching other bits.
 void __not_in_flash_func(set_dot)(unsigned column, bool on) {
   for (unsigned x = column; x < column + 2; ++x) {
     if (on)
-      framebuffer[3 * WIDTH + x] |= HEARTBEAT_BITS;
+      framebuffer[x] |= HEARTBEAT_BITS;
     else
-      framebuffer[3 * WIDTH + x] &= static_cast<uint8_t>(~HEARTBEAT_BITS);
+      framebuffer[x] &= static_cast<uint8_t>(~HEARTBEAT_BITS);
   }
 }
 
@@ -406,13 +410,13 @@ void __not_in_flash_func(render)() {
     clear_field(UPTIME_Y, UPTIME_TEXT_COLUMNS);
     status_text(UPTIME_Y, "UP:", uptime);
     uptime_minute = clock_minute;
-    changed_pages |= 0x0c;
+    changed_pages |= UPTIME_PAGES;
   }
   unsigned bars = __atomic_load_n(&wifi_signal_bars, __ATOMIC_RELAXED);
   if (bars != shown_signal_bars) {
     draw_signal_bars(bars);
     shown_signal_bars = bars;
-    changed_pages |= 0x0c;
+    changed_pages |= UPTIME_PAGES;
   }
   bool dot = (seconds & 1u) != 0;
   // One atomic load on lit ticks only; a connect or disconnect shows within
@@ -421,7 +425,7 @@ void __not_in_flash_func(render)() {
   if (dot != heartbeat || web != web_dot) {
     heartbeat = dot;
     web_dot = web;
-    changed_pages |= 0x08;
+    changed_pages |= 1u;
   }
   set_dot(HEARTBEAT_COLUMN, heartbeat);
   set_dot(WEB_DOT_COLUMN, web_dot);

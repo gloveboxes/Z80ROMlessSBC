@@ -146,36 +146,36 @@ periodic diagnostics into CP/M output.
 
 ## SSD1315 status OLED
 
-The 0.91-inch, monochrome 128x32 I2C OLED shows three status lines with a
-shared value column, plus a heartbeat:
+The 0.91-inch, monochrome 128x32 I2C OLED shows two status dots at the
+top-right, followed by uptime and Wi-Fi signal strength, Wi-Fi network name,
+and IP address.
 
-- **Wi-Fi network:** `ID: ` followed by up to 18 characters of the connected
-  network name. This line is blank when disconnected.
-- **IP address:** `IP: 192.168.1.10`, checked once per second through a lock-free change counter;
-  the rendered bitmap is cached and redrawn only when the address changes. With
-  no address it shows `IP: OFFLINE`.
-- **Uptime:** the third line starts at the left edge with `UP: HH:MM`
+- **Heartbeat:** the rightmost 2x2 dot toggles once per second while the Z80
+  runs. It shows display-service activity, not CP/M application health or a
+  latency measurement.
+- **Web terminal:** the 2x2 dot to the left blinks with the heartbeat while a
+  browser owns the web terminal. The display reads the console router's
+  connected flag only on lit ticks, so a connect or disconnect shows within
+  two seconds.
+- **Uptime:** the first text line starts at the left edge with `UP: HH:MM`
   for the first day (up to `UP: 23:59`), then days, for example
   `UP: 4d 05:23`. The uptime is redrawn once per uptime minute; only changed
   column spans are sent. The default HTTP port needs no display label.
   The `UP:` label fits throughout the 64-bit microsecond range.
-- **Wi-Fi signal:** up to four ascending bars, right-justified on the uptime row.
+- **Wi-Fi signal:** up to four bars, rising in two-pixel steps from the uptime
+  baseline and aligned to the right.
   Core 1 reads RSSI on connection and every 15 seconds. The display changes
   the bars only when the level changes: four at -50 dBm or stronger, three
   at -60 dBm or stronger, two at -70 dBm or stronger, and one below -70 dBm.
   The bars are blank when disconnected or if RSSI is unavailable.
+- **Wi-Fi network:** `ID: ` followed by up to 18 characters of the connected
+  network name. This line is blank when disconnected.
+- **IP address:** `IP: 192.168.1.10`, checked once per second through a lock-free
+  change counter and redrawn only when the address changes. With no address it
+  shows `IP: OFFLINE`.
 
 The boot, Wi-Fi setup and status screens use the same 5x7 font. A full IPv4
 address fits on one line with its `IP:` label.
-- **Heartbeat:** a 2x2 dot in the bottom-right corner toggles once per second
-  while the Z80 runs. It shows display-service activity, not CP/M application
-  health or a latency measurement.
-- **Web terminal:** while a browser owns the web terminal, a second 2x2 dot
-  two pixels to the left blinks with the heartbeat. The display reads the
-  console router's connected flag, one atomic load, only on lit ticks, so a
-  connect or disconnect shows within two seconds. Without a browser, the
-  heartbeat write is unchanged at two pixel bytes; with one, both dots share
-  a single six-byte write.
 
 Contrast is reduced to `0x40` from the controller's `0x7f` reset level to slow
 burn-in of the static layout. The display holds its last image while the
@@ -214,8 +214,9 @@ the page transfers before loading starts; the panel holds the message without
 bus traffic throughout the load. The IP/uptime display returns when loading
 finishes. An absent or failed OLED does not prevent boot.
 
-Two persistent 512-byte bitmaps hold desired and confirmed pixels. The IP
-address occupies pages 0-1 and the uptime pages 2-3. The cached IP field is
+Two persistent 512-byte bitmaps hold desired and confirmed pixels. Uptime and
+signal strength occupy pages 0-1, the network name page 2, and the IP address
+page 3. The cached IP field is
 not rasterized on every tick, and only a changed field's pages are compared;
 each dirty page sends only its first-to-last changed column span. Each page is
 **one I2C transaction**: three `Co=1` control/command pairs set the page and
@@ -223,7 +224,7 @@ column, then a `0x40` control byte starts the pixel data. A tick with no change
 reads only the address-change counter, taking no lock and copying no text, and
 sends only the heartbeat: one 9-byte transaction
 carrying **two pixel-data bytes** (13 bytes carrying six when the web-terminal
-dot also changes). The dots sit in rows 30-31, below the
+dot also changes). The dots sit in rows 0-1, above the
 uptime field, and change only their own pixel bits. When a page completes, the next page
 starts in the same core-0 pass. Core 0 owns the I2C bus, so display work never
 waits on network or flash work; it adds only a bounded check to the main loop
@@ -294,7 +295,7 @@ fault, and transfers without periodic terminal logging.
     pixels and survive uptime redraws, the web-terminal dot (one-write
     blinking, lit-tick-only browser reads, disconnect clearing and pause),
     full-width uptime formatting, minute-only uptime writes limited to
-    pages 2-3, the longest IPv4 address, pause gating, NACKs on every byte
+    pages 0-1, the longest IPv4 address, pause gating, NACKs on every byte
     of a maximum-length write, and transport timeout/resource failures with
     cleanup.
 
