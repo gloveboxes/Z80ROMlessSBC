@@ -403,8 +403,8 @@
         INPUT_FRAME_BYTES: 64,
         MAX_PENDING_INPUT: 65536,
         PROTOCOL_VERSION: 5,
-        OUTPUT_FRAME_BYTES: 512,
-        OUTPUT_WINDOW: 4,
+        OUTPUT_FRAME_BYTES: 1024,
+        OUTPUT_WINDOW: 8,
         STORAGE_THEME_KEY: 'altair_theme',
         STORAGE_KEYPAD_KEY: 'altair_keypad',
         STORAGE_KEYPAD_POS_KEY: 'altair_keypad_pos',
@@ -663,7 +663,7 @@
           state.outputSequence = (sequence + 1) >>> 0;
           state.outputPending++;
           const generation = state.protocolGeneration;
-          // Keep at most four writes queued, and ACK only consumed bytes.
+          // Keep at most one window of writes queued, and ACK only consumed bytes.
           state.term.write(frame.subarray(5), () => {
             if (socket !== state.ws || generation !== state.protocolGeneration) return;
             state.outputPending--;

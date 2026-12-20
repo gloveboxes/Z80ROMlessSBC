@@ -67,6 +67,7 @@ static struct {
   uint32_t deferred_cycles;
   uint64_t in_cycles, out_cycles;
   uint8_t gated_port, stream_port, deferred_port, last_port, last_value;
+  uint8_t in_max_port, out_max_port;
   volatile bool deferred_read;
   bool last_read, faulted, cycle_counter;
 } engine = {.gated_port = NO_PORT, .stream_port = NO_PORT};
@@ -202,8 +203,10 @@ static void __not_in_flash_func(service_fifo)(bool reply) {
         engine.last_read = false;
         ++engine.writes;
         engine.out_cycles += cycles;
-        if (cycles > engine.out_max_cycles)
+        if (cycles > engine.out_max_cycles) {
           engine.out_max_cycles = cycles;
+          engine.out_max_port = port;
+        }
         continue;
       }
     }
@@ -243,8 +246,10 @@ static void __not_in_flash_func(service_fifo)(bool reply) {
     engine.last_read = true;
     ++engine.reads;
     engine.in_cycles += cycles;
-    if (cycles > engine.in_max_cycles)
+    if (cycles > engine.in_max_cycles) {
       engine.in_max_cycles = cycles;
+      engine.in_max_port = port;
+    }
   }
 }
 
@@ -443,6 +448,7 @@ z80_banked_pio_latency_t z80_banked_pio_take_latency(void) {
   uint32_t interrupts = save_and_disable_interrupts();
   z80_banked_pio_latency_t result = {
     .available = engine.cycle_counter,
+    .in_max_port = engine.in_max_port, .out_max_port = engine.out_max_port,
     .in_count = engine.reads - engine.window_reads,
     .in_max_cycles = engine.in_max_cycles,
     .out_count = engine.writes - engine.window_writes,

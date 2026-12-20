@@ -63,12 +63,12 @@ static void print_io_latency(void) {
       l.in_count ? l.in_cycles * 1000u / mhz / l.in_count : 0;
   unsigned long long out_avg =
       l.out_count ? l.out_cycles * 1000u / mhz / l.out_count : 0;
-  printf("[iolat] since last status: IN count=%lu avg=%lluns max=%lluns; "
-         "OUT apply count=%lu avg=%lluns max=%lluns\n",
+  printf("[iolat] since last status: IN count=%lu avg=%lluns max=%lluns "
+         "port=%02x; OUT apply count=%lu avg=%lluns max=%lluns port=%02x\n",
          (unsigned long)l.in_count, in_avg,
-         (unsigned long long)l.in_max_cycles * 1000u / mhz,
+         (unsigned long long)l.in_max_cycles * 1000u / mhz, l.in_max_port,
          (unsigned long)l.out_count, out_avg,
-         (unsigned long long)l.out_max_cycles * 1000u / mhz);
+         (unsigned long long)l.out_max_cycles * 1000u / mhz, l.out_max_port);
 }
 
 #ifdef Z80_STAGE10_NETWORK

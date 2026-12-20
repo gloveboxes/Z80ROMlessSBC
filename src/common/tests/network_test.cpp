@@ -515,11 +515,12 @@ static void test_output_window() {
   message(1, OUTPUT_ACK, 2);
   assert(frames_in_flight() == 0 && output_sequence == 3);
 
-  // Four frames may be in flight; a fifth waits staged, the rest stay queued.
-  outgoing.assign(4 * FRAME_BYTES, 'P');
+  // A full window may be in flight; the next frame waits staged, the rest stay
+  // queued.
+  outgoing.assign(OUTPUT_WINDOW * FRAME_BYTES, 'P');
   old_flushes = flushes;
   poll_terminal();
-  assert(frames_in_flight() == OUTPUT_WINDOW && output_sequence == 7);
+  assert(frames_in_flight() == OUTPUT_WINDOW && output_sequence == 3 + OUTPUT_WINDOW);
   assert(flushes == old_flushes + 1);
   assert(z80_web_terminal_get_stats().window_frames_peak == OUTPUT_WINDOW);
   outgoing.assign(FRAME_BYTES + 10, 'R');
@@ -530,16 +531,16 @@ static void test_output_window() {
   // A cumulative ACK frees the window; the next service pass refills it.
   old_flushes = flushes;
   message(1, OUTPUT_ACK, 4);
-  assert(sends == old_sends && frames_in_flight() == 2);
+  assert(sends == old_sends && frames_in_flight() == OUTPUT_WINDOW - 2);
   poll_terminal();
   assert(sends == old_sends + 1 && flushes == old_flushes + 1);
-  assert(sent.size() == HEADER_BYTES + FRAME_BYTES && sent_sequence() == 7);
-  assert(frames_in_flight() == 3 && staged_length == 10 && outgoing.empty());
+  assert(sent.size() == HEADER_BYTES + FRAME_BYTES && sent_sequence() == 3 + OUTPUT_WINDOW);
+  assert(frames_in_flight() == OUTPUT_WINDOW - 1 && staged_length == 10 && outgoing.empty());
   advance(1);
   poll_terminal();
-  assert(sent.size() == HEADER_BYTES + 10 && sent_sequence() == 8);
+  assert(sent.size() == HEADER_BYTES + 10 && sent_sequence() == 4 + OUTPUT_WINDOW);
   assert(frames_in_flight() == OUTPUT_WINDOW);
-  message(1, OUTPUT_ACK, 8);
+  message(1, OUTPUT_ACK, 4 + OUTPUT_WINDOW);
   assert(frames_in_flight() == 0);
 
   // Cumulative ACKs and frame ordering also work across uint32 wrap.
@@ -557,7 +558,7 @@ static void test_output_window() {
 }
 
 static void test_output_coalescing() {
-  static_assert(FRAME_BYTES == 512 && OUTPUT_WINDOW == 4 && PROTOCOL_VERSION == 5);
+  static_assert(FRAME_BYTES == 1024 && OUTPUT_WINDOW == 8 && PROTOCOL_VERSION == 5);
   advance(1);
   outgoing = {'A'};
   unsigned before = sends;
@@ -609,24 +610,24 @@ static void test_complete_redraw() {
   sent_frames.clear();
   uint32_t first_sequence = output_sequence;
   unsigned before = sends;
-  std::vector<uint8_t> expected(1039);
+  std::vector<uint8_t> expected(2 * FRAME_BYTES + 15);
   for (size_t i = 0; i < expected.size(); ++i)
     expected[i] = (uint8_t)i;
-  outgoing.assign(expected.begin(), expected.begin() + 512);
+  outgoing.assign(expected.begin(), expected.begin() + FRAME_BYTES);
   poll_terminal();
   assert(frames_in_flight() == 1 && sends == before + 1);
-  outgoing.assign(expected.begin() + 512, expected.begin() + 1024);
+  outgoing.assign(expected.begin() + FRAME_BYTES, expected.begin() + 2 * FRAME_BYTES);
   poll_terminal();
   assert(frames_in_flight() == 2 && sends == before + 2 && !staged_length);
-  outgoing.assign(expected.begin() + 1024, expected.end());
+  outgoing.assign(expected.begin() + 2 * FRAME_BYTES, expected.end());
   poll_terminal();
   assert(frames_in_flight() == 2 && staged_length == 15 && outgoing.empty());
   assert(sends == before + 2);
   advance(1);
   poll_terminal();
   assert(frames_in_flight() == 3 && sends == before + 3 && !staged_length);
-  assert(sent_frames.size() == 3 && sent_frames[0].size() == HEADER_BYTES + 512 &&
-         sent_frames[1].size() == HEADER_BYTES + 512 &&
+  assert(sent_frames.size() == 3 && sent_frames[0].size() == HEADER_BYTES + FRAME_BYTES &&
+         sent_frames[1].size() == HEADER_BYTES + FRAME_BYTES &&
          sent_frames[2].size() == HEADER_BYTES + 15);
   std::vector<uint8_t> actual;
   for (const auto &frame : sent_frames)

@@ -106,13 +106,16 @@ core 1. The cancellation check remains at a 256-byte loader checkpoint.
 Diagnostics from either core use a separate 4 KiB bounded log ring. Core 1
 drains at most 128 bytes per pass, subject to CDC room, without holding the
 ring lock over USB calls. Connected overflow is reported as `log_drops`;
-disconnected logs are discarded and not replayed. CP/M output retains its
-separate 512-byte terminal ring. The SDK stdout mutex is disabled for these
+disconnected logs are discarded and not replayed. CP/M output has its own
+4 KiB single-producer/single-consumer ring: core 0's OUT handler appends
+without a lock and core 1 removes accepted bytes, so an OUT never waits on
+core 1. The SDK stdout mutex is disabled for these
 targets, so core 0 never waits on USB output serialization.
 CP/M USB output submits at most 64 bytes in one nonblocking CDC write per pass;
 a newline flushes at once and other output within 250 us. It peeks at the terminal ring
 and removes only the accepted prefix, leaving short or rejected writes queued
-for a later pass. No terminal lock is held during endpoint calls, and single
+for a later pass. Core 1 functions that hold the RX-ring lock run from SRAM,
+and no terminal lock is held during endpoint calls, and single
 interactive characters are submitted immediately without a batching delay.
 USB input is one endpoint read of at most 32 bytes per pass.
 USB remains serviced while stopped or draining for a stop. Flash programming
@@ -229,7 +232,7 @@ placement checks and host tests do not establish a measured speedup.
 
 **Ctrl-] s** prints `[iolat]`: core-0 cost per IN (taking the request to
 queuing the reply) and per queued OUT applied, as count, average and maximum
-in ns from the core-0 DWT cycle counter. The window resets at each **Ctrl-] s**, so press it once, run a
+in ns from the core-0 DWT cycle counter, with the port that set each maximum. The window resets at each **Ctrl-] s**, so press it once, run a
 workload, then press it again. It excludes PIO-to-IRQ entry latency and the
 Z80's own wait states; use Group C captures for the bus-level interval.
 

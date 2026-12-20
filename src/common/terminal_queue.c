@@ -9,7 +9,7 @@ enum {
   TERM_DATA_PORT = 0x00,
   TERM_STATUS_PORT = 0x01,
   TERM_RX_DEPTH = 128,
-  TERM_TX_DEPTH = 512,
+  TERM_TX_DEPTH = 4096,
   TERM_STATUS_RX_READY = 1u << 0,
   TERM_STATUS_TX_ROOM = 1u << 1,
   TERM_STATUS_CLIENT = 1u << 7,
@@ -23,15 +23,22 @@ typedef struct {
   size_t peak;
 } terminal_ring_t;
 
+_Static_assert((TERM_TX_DEPTH & (TERM_TX_DEPTH - 1)) == 0,
+               "TX depth must be a power of two");
+
+/* RX: core 1 produces and core 0 consumes under terminal_lock. */
 static uint8_t rx_data[TERM_RX_DEPTH];
-static uint8_t tx_data[TERM_TX_DEPTH];
 static terminal_ring_t rx_queue = {rx_data, TERM_RX_DEPTH, 0, 0, 0};
-static terminal_ring_t tx_queue = {tx_data, TERM_TX_DEPTH, 0, 0, 0};
+/* TX is lock-free: core 0 alone advances tx_tail (OUT 00h) and core 1 alone
+ * advances tx_head, including when it discards output. Both indices run
+ * freely; tail - head is the byte count. */
+static uint8_t tx_data[TERM_TX_DEPTH];
+static uint32_t tx_head;
+static uint32_t tx_tail;
+static uint32_t tx_peak;
 static critical_section_t terminal_lock;
 static uint32_t client_connected;
 static uint32_t browser_connected;
-/* Let core 1 skip empty output polls without taking the core 0 I/O lock. */
-static uint32_t tx_pending;
 static bool usb_connected;
 static uint32_t rx_drops;
 static uint32_t tx_drops;
@@ -46,11 +53,22 @@ static inline size_t ring_count(const terminal_ring_t *ring) {
   return __atomic_load_n(&ring->count, __ATOMIC_RELAXED);
 }
 
+/* Head first: it never passes tail, so the difference cannot underflow. */
+static inline uint32_t tx_used(void) {
+  uint32_t head = __atomic_load_n(&tx_head, __ATOMIC_ACQUIRE);
+  return __atomic_load_n(&tx_tail, __ATOMIC_ACQUIRE) - head;
+}
+
+/* Core 1 only. */
+static void tx_discard(void) {
+  __atomic_store_n(&tx_head, __atomic_load_n(&tx_tail, __ATOMIC_ACQUIRE),
+                   __ATOMIC_RELEASE);
+}
+
 static void clear_queues(void) {
-  rx_queue.head = tx_queue.head = 0;
+  rx_queue.head = 0;
   ring_set_count(&rx_queue, 0);
-  ring_set_count(&tx_queue, 0);
-  __atomic_store_n(&tx_pending, 0, __ATOMIC_RELEASE);
+  tx_discard();
 }
 
 static void __not_in_flash_func(ring_add)(terminal_ring_t *ring, uint8_t value) {
@@ -66,30 +84,37 @@ static void __not_in_flash_func(ring_drop_oldest)(terminal_ring_t *ring) {
   ring_set_count(ring, ring->count - 1);
 }
 
-static size_t ring_peek(const terminal_ring_t *ring, uint8_t *data,
-                        size_t capacity) {
-  size_t count = capacity < ring->count ? capacity : ring->count;
-  size_t first = ring->capacity - ring->head;
+/* Core 1 only: copies without a lock, because core 0 never rewrites bytes
+ * between tx_head and the tx_tail it has published. */
+static size_t tx_peek(uint8_t *data, size_t capacity) {
+  uint32_t head = __atomic_load_n(&tx_head, __ATOMIC_RELAXED);
+  uint32_t used = __atomic_load_n(&tx_tail, __ATOMIC_ACQUIRE) - head;
+  size_t count = capacity < used ? capacity : used;
+  size_t offset = head & (TERM_TX_DEPTH - 1);
+  size_t first = TERM_TX_DEPTH - offset;
   if (first > count)
     first = count;
-  memcpy(data, ring->data + ring->head, first);
-  memcpy(data + first, ring->data, count - first);
+  memcpy(data, tx_data + offset, first);
+  memcpy(data + first, tx_data, count - first);
   return count;
 }
 
-static size_t ring_remove(terminal_ring_t *ring, uint8_t *data,
-                          size_t capacity) {
-  size_t count = ring_peek(ring, data, capacity);
-  ring->head = (ring->head + count) & (ring->capacity - 1);
-  ring_set_count(ring, ring->count - count);
+static size_t tx_remove(uint8_t *data, size_t capacity) {
+  size_t count = tx_peek(data, capacity);
+  __atomic_store_n(&tx_head, __atomic_load_n(&tx_head, __ATOMIC_RELAXED) + count,
+                   __ATOMIC_RELEASE);
   return count;
 }
 
 void z80_terminal_queue_init(void) {
   if (!critical_section_is_initialized(&terminal_lock))
     critical_section_init(&terminal_lock);
-  clear_queues();
-  rx_queue.peak = tx_queue.peak = 0;
+  rx_queue.head = 0;
+  ring_set_count(&rx_queue, 0);
+  rx_queue.peak = 0;
+  __atomic_store_n(&tx_head, 0, __ATOMIC_RELAXED);
+  __atomic_store_n(&tx_tail, 0, __ATOMIC_RELEASE);
+  __atomic_store_n(&tx_peak, 0, __ATOMIC_RELAXED);
   __atomic_store_n(&client_connected, 0, __ATOMIC_RELEASE);
   __atomic_store_n(&browser_connected, 0, __ATOMIC_RELEASE);
   usb_connected = false;
@@ -105,7 +130,7 @@ uint8_t __not_in_flash_func(z80_terminal_io_read)(uint8_t port) {
     uint8_t value = 0;
     if (ring_count(&rx_queue))
       value |= TERM_STATUS_RX_READY;
-    if (!connected || ring_count(&tx_queue) < TERM_TX_DEPTH)
+    if (!connected || tx_used() < TERM_TX_DEPTH)
       value |= TERM_STATUS_TX_ROOM;
     if (connected)
       value |= TERM_STATUS_CLIENT;
@@ -123,23 +148,27 @@ uint8_t __not_in_flash_func(z80_terminal_io_read)(uint8_t port) {
   return value;
 }
 
+/* Lock-free, so a core 1 lock holder never stalls an OUT. */
 void __not_in_flash_func(z80_terminal_io_write)(uint8_t port, uint8_t value) {
-  if (port != TERM_DATA_PORT)
+  if (port != TERM_DATA_PORT || !z80_terminal_client_connected())
     return;
-  critical_section_enter_blocking(&terminal_lock);
-  if (z80_terminal_client_connected()) {
-    if (tx_queue.count < TERM_TX_DEPTH) {
-      bool was_empty = tx_queue.count == 0;
-      ring_add(&tx_queue, value);
-      if (was_empty)
-        __atomic_store_n(&tx_pending, 1, __ATOMIC_RELEASE);
-    } else
-      __atomic_fetch_add(&tx_drops, 1, __ATOMIC_RELAXED);
+  uint32_t tail = __atomic_load_n(&tx_tail, __ATOMIC_RELAXED);
+  uint32_t used = tail - __atomic_load_n(&tx_head, __ATOMIC_ACQUIRE);
+  if (used >= TERM_TX_DEPTH) {
+    __atomic_fetch_add(&tx_drops, 1, __ATOMIC_RELAXED);
+    return;
   }
-  critical_section_exit(&terminal_lock);
+  tx_data[tail & (TERM_TX_DEPTH - 1)] = value;
+  /* The peak is published first, so a reader that sees the byte sees it. */
+  if (++used > __atomic_load_n(&tx_peak, __ATOMIC_RELAXED))
+    __atomic_store_n(&tx_peak, used, __ATOMIC_RELAXED);
+  __atomic_store_n(&tx_tail, tail + 1, __ATOMIC_RELEASE);
 }
 
-void z80_terminal_receive(const uint8_t *data, size_t length) {
+/* Core 1 functions that hold terminal_lock run from SRAM, so an XIP miss
+ * cannot extend core 0's wait for the lock. */
+void __not_in_flash_func(z80_terminal_receive)(const uint8_t *data,
+                                               size_t length) {
   if (data == NULL)
     return;
   for (size_t index = 0; index < length; ++index) {
@@ -154,32 +183,21 @@ void z80_terminal_receive(const uint8_t *data, size_t length) {
 }
 
 size_t z80_terminal_peek(uint8_t *data, size_t capacity) {
-  if (data == NULL || capacity == 0 ||
-      !__atomic_load_n(&tx_pending, __ATOMIC_ACQUIRE))
+  if (data == NULL || capacity == 0)
     return 0;
-  critical_section_enter_blocking(&terminal_lock);
-  size_t count = ring_peek(&tx_queue, data, capacity);
-  critical_section_exit(&terminal_lock);
-  return count;
+  return tx_peek(data, capacity);
 }
 
 size_t z80_terminal_supply(uint8_t *data, size_t capacity) {
-  if (data == NULL || capacity == 0 ||
-      !__atomic_load_n(&tx_pending, __ATOMIC_ACQUIRE))
+  if (data == NULL || capacity == 0)
     return 0;
-  critical_section_enter_blocking(&terminal_lock);
-  size_t count = ring_remove(&tx_queue, data, capacity);
-  if (tx_queue.count == 0)
-    __atomic_store_n(&tx_pending, 0, __ATOMIC_RELEASE);
-  critical_section_exit(&terminal_lock);
-  return count;
+  return tx_remove(data, capacity);
 }
 
-bool z80_terminal_output_pending(void) {
-  return __atomic_load_n(&tx_pending, __ATOMIC_ACQUIRE) != 0;
-}
+bool z80_terminal_output_pending(void) { return tx_used() != 0; }
 
-bool z80_terminal_browser_try_receive(const uint8_t *data, size_t length) {
+bool __not_in_flash_func(z80_terminal_browser_try_receive)(const uint8_t *data,
+                                                           size_t length) {
   if (data == NULL || length == 0 || length > TERM_RX_DEPTH)
     return false;
   critical_section_enter_blocking(&terminal_lock);
@@ -203,11 +221,8 @@ void z80_terminal_browser_connect(void) {
 void z80_terminal_set_connected(bool connected) {
   critical_section_enter_blocking(&terminal_lock);
   __atomic_store_n(&client_connected, connected, __ATOMIC_RELEASE);
-  if (!connected) {
-    tx_queue.head = 0;
-    ring_set_count(&tx_queue, 0);
-    __atomic_store_n(&tx_pending, 0, __ATOMIC_RELEASE);
-  }
+  if (!connected)
+    tx_discard();
   critical_section_exit(&terminal_lock);
 }
 
@@ -236,7 +251,7 @@ void z80_terminal_usb_connected(bool connected) {
   critical_section_exit(&terminal_lock);
 }
 
-void z80_terminal_usb_receive(uint8_t value) {
+void __not_in_flash_func(z80_terminal_usb_receive)(uint8_t value) {
   critical_section_enter_blocking(&terminal_lock);
   if (usb_connected && !z80_terminal_browser_connected()) {
     if (rx_queue.count == TERM_RX_DEPTH) {
@@ -249,18 +264,10 @@ void z80_terminal_usb_receive(uint8_t value) {
 }
 
 size_t z80_terminal_usb_supply(uint8_t *data, size_t capacity) {
-  if (data == NULL || capacity == 0 ||
-      !__atomic_load_n(&tx_pending, __ATOMIC_ACQUIRE))
+  if (data == NULL || capacity == 0 || !usb_connected ||
+      z80_terminal_browser_connected())
     return 0;
-  critical_section_enter_blocking(&terminal_lock);
-  size_t count = 0;
-  if (usb_connected && !z80_terminal_browser_connected()) {
-    count = ring_remove(&tx_queue, data, capacity);
-    if (tx_queue.count == 0)
-      __atomic_store_n(&tx_pending, 0, __ATOMIC_RELEASE);
-  }
-  critical_section_exit(&terminal_lock);
-  return count;
+  return tx_remove(data, capacity);
 }
 
 uint32_t z80_terminal_rx_drop_count(void) {
@@ -272,10 +279,12 @@ uint32_t z80_terminal_tx_drop_count(void) {
 }
 
 z80_terminal_buffer_stats_t z80_terminal_get_buffer_stats(void) {
+  uint32_t tx = tx_used();
+  uint32_t tx_max = __atomic_load_n(&tx_peak, __ATOMIC_RELAXED);
   critical_section_enter_blocking(&terminal_lock);
   z80_terminal_buffer_stats_t stats = {
       (uint32_t)rx_queue.count, TERM_RX_DEPTH, (uint32_t)rx_queue.peak,
-      (uint32_t)tx_queue.count, TERM_TX_DEPTH, (uint32_t)tx_queue.peak,
+      tx, TERM_TX_DEPTH, tx_max,
   };
   critical_section_exit(&terminal_lock);
   return stats;

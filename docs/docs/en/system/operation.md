@@ -118,7 +118,7 @@ The initial terminal decode is intentionally small:
 | `0x00` | Z80 `IN` | Terminal receive byte from host to Z80; returns `0x00` if empty |
 | `0x01` | Z80 `IN` | Terminal status: bit 0 = receive byte available, bit 1 = transmit-ready (queue has room or transport disconnected), bit 7 = transport connected (USB in Phase 9; browser or fallback USB in Phase 10) |
 
-Connected terminals retain the 512-byte output buffer. If it is full, a new
+Connected terminals retain the 4 KiB output buffer. If it is full, a new
 Z80 output write is discarded and the TX-drop counter increments; older
 queued characters remain unchanged and in order. The trap never waits for
 space. Transmit-ready remains clear until space is available, so software
@@ -132,7 +132,7 @@ Phase 10 also clears queued input/output on browser/USB handover and rejects
 additional browser sessions without changing the active owner.
 Wi-Fi-only events leave USB-owned queues intact. The Phase 10 browser and
 firmware use a [sequenced, acknowledged binary protocol](../implementation/phase-10-websocket.md#acknowledged-terminal-protocol-version-5):
-up to four 512-byte output frames are in flight and cumulatively acknowledged
+up to eight 1 KiB output frames are in flight and cumulatively acknowledged
 after xterm consumes them. TCP backpressure delays output without loss or
 reordering. One pending browser input frame waits for RX-queue space and is
 admitted on a later service pass rather than evicting older bytes. The

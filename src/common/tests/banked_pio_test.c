@@ -51,15 +51,22 @@ void z80_clock_prepare_stepping(void) {
 }
 
 static int handler_context;
+/* Handlers for this port take slow_us of modelled time. */
+static uint8_t slow_port = 0xFF;
+static uint64_t slow_us;
 static uint8_t record_read(uint8_t port, void *context) {
   assert(read_count < 16 && context == &handler_context);
   read_ports[read_count++] = port;
+  if (port == slow_port)
+    now += slow_us;
   return (uint8_t)(0xC0 | port);
 }
 static void record_write(uint8_t port, uint8_t value, void *context) {
   assert(write_count < 16 && context == &handler_context);
   write_ports[write_count] = port;
   write_values[write_count++] = value;
+  if (port == slow_port)
+    now += slow_us;
 }
 static void record_fault(uint32_t controls) {
   fault_controls = controls;
@@ -324,6 +331,30 @@ static void test_read_stream(void) {
   z80_banked_pio_disable();
 }
 
+static void test_latency_max_port(void) {
+  assert(rearm());
+  (void)z80_banked_pio_take_latency();
+  read_count = write_count = 0;
+  slow_us = 2;
+  slow_port = 0x15;
+  fake_push(fake_snapshot(false, true, 0x00, 'A'));
+  fake_push(fake_snapshot(false, true, 0x15, 0x01));
+  fake_push(fake_snapshot(false, true, 0x10, 0x02));
+  fake_push(fake_snapshot(true, false, 0x01, 0));
+  io_irq();
+  (void)fake_take_reply();
+  slow_port = 0x11;
+  fake_push(fake_snapshot(true, false, 0x11, 0));
+  io_irq();
+  (void)fake_take_reply();
+  slow_port = 0xFF;
+  z80_banked_pio_latency_t l = z80_banked_pio_take_latency();
+  assert(l.out_count == 3 && l.out_max_port == 0x15 && l.out_max_cycles == 240);
+  assert(l.in_count == 2 && l.in_max_port == 0x11 && l.in_max_cycles == 240);
+  read_count = write_count = 0;
+  z80_banked_pio_disable();
+}
+
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "30") == 0) {
     system_hz = 240000000;
@@ -347,6 +378,7 @@ int main(int argc, char **argv) {
   test_disable();
   test_deferred_read();
   test_read_stream();
+  test_latency_max_port();
   puts("PASS: PIO0 clock/PIO1 engine allocation, ownership, IN/OUT service order, faults, "
        "timeout, read stream and bus-grant rearm");
 }

@@ -387,48 +387,47 @@ test('protocol readiness is required and sequence counters wrap at uint32', () =
   assert.equal(input.api.state.outputSequence, 1);
 });
 
-test('four frames enter xterm before any ACK; frames parsed in one task share one cumulative ACK', () => {
+test('a full window enters xterm before any ACK; frames parsed in one task share one cumulative ACK', () => {
   const input = terminal();
   input.deferOutput();
-  for (let sequence = 1; sequence <= 4; ++sequence) {
-    const payload = Array(512).fill(64 + sequence);
+  for (let sequence = 1; sequence <= 8; ++sequence) {
+    const payload = Array(1024).fill(64 + sequence);
     input.receive(frame(1, sequence, payload));
     assert.deepEqual(input.written[sequence - 1], payload);
   }
   input.endTask();
-  assert.equal(input.written.length, 4);
+  assert.equal(input.written.length, 8);
   assert.equal(input.sent.length, 0);
-  assert.equal(input.api.state.outputPending, 4);
-  assert.throws(() => input.receive(frame(1, 5, [69])), /window exceeded/);
-  // xterm parses two frames, yields, then parses the other two.
+  assert.equal(input.api.state.outputPending, 8);
+  assert.throws(() => input.receive(frame(1, 9, [73])), /window exceeded/);
+  // xterm parses two frames, yields, then parses the other six.
   input.finishOutput();
   input.finishOutput();
   assert.equal(input.sent.length, 0);
   input.endTask();
   assert.deepEqual(input.sent, [[3, 2, 0, 0, 0]]);
-  input.finishOutput();
-  input.finishOutput();
+  for (let i = 0; i < 6; ++i) input.finishOutput();
   input.endTask();
-  assert.deepEqual(input.sent, [[3, 2, 0, 0, 0], [3, 4, 0, 0, 0]]);
+  assert.deepEqual(input.sent, [[3, 2, 0, 0, 0], [3, 8, 0, 0, 0]]);
   assert.equal(input.api.state.outputPending, 0);
-  // A whole window consumed in one task costs one ACK frame, not four.
-  for (let sequence = 5; sequence <= 8; ++sequence) input.receive(frame(1, sequence, [70]));
-  for (let i = 0; i < 4; ++i) input.finishOutput();
+  // A whole window consumed in one task costs one ACK frame, not eight.
+  for (let sequence = 9; sequence <= 16; ++sequence) input.receive(frame(1, sequence, [70]));
+  for (let i = 0; i < 8; ++i) input.finishOutput();
   input.endTask();
-  assert.deepEqual(input.sent.at(-1), [3, 8, 0, 0, 0]);
+  assert.deepEqual(input.sent.at(-1), [3, 16, 0, 0, 0]);
   assert.equal(input.sent.length, 3);
 });
 
-test('512-byte output limit agrees with firmware and rejects oversized or empty payloads', () => {
+test('1024-byte output limit agrees with firmware and rejects oversized or empty payloads', () => {
   const header = readFileSync(new URL('./web_terminal.h', import.meta.url), 'utf8');
-  assert.match(header, /Z80_WEB_TERMINAL_FRAME_BYTES\s*=\s*512,/);
-  assert.match(header, /Z80_WEB_TERMINAL_OUTPUT_WINDOW\s*=\s*4,/);
-  assert.match(html, /OUTPUT_FRAME_BYTES:\s*512,/);
-  assert.match(html, /OUTPUT_WINDOW:\s*4,/);
+  assert.match(header, /Z80_WEB_TERMINAL_FRAME_BYTES\s*=\s*1024,/);
+  assert.match(header, /Z80_WEB_TERMINAL_OUTPUT_WINDOW\s*=\s*8,/);
+  assert.match(html, /OUTPUT_FRAME_BYTES:\s*1024,/);
+  assert.match(html, /OUTPUT_WINDOW:\s*8,/);
   const input = terminal();
-  input.receive(frame(1, 1, Array(512).fill(65)));
-  assert.equal(input.written[0].length, 512);
-  assert.throws(() => input.receive(frame(1, 2, Array(513).fill(66))), /Unsupported/);
+  input.receive(frame(1, 1, Array(1024).fill(65)));
+  assert.equal(input.written[0].length, 1024);
+  assert.throws(() => input.receive(frame(1, 2, Array(1025).fill(66))), /Unsupported/);
   assert.throws(() => input.receive(frame(1, 2)), /Unsupported/);
   assert.equal(input.written.length, 1);
 });

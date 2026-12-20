@@ -48,9 +48,11 @@ typedef struct {
 /* Core-0 service cost in clk_sys cycles since the previous call (which
  * resets the window): per IN service work from request to reply,
  * per OUT to apply it. PIO-to-IRQ entry latency and the Z80's own wait
- * states, deferred readiness polling and worker wait time are not included. */
+ * states, deferred readiness polling and worker wait time are not included.
+ * The max ports identify the cycles that set each maximum. */
 typedef struct {
   bool available;
+  uint8_t in_max_port, out_max_port;
   uint32_t in_count, in_max_cycles, out_count, out_max_cycles;
   uint64_t in_cycles, out_cycles;
 } z80_banked_pio_latency_t;

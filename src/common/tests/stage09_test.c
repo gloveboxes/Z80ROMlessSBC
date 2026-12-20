@@ -307,7 +307,8 @@ z80_banked_pio_latency_t z80_banked_pio_take_latency(void) {
   /* Three 10 us INs and four 1 us OUTs at the selected system clock. */
   uint32_t mhz = EXPECTED_SYSTEM_CLOCK_HZ / 1000000u;
   return (z80_banked_pio_latency_t){
-      .available = true, .in_count = 3, .in_cycles = 30u * mhz,
+      .available = true, .in_max_port = 0x14, .out_max_port = 0x15,
+      .in_count = 3, .in_cycles = 30u * mhz,
       .in_max_cycles = 12u * mhz, .out_count = 4,
       .out_cycles = 4u * mhz, .out_max_cycles = 2u * mhz};
 }
@@ -616,7 +617,8 @@ static void test_control_and_terminal(void) {
   assert(strstr(output, "control_errors=3 boot_error="));
   assert(strstr(output, "[disk] readahead hits=7 misses=2"));
   assert(strstr(output, "[iolat] since last status: IN count=3 avg=10000ns "
-                        "max=12000ns; OUT apply count=4 avg=1000ns max=2000ns"));
+                        "max=12000ns port=14; OUT apply count=4 avg=1000ns "
+                        "max=2000ns port=15"));
   assert(!(virtual_read(1, NULL) & 1u));
   for (uint8_t port = 0x10; port <= 0x14; ++port) {
     assert(virtual_read(port, NULL) == 0x5A && disk_last_port == port);
@@ -722,11 +724,14 @@ static void test_direct_port_dispatch(void) {
 #endif
 }
 
+/* Console TX ring depth in terminal_queue.c. */
+enum { TX_DEPTH = 4096 };
+
 static void test_usb_backpressure_and_disconnect(void) {
   reset_fixture();
   command('l');
   command('g');
-  for (unsigned index = 0; index < 512; ++index)
+  for (unsigned index = 0; index < TX_DEPTH; ++index)
     virtual_write(0, 'A', NULL);
   assert(!(virtual_read(1, NULL) & 2u));
   usb_room = 0;
@@ -755,7 +760,7 @@ static void test_usb_backpressure_and_disconnect(void) {
   virtual_write(0, 'C', NULL);
   service_usb();
   assert(output[output_length - 1] == 'C' && usb_room == 0);
-  for (unsigned index = 0; index < 513; ++index)
+  for (unsigned index = 0; index <= TX_DEPTH; ++index)
     virtual_write(0, 'D', NULL);
   assert(!(virtual_read(1, NULL) & 2u));
   assert(z80_terminal_tx_drop_count() == 1);
@@ -820,7 +825,7 @@ static void test_disconnect_during_output(void) {
     connected = true;
     usb_room = 1024;
     service_usb();
-    for (unsigned index = 0; index < 512; ++index)
+    for (unsigned index = 0; index < TX_DEPTH; ++index)
       virtual_write(0, 'A', NULL);
     assert(!(virtual_read(1, NULL) & 2u));
     size_t previous_length = output_length;
@@ -939,9 +944,9 @@ static void test_browser_usb_routing(void) {
   assert(strstr(output, "[web] flush_failures=3 ack_timeouts=6 pong_timeouts=2 "
                         "last_disconnect=none\n"));
   assert(strstr(output, "[webclose]") == NULL);
-  assert(strstr(output, "[webbuf] out_frames=2/4 peak=4 staged=15/512\n"));
+  assert(strstr(output, "[webbuf] out_frames=2/8 peak=4 staged=15/1024\n"));
   assert(strstr(output, "[consolebuf] rx="));
-  assert(strstr(output, "/128 peak=") && strstr(output, "/512 peak="));
+  assert(strstr(output, "/128 peak=") && strstr(output, "/4096 peak="));
   network_address = "";
   output_length = 0;
   output[0] = '\0';
@@ -1002,7 +1007,7 @@ static void test_connected_output_buffer(void) {
     reset_fixture();
     if (browser)
       z80_terminal_browser_connect();
-    uint8_t expected[512];
+    static uint8_t expected[TX_DEPTH];
     for (unsigned index = 0; index < sizeof(expected); ++index) {
       expected[index] = (uint8_t)index;
       assert(virtual_read(1, NULL) & 2u);
@@ -1013,7 +1018,7 @@ static void test_connected_output_buffer(void) {
       virtual_write(0, 'X', NULL);
     assert(z80_terminal_tx_drop_count() == 3);
     assert(!(virtual_read(1, NULL) & 2u));
-    uint8_t actual[512];
+    static uint8_t actual[TX_DEPTH];
     assert(z80_terminal_supply(actual, 32) == 32);
     assert(virtual_read(1, NULL) & 2u);
     virtual_write(0, 'R', NULL);

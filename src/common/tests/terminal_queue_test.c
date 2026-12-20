@@ -63,28 +63,42 @@ int main(void) {
   assert(pthread_join(cpu, NULL) == 0);
   assert(pthread_join(browser, NULL) == 0);
   z80_terminal_buffer_stats_t stats = z80_terminal_get_buffer_stats();
-  assert(stats.rx_capacity == 128 && stats.tx_capacity == 512);
+  assert(stats.rx_capacity == 128 && stats.tx_capacity == TERM_TX_DEPTH);
   assert(stats.rx_used == 0 && stats.tx_used == 0);
   assert(stats.rx_peak > 0 && stats.tx_peak > 0);
-  assert(rx_queue.count == 0 && tx_queue.count == 0);
+  assert(rx_queue.count == 0 && tx_used() == 0);
   assert(z80_terminal_rx_drop_count() == 0 && z80_terminal_tx_drop_count() == 0);
 
-  uint8_t data[512];
+  static uint8_t data[TERM_TX_DEPTH];
   assert(z80_terminal_peek(NULL, sizeof(data)) == 0);
   assert(z80_terminal_peek(data, sizeof(data)) == 0);
   memset(data, 'X', sizeof(data));
   assert(z80_terminal_browser_try_receive(data, 128));
-  for (size_t i = 0; i < sizeof(data); ++i)
-    z80_terminal_io_write(0, data[i]);
+  for (size_t i = 0; i < TERM_TX_DEPTH; ++i) {
+    assert(z80_terminal_io_read(1) & TERM_STATUS_TX_ROOM);
+    z80_terminal_io_write(0, pattern(i));
+  }
+  /* A full ring reports no room; the BIOS waits rather than overflowing. */
+  assert(!(z80_terminal_io_read(1) & TERM_STATUS_TX_ROOM));
   stats = z80_terminal_get_buffer_stats();
   assert(stats.rx_used == 128 && stats.rx_peak == 128);
-  assert(stats.tx_used == 512 && stats.tx_peak == 512);
+  assert(stats.tx_used == TERM_TX_DEPTH && stats.tx_peak == TERM_TX_DEPTH);
+  /* The wrapped ring yields bytes in order across the end of the buffer. */
+  assert(z80_terminal_supply(data, 100) == 100);
+  for (size_t i = 0; i < 100; ++i) {
+    assert(data[i] == pattern(i));
+    z80_terminal_io_write(0, pattern(TERM_TX_DEPTH + i));
+  }
+  assert(z80_terminal_peek(data, sizeof(data)) == TERM_TX_DEPTH);
+  for (size_t i = 0; i < TERM_TX_DEPTH; ++i)
+    assert(data[i] == pattern(100 + i));
   z80_terminal_usb_receive('U');
   z80_terminal_browser_disconnect();
   stats = z80_terminal_get_buffer_stats();
   assert(stats.rx_used == 0 && stats.tx_used == 0);
-  assert(stats.rx_peak == 128 && stats.tx_peak == 512);
-  assert(rx_queue.count == 0 && tx_queue.count == 0);
+  assert(stats.rx_peak == 128 && stats.tx_peak == TERM_TX_DEPTH);
+  assert(rx_queue.count == 0 && tx_used() == 0);
+  assert(!z80_terminal_output_pending());
   assert(z80_terminal_client_connected() && !z80_terminal_browser_connected());
   z80_terminal_usb_receive('N');
   assert(z80_terminal_io_read(0) == 'N');

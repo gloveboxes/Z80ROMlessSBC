@@ -149,6 +149,8 @@ Follow maintained sources rather than creating parallel transport abstractions:
   the ENV worker; it does not publish the AP address as a station address.
 - `src/stage10_websocket_terminal/web_terminal.cpp` owns HTTP/WebSocket,
   protocol sequencing, heartbeat, consumption ACKs and session teardown.
+  Output is ACK-window bound: `Z80_WEB_TERMINAL_FRAME_BYTES`/`OUTPUT_WINDOW`
+  must match `Terminal/index.html` `CONFIG` and fit `TCP_SND_BUF`.
   It consumes published network state, not Wi-Fi configuration internals.
   Its WebSocket callbacks run on core 1 inside the lwIP receive callback and
   only record state; `service_session()` does all the sending. Core 0 reads

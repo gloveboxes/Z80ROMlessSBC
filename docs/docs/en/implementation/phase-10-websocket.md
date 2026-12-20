@@ -489,7 +489,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
 
     - **Core 0:** Z80 GPIO/clock/traps, journal recovery, validated SRAM loading, queued supervisor requests, shared OLED/speaker I2C and flash quiescence. No USB endpoint calls.
     - **Core 1:** USB, runtime storage, ENV, services, Wi-Fi and HTTP/WebSocket. Disk work runs before network work; networking uses `pico_cyw43_arch_lwip_poll`.
-    - **Queues:** 128-byte console RX, 512-byte TX, four supervisor entries and a 4 KiB diagnostic ring (128-byte drain/pass). Short locks and atomic state publication separate cores.
+    - **Queues:** 128-byte console RX, lock-free 4 KiB TX, four supervisor entries and a 4 KiB diagnostic ring (128-byte drain/pass). Short locks and atomic state publication separate cores.
     - **Ownership:** one browser replaces ordinary USB I/O; USB supervisor/setup stays available. Last connection wins: a new WebSocket disconnects the previous browser and starts a fresh protocol session. Switching transports or browsers clears queued input/output; old output and unconfirmed input are not replayed. Wi-Fi changes alone do not clear USB-owned queues.
     - **Disconnected:** output is discarded and TX-ready stays set. Intentional discards are distinct from reported queue overflows.
     - **Ports:** `0x00` data; `0x01` bit 0 RX-ready, bit 1 TX-room/disconnected, bit 7 active transport. Storage/service ports and safe stop/flush are unchanged.
@@ -526,7 +526,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     | --- | --- | --- |
     | 5 HELLO | Pico to browser | Version 5 / none |
     | 6 READY | Browser to Pico | Version 5 / none |
-    | 1 OUTPUT | Pico to browser | Output sequence / 1-512 bytes |
+    | 1 OUTPUT | Pico to browser | Output sequence / 1-1024 bytes |
     | 3 OUTPUT_ACK | Browser to Pico | Last consumed output sequence / none |
     | 2 INPUT | Browser to Pico | Input sequence / 1-64 bytes |
     | 4 INPUT_ACK | Pico to browser | Accepted input sequence / none |
@@ -570,7 +570,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     connection and completed version-5 handshake. Update firmware and any
     separately hosted terminal page together.
 
-    - **Output:** at most four frames (2 KiB) are in flight. The browser ACKs after xterm consumes bytes, with one cumulative ACK for all frames parsed in the same task. TCP owns a frame once it accepts it; the Pico holds only the next frame, which keeps filling to 512 bytes while the window is full. An ACK frees the window and the same service pass refills it. No ACK progress for 5 minutes releases the browser.
+    - **Output:** at most eight frames (8 KiB) are in flight, within lwIP's 8 × MSS send buffer. The browser ACKs after xterm consumes bytes, with one cumulative ACK for all frames parsed in the same task. TCP owns a frame once it accepts it; the Pico holds only the next frame, which keeps filling to 1024 bytes while the window is full. An ACK frees the window and the same service pass refills it. No ACK progress for 5 minutes releases the browser.
     - **Batching:** isolated/full frames send immediately. Later partial frames wait up to a fixed 1 ms deadline, then the next service pass. Flash pauses may delay service. A burst is flushed once; a failed flush is retried by the transport without queueing the frames again.
     - **Input:** the browser sends one frame and waits for its ACK. ACK means queued, not executed. A frame that does not fit waits for RX space and is admitted on a later service pass; an ACK that TCP cannot take is offered again each pass. The browser caps pending input at 64 KiB, rejects an overflowing paste entirely and warns when disconnect discards input.
     - **Dispatch:** the server calls the terminal from the lwIP receive callback on core 1. Those callbacks only record state: input is queued for the Z80 at once, and every frame is sent by the service pass that follows `cyw43_arch_poll()` in the same core-1 loop. Sending from the receive path can exhaust the CYW43 driver's transmit credit while received frames are still queued in the chip, and the driver discards frames it reads while waiting for credit. Incoming messages are limited to 69 bytes; a larger one disconnects.
