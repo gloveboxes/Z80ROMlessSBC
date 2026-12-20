@@ -175,10 +175,11 @@ performs preparation/journal checks without writing any disk.
 
 The disk command always checks before selective writes.
 Reading temporary journal headers is a safety check, not a disk backup.
-There are eight 8 KiB pairs starting at `0x101D0000`; each pair has a 256-byte
-header at its start. Successfully completed writes erase the header sector.
+The first 4 KiB sector at `0x101D0000` holds sixteen 256-byte header slots.
+Completed writes zero their slot, so each slot must be all `0xFF` or all
+`0x00`; anything else is a pending replay.
 
-`disks` and `prepare` check all eight headers. To repeat just this read-only check on the
+`disks` and `prepare` check all sixteen slots. To repeat just this read-only check on the
 selected device already in BOOTSEL:
 
 ```sh

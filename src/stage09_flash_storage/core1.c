@@ -220,8 +220,10 @@ static bool workers_quiescent(void) {
       ;
 }
 
-/* Disk and service workers run first, then USB, then the network. A pause
- * request lets the workers drain, then holds them until core 0 withdraws it. */
+/* Disk and service workers run first, then USB, then the network. The disk
+ * mailbox is polled again before and within the network pass, so a Z80 disk
+ * command never waits behind both USB and CYW43 work. A pause request lets
+ * the workers drain, then holds them until core 0 withdraws it. */
 static void core1_service(void) {
   bool active = __atomic_load_n(&workers_ready, __ATOMIC_ACQUIRE);
   bool pausing =
@@ -242,6 +244,7 @@ static void core1_service(void) {
   if (pausing)
     z80_network_terminal_core1_service();
   else if (active) {
+    z80_flash_core1_service();
     uint32_t state = __atomic_load_n(&cpu_state, __ATOMIC_ACQUIRE);
     z80_network_core1_service(!usb_was_connected &&
                              (state & (CPU_RUNNING | CPU_STOPPING)) == CPU_RUNNING);

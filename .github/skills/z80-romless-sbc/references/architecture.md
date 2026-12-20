@@ -118,10 +118,10 @@ polarity against the exact datasheet and current placement table, not memory.
 - Selective storage writes require matching `z80sbc-storage:` metadata from installed firmware; all drives are guarded. BIOS DPB/allocation maps are validated when pairing Drive A and boot packages.
 - CMake builds CP/M images from the 512 KiB images in `src/disks/native/` and tracks their changes; the emulator and flash slots use the same format.
 - Cold boot recovers journals, validates CRCs, injects instructions to load/verify SRAM, resets again and starts only on success. BUSACK is used for flash quiescence, never cold loading.
-- Core0 owns GPIO, clock, injection and trapping; core1 owns USB, networking and runtime flash writes. Stages 9/10 launch core1 before journal recovery; both cores participate in SDK flash lockout. Never enable `PICO_FLASH_ASSUME_CORE1_SAFE` with the USB core running. Flash offsets, journal and geometry are unchanged.
+- Core0 owns GPIO, clock, injection and trapping; core1 owns USB, networking and runtime flash writes. Stages 9/10 launch core1 before journal recovery; both cores participate in SDK flash lockout. Never enable `PICO_FLASH_ASSUME_CORE1_SAFE` with the USB core running. The journal is one sector of 16 header slots plus 15 data sectors; commits zero their slot, so the slot sector is erased once per 16 commits.
 - Stage 10 uses `pico_cyw43_arch_lwip_poll` on core1, not core0 network timers or a background architecture. The USB provisioning shell and the gated ENV worker both run on core1 and exchange one request and result at a time; core1 alone accesses ENV. A browser owns CP/M exclusively while connected, with USB fallback on disconnect. `FS_SERVER` is stored only; remote-FS I/O is deferred.
 - Runtime writes keep trapping armed until BUSACK# LOW and re-arm it before BUSACK# HIGH. Non-`PICO_OK` flash-safe results fail closed through watchdog reboot.
-- Wi-Fi polling is bounded and nonblocking. Core 1 services disk writes before network work on every loop.
+- Wi-Fi polling is bounded and nonblocking. Core 1 services disk writes before network work on every loop and polls the disk mailbox again before and after the CYW43/terminal step.
 - Phase 10 weather uses asynchronous verified HTTPS on core1, with an explicit
   8 KiB main-RAM core1 stack. Do not enlarge the default scratch-RAM stack
   beyond its region or move TLS, ENV access, or weather parsing into the Z80 trap.

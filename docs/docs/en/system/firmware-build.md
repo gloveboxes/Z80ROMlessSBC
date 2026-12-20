@@ -328,7 +328,7 @@ For custom deployments, `pico_flash.py` supports `firmware`, `system`, and
 | `--bootsel --stopped --serial SERIAL` | Select a device already in BOOTSEL |
 | `--no-reboot` | Remain in BOOTSEL after writes |
 | `prepare --power-confirmed` | Stop/flush, enter BOOTSEL, and check journal without writing |
-| `journal --serial SERIAL` | Read-check journal headers in BOOTSEL |
+| `journal --serial SERIAL` | Read-check journal slots in BOOTSEL |
 
 `prepare` changes device state. Investigate failed stops or journal checks;
 do not bypass them. Custom disk inputs use repeated `--drive DRIVE=IMAGE`:

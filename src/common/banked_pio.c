@@ -57,20 +57,33 @@ static struct {
   void *context;
   void (*fault)(uint32_t controls);
   bool (*read_gate)(void);
+  const uint8_t *stream_data;
+  void (*stream_done)(void);
+  uint32_t stream_left;
   /* The only per-cycle counters: the watchdog's progress and the latency
    * window's counts both derive from them. */
   volatile uint32_t reads, writes;
   uint32_t window_reads, window_writes, in_max_cycles, out_max_cycles;
   uint32_t deferred_cycles;
   uint64_t in_cycles, out_cycles;
-  uint8_t gated_port, deferred_port, last_port, last_value;
+  uint8_t gated_port, stream_port, deferred_port, last_port, last_value;
   volatile bool deferred_read;
   bool last_read, faulted, cycle_counter;
-} engine = {.gated_port = NO_PORT};
+} engine = {.gated_port = NO_PORT, .stream_port = NO_PORT};
 
 void z80_banked_pio_set_read_gate(uint8_t port, bool (*ready)(void)) {
   engine.read_gate = ready;
   engine.gated_port = ready ? port : NO_PORT;
+}
+
+void __not_in_flash_func(z80_banked_pio_set_read_stream)(
+    uint8_t port, const uint8_t *data, uint16_t length, void (*done)(void)) {
+  uint32_t interrupts = save_and_disable_interrupts();
+  engine.stream_data = data;
+  engine.stream_done = done;
+  engine.stream_left = length;
+  engine.stream_port = length ? port : NO_PORT;
+  restore_interrupts(interrupts);
 }
 
 void __not_in_flash_func(z80_banked_pio_clock_stop)(void) {
@@ -197,19 +210,29 @@ static void __not_in_flash_func(service_fifo)(bool reply) {
     /* PIO is stalled on this IN, so nothing can follow it in the FIFO. */
     if (!reply)
       return;
-    if (port == engine.gated_port && !engine.read_gate()) {
-      if (!engine.deferred_read) {
-        engine.deferred_port = port;
-        engine.deferred_cycles = z80_cycle_count() - started;
-        engine.deferred_read = true;
+    uint8_t value;
+    bool streamed = port == engine.stream_port;
+    if (streamed) {
+      value = *engine.stream_data++;
+    } else {
+      if (port == engine.gated_port && !engine.read_gate()) {
+        if (!engine.deferred_read) {
+          engine.deferred_port = port;
+          engine.deferred_cycles = z80_cycle_count() - started;
+          engine.deferred_read = true;
+        }
+        return;
       }
-      return;
+      value = port == BANK_PORT ? (uint8_t)z80_memory_bank_status()
+                                : engine.read(port, engine.context);
     }
-    uint8_t value = port == BANK_PORT ? (uint8_t)z80_memory_bank_status()
-                                      : engine.read(port, engine.context);
     pio_sm_put(io_engine, IO_SM,
                (uint32_t)value << REPLY_DATA_SHIFT | gpio_get(PIN_MEMORY_BANK) |
                    REPLY_DRIVE_DIRS | REPLY_IDLE_DIRS);
+    if (streamed && --engine.stream_left == 0) {
+      engine.stream_port = NO_PORT;
+      engine.stream_done();
+    }
     uint32_t cycles = z80_cycle_count() - started;
     if (engine.deferred_read) {
       cycles += engine.deferred_cycles;

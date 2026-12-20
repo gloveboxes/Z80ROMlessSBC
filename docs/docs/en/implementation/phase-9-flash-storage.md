@@ -156,6 +156,10 @@ The fast paths also avoid avoidable work in the handlers:
 - **INs:** core 0 only computes the reply byte and queues it; PIO drives and
   turns the bus around. The reply is queued before any bookkeeping, and only
   the speaker port consults its readiness gate.
+- **Disk data reads:** a READ arms a PIO read stream of the 128-byte record.
+  The IRQ answers each data-port `IN` straight from the record without the
+  port dispatch, then publishes READY after the last byte. Every disk
+  command stops the stream before changing the record or status.
 - **IRQ state:** everything the handler touches is one object reached from a
   single base address. The read and write totals are the only per-cycle
   counters; the watchdog's progress and the `[iolat]` counts derive from them.
@@ -179,10 +183,11 @@ The fast paths also avoid avoidable work in the handlers:
   writer; if core 0 sees a slot mid-rewrite it reads flash as before, so a
   race costs time but never returns wrong data. Core 1 invalidates the slot
   for every record it writes before publishing READY, and fills through the
-  backend read, which checks the write sector first. Core 1 remembers the
+  backend read, which checks the cached write blocks first. Core 1 remembers the
   hint whose window is filled, so later passes skip the slot scan until the
   next READ or invalidation. Misses use a word copy in SRAM, not newlib
-  `memcpy`. **Ctrl-] s** reports
+  `memcpy`. The backend read checks both cached write blocks.
+  **Ctrl-] s** reports
   `[disk] readahead hits=... misses=...`.
 - **Terminal status:** ring counts are stored atomically under the lock and
   read lock-free by the status poll. Core 0 is the only RX consumer and TX
@@ -466,10 +471,18 @@ Reads are synchronous XIP copies; writes use the journaled core-1
 service and BUSY/READY/ERROR behavior defined in the
 [flash-storage architecture](../system/operation.md#63-onboard-flash-cpm-disk-storage).
 
+Sector 0 of the journal holds 16 256-byte header slots; slot *n* stages its
+block in data sector `1 + n % 15`. A commit erases and programs the data
+sector, programs the next blank slot, then erases and programs the target and
+zero-programs the slot. At most one valid header exists, so the slot sector is
+erased only when all 16 slots are used. Recovery replays valid slots in
+sequence order and zeroes any partly programmed slot.
+
 Before erasing a target sector, the backend reads back and compares the
-complete journal data sector and header page. A failed journal program
-therefore leaves the old target intact and latches a storage error. Target
-readback and header-clear checks remain required after programming.
+complete journal data sector and header slot. A failed journal program
+leaves the old target intact, invalidates the slot and latches a storage
+error. A target or slot invalidation that fails readback leaves a valid
+header, so the firmware reboots and recovery completes the commit.
 
 **Application source:** [main.c](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/stage09_flash_storage/main.c)
 enters [core0.c](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/stage09_flash_storage/core0.c),
@@ -673,14 +686,14 @@ the reserved record. These are emulator checks, not physical flash or
   to disable the IRQ without touching CLK or either bus.
 10. <input type="checkbox" data-checklist-id="journal-power-cuts" aria-label="All six journal power-cut recovery cases verified"> Add test-only power-cut hooks after journal-data program, header
   program, target erase, partial target program, target verification,
-  and header clear. Reboot after every hook and require recovery to
+  and slot invalidation. Reboot after every hook and require recovery to
   produce either the complete old block (before valid header) or the
   complete new block (after valid header), never a mixture.
 11. <input type="checkbox" data-checklist-id="network-storage-stage10" aria-label="Storage tested in every Wi-Fi state with Phase 10"> Repeat reads and writes with Wi-Fi absent, associating, connected,
   and reconnecting. Disk completion must not depend on network state,
   and WebSocket queue overflow must remain counted rather than block.
-12. <input type="checkbox" data-checklist-id="journal-rotation-smoke" aria-label="Journal rotation and endurance smoke test recorded"> Rewrite hot directory blocks repeatedly while tracking journal-pair
-  rotation and the flash part's rated erase endurance. Treat this as a
+12. <input type="checkbox" data-checklist-id="journal-rotation-smoke" aria-label="Journal rotation and endurance smoke test recorded"> Rewrite hot directory blocks repeatedly while tracking journal slot
+  and data-sector rotation and the flash part's rated erase endurance. Treat this as a
   smoke test, not proof of lifetime.
 13. <input type="checkbox" data-checklist-id="safe-execute-faults" aria-label="Safe-execute entry and exit failure recovery verified"> Inject safe-execute entry and exit failures. Require RESET# LOW,
   isolated buses, stopped CLK, and a watchdog reboot without waiting on

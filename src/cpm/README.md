@@ -88,7 +88,7 @@ now stashes its command byte through memory) for roughly half the T-states of
 the previous `PUSH`/`POP` sequence on every disk operation.
 The BIOS uses an identity `SECTRAN` because disk conversion has already removed
 the Altair skew. It forwards CP/M's standard write type to the Pico so normal
-writes can be coalesced in a 4 KiB cache, while directory writes and warm boot
+writes can be coalesced in a two-block 4 KiB cache, while directory writes and warm boot
 flush through the journal. A 250 ms idle deadline also persists an isolated
 normal overwrite. `LIST`, `PUNCH`, and `READER` remain in their mandatory
 jump-table positions, but no devices are implemented: printer and punch output
@@ -213,7 +213,7 @@ normal CP/M warm-boot and BDOS vectors before entering the CCP.
 Each native disk has 128 tracks of 32 × 128-byte records. Two system tracks
 leave 252 allocation blocks of 2 KiB (`DSM=251`); one block holds the 64-entry
 directory, leaving 502 KiB for files. Each drive has a 32-byte allocation map.
-The Pico still caches one 4 KiB erase block at a time.
+The Pico caches two 4 KiB erase blocks.
 
 To fit the larger maps in the `0xFC00`–`0xFEFF` BIOS region, cold boot
 and configuration errors share a string printer, the startup banner is shortened,

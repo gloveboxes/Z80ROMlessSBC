@@ -18,10 +18,12 @@
 #include "z80sbc/supervisor.h"
 
 enum {
-  FLASH_JOURNAL_MAGIC = 0x314C4E4Au,
-  FLASH_JOURNAL_PAIR_BYTES = 2u * FLASH_SECTOR_SIZE,
-  FLASH_JOURNAL_PAIR_COUNT =
-      Z80_FLASH_JOURNAL_BYTES / FLASH_JOURNAL_PAIR_BYTES,
+  FLASH_JOURNAL_MAGIC = 0x324C4E4Au,
+  /* Sector 0 holds one header page per slot; sectors 1..15 hold data. */
+  FLASH_JOURNAL_SLOT_COUNT = FLASH_SECTOR_SIZE / FLASH_PAGE_SIZE,
+  FLASH_JOURNAL_DATA_SECTORS =
+      Z80_FLASH_JOURNAL_BYTES / FLASH_SECTOR_SIZE - 1u,
+  DISK_CACHE_BLOCKS = 2,
   FLASH_BOOT_PAYLOAD_OFFSET = Z80_FLASH_BOOT_OFFSET + FLASH_SECTOR_SIZE,
   DISK_CACHE_IDLE_FLUSH_MS = 250,
   Z80_BOOT_MAGIC = 0x5442385Au,
@@ -49,8 +51,10 @@ _Static_assert(Z80_FLASH_DISK_OFFSET +
                        Z80_FLASH_DISK_SLOT_COUNT * Z80_FLASH_DISK_SLOT_BYTES ==
                    PICO_FLASH_SIZE_BYTES,
                "disk slots must end at physical flash boundary");
-_Static_assert(FLASH_JOURNAL_PAIR_COUNT == 8,
+_Static_assert(FLASH_JOURNAL_SLOT_COUNT == 16 &&
+                   FLASH_JOURNAL_DATA_SECTORS == 15,
                "journal layout changed unexpectedly");
+_Static_assert(DISK_CACHE_BLOCKS == 2, "cache replacement assumes two blocks");
 _Static_assert(!PICO_FLASH_ASSUME_CORE1_SAFE,
                "USB core must participate in flash lockout during recovery");
 
@@ -73,20 +77,29 @@ typedef struct {
 } journal_header_t;
 
 typedef struct {
-  uint32_t header_offset;
+  uint32_t slot_offset;
   uint32_t data_offset;
   uint32_t target_offset;
   uint8_t *data;
   journal_header_t header;
+  bool erase_slots;
+  bool slot_used;
+  /* A valid header is still on flash: only recovery may resolve it. */
+  bool journal_live;
   bool committed;
 } write_params_t;
 
 typedef struct {
-  uint32_t header_offset;
+  uint32_t slot_offset;
   uint32_t target_offset;
   uint8_t *data;
   bool restored;
 } restore_params_t;
+
+typedef struct {
+  uint32_t slot_mask;
+  bool cleared;
+} clear_params_t;
 
 typedef struct {
   uint8_t operation;
@@ -107,9 +120,14 @@ _Static_assert(sizeof(journal_header_t) == FLASH_PAGE_SIZE,
 
 static queue_t service_request_queue;
 static queue_t service_result_queue;
-static disk_cache_t disk_cache;
+/* Core 1 changes the cache only while the disk is BUSY or the Z80 bus is
+ * held; core 0 reads it only while the disk is idle. */
+static disk_cache_t disk_cache[DISK_CACHE_BLOCKS];
+static unsigned int disk_cache_recent;
 static uint32_t journal_sequence;
-static unsigned int next_journal_pair;
+static unsigned int journal_next_slot;
+/* flash_range_program must not source from XIP, so keep zeros in RAM. */
+static uint8_t journal_zero_page[FLASH_PAGE_SIZE];
 static absolute_time_t disk_cache_flush_deadline;
 static uint32_t armed_fault;
 static z80_boot_status_t boot_status;
@@ -173,19 +191,52 @@ static void inject_power_cut(z80_flash_fault_point_t point) {
     reboot_after_flash_failure();
 }
 
+static uint32_t journal_slot_offset(unsigned int slot) {
+  return Z80_FLASH_JOURNAL_OFFSET + slot * FLASH_PAGE_SIZE;
+}
+
+static uint32_t journal_data_offset(unsigned int slot) {
+  return Z80_FLASH_JOURNAL_OFFSET +
+         (1u + slot % FLASH_JOURNAL_DATA_SECTORS) * FLASH_SECTOR_SIZE;
+}
+
+static bool flash_page_is(uint32_t offset, uint32_t word) {
+  const uint32_t *page = (const uint32_t *)(XIP_BASE + offset);
+  for (unsigned int index = 0; index < FLASH_PAGE_SIZE / 4u; ++index)
+    if (page[index] != word)
+      return false;
+  return true;
+}
+
+/* Programming zeros needs no erase and invalidates any header state. */
+static bool invalidate_slot(uint32_t slot_offset) {
+  flash_range_program(slot_offset, journal_zero_page, FLASH_PAGE_SIZE);
+  return flash_page_is(slot_offset, 0);
+}
+
+/* Commit order: journal data, header slot, target, then a zeroed slot. At
+ * most one valid header exists at any time, so the slot sector is erased
+ * only after every slot is invalid and a data sector is never reused while
+ * a valid header refers to it. */
 static void write_callback(void *parameter) {
   write_params_t *params = parameter;
-  flash_range_erase(params->header_offset, FLASH_JOURNAL_PAIR_BYTES);
+  if (params->erase_slots)
+    flash_range_erase(Z80_FLASH_JOURNAL_OFFSET, FLASH_SECTOR_SIZE);
+  flash_range_erase(params->data_offset, FLASH_SECTOR_SIZE);
   flash_range_program(params->data_offset, params->data, FLASH_SECTOR_SIZE);
   inject_power_cut(Z80_FLASH_FAULT_AFTER_JOURNAL_DATA);
-  flash_range_program(params->header_offset,
-                      (const uint8_t *)&params->header, FLASH_PAGE_SIZE);
-  inject_power_cut(Z80_FLASH_FAULT_AFTER_JOURNAL_HEADER);
   if (memcmp((const void *)(XIP_BASE + params->data_offset), params->data,
-             FLASH_SECTOR_SIZE) != 0 ||
-      memcmp((const void *)(XIP_BASE + params->header_offset),
-             &params->header, sizeof(params->header)) != 0)
+             FLASH_SECTOR_SIZE) != 0)
     return;
+  flash_range_program(params->slot_offset,
+                      (const uint8_t *)&params->header, FLASH_PAGE_SIZE);
+  params->slot_used = params->journal_live = true;
+  inject_power_cut(Z80_FLASH_FAULT_AFTER_JOURNAL_HEADER);
+  if (memcmp((const void *)(XIP_BASE + params->slot_offset),
+             &params->header, sizeof(params->header)) != 0) {
+    params->journal_live = !invalidate_slot(params->slot_offset);
+    return;
+  }
   flash_range_erase(params->target_offset, FLASH_SECTOR_SIZE);
   inject_power_cut(Z80_FLASH_FAULT_AFTER_TARGET_ERASE);
   flash_range_program(params->target_offset, params->data,
@@ -194,18 +245,14 @@ static void write_callback(void *parameter) {
   flash_range_program(params->target_offset + FLASH_SECTOR_SIZE / 2u,
                       params->data + FLASH_SECTOR_SIZE / 2u,
                       FLASH_SECTOR_SIZE / 2u);
-
-  params->committed =
-      memcmp((const void *)(XIP_BASE + params->target_offset), params->data,
-             FLASH_SECTOR_SIZE) == 0;
-  if (params->committed) {
-    inject_power_cut(Z80_FLASH_FAULT_AFTER_TARGET_VERIFY);
-    flash_range_erase(params->header_offset, FLASH_SECTOR_SIZE);
-    params->committed =
-        *(const uint32_t *)(XIP_BASE + params->header_offset) == UINT32_MAX;
-    if (params->committed)
-      inject_power_cut(Z80_FLASH_FAULT_AFTER_HEADER_CLEAR);
-  }
+  if (memcmp((const void *)(XIP_BASE + params->target_offset), params->data,
+             FLASH_SECTOR_SIZE) != 0)
+    return;
+  inject_power_cut(Z80_FLASH_FAULT_AFTER_TARGET_VERIFY);
+  params->journal_live = !invalidate_slot(params->slot_offset);
+  params->committed = !params->journal_live;
+  if (params->committed)
+    inject_power_cut(Z80_FLASH_FAULT_AFTER_HEADER_CLEAR);
 }
 
 static void restore_callback(void *parameter) {
@@ -214,62 +261,82 @@ static void restore_callback(void *parameter) {
   flash_range_program(params->target_offset, params->data, FLASH_SECTOR_SIZE);
   params->restored =
       memcmp((const void *)(XIP_BASE + params->target_offset), params->data,
-             FLASH_SECTOR_SIZE) == 0;
-  if (params->restored) {
-    flash_range_erase(params->header_offset, FLASH_SECTOR_SIZE);
-    params->restored =
-        *(const uint32_t *)(XIP_BASE + params->header_offset) == UINT32_MAX;
-  }
+             FLASH_SECTOR_SIZE) == 0 &&
+      invalidate_slot(params->slot_offset);
 }
 
+static void clear_callback(void *parameter) {
+  clear_params_t *params = parameter;
+  params->cleared = true;
+  for (unsigned int slot = 0; slot < FLASH_JOURNAL_SLOT_COUNT; ++slot)
+    if ((params->slot_mask & (1u << slot)) &&
+        !invalidate_slot(journal_slot_offset(slot)))
+      params->cleared = false;
+}
+
+/* Replays valid slots in sequence order, then zeros every slot that is
+ * neither erased nor zero (an interrupted header or invalidation). The next
+ * commit uses the slot after the last programmed one. */
 static bool recover_journal(void) {
-  static journal_header_t headers[FLASH_JOURNAL_PAIR_COUNT];
-  static bool valid[FLASH_JOURNAL_PAIR_COUNT];
+  static journal_header_t headers[FLASH_JOURNAL_SLOT_COUNT];
+  static bool valid[FLASH_JOURNAL_SLOT_COUNT];
   static uint8_t recovery_block[FLASH_SECTOR_SIZE];
 
-  for (unsigned int pair = 0; pair < FLASH_JOURNAL_PAIR_COUNT; ++pair) {
-    uint32_t header_offset = Z80_FLASH_JOURNAL_OFFSET +
-                             pair * FLASH_JOURNAL_PAIR_BYTES;
-    memcpy(&headers[pair], (const void *)(XIP_BASE + header_offset),
-           sizeof(headers[pair]));
-    valid[pair] =
-        headers[pair].magic == FLASH_JOURNAL_MAGIC &&
-        headers[pair].header_crc32 ==
-            crc32_bytes((const uint8_t *)&headers[pair],
+  for (unsigned int slot = 0; slot < FLASH_JOURNAL_SLOT_COUNT; ++slot) {
+    memcpy(&headers[slot],
+           (const void *)(XIP_BASE + journal_slot_offset(slot)),
+           sizeof(headers[slot]));
+    valid[slot] =
+        headers[slot].magic == FLASH_JOURNAL_MAGIC &&
+        headers[slot].header_crc32 ==
+            crc32_bytes((const uint8_t *)&headers[slot],
                         offsetof(journal_header_t, header_crc32)) &&
-        disk_block_offset_valid(headers[pair].target_offset);
+        disk_block_offset_valid(headers[slot].target_offset);
   }
 
-  for (unsigned int recovered = 0; recovered < FLASH_JOURNAL_PAIR_COUNT;
+  for (unsigned int recovered = 0; recovered < FLASH_JOURNAL_SLOT_COUNT;
        ++recovered) {
     int selected = -1;
-    for (unsigned int pair = 0; pair < FLASH_JOURNAL_PAIR_COUNT; ++pair) {
-      if (valid[pair] &&
-          (selected < 0 || headers[pair].sequence <
+    for (unsigned int slot = 0; slot < FLASH_JOURNAL_SLOT_COUNT; ++slot) {
+      if (valid[slot] &&
+          (selected < 0 || headers[slot].sequence <
                                headers[(unsigned int)selected].sequence))
-        selected = (int)pair;
+        selected = (int)slot;
     }
     if (selected < 0)
       break;
 
-    unsigned int pair = (unsigned int)selected;
-    uint32_t header_offset = Z80_FLASH_JOURNAL_OFFSET +
-                             pair * FLASH_JOURNAL_PAIR_BYTES;
-    uint32_t data_offset = header_offset + FLASH_SECTOR_SIZE;
-    memcpy(recovery_block, (const void *)(XIP_BASE + data_offset),
+    unsigned int slot = (unsigned int)selected;
+    memcpy(recovery_block, (const void *)(XIP_BASE + journal_data_offset(slot)),
            sizeof(recovery_block));
     if (crc32_bytes(recovery_block, sizeof(recovery_block)) !=
-        headers[pair].data_crc32)
+        headers[slot].data_crc32)
       return false;
 
     restore_params_t params = {
-      header_offset, headers[pair].target_offset, recovery_block, false,
+      journal_slot_offset(slot), headers[slot].target_offset, recovery_block,
+      false,
     };
     int result = flash_safe_execute(restore_callback, &params, 1000);
     if (result != PICO_OK || !params.restored)
       return false;
-    valid[pair] = false;
+    valid[slot] = false;
   }
+
+  clear_params_t clear = {0, true};
+  journal_next_slot = 0;
+  for (unsigned int slot = 0; slot < FLASH_JOURNAL_SLOT_COUNT; ++slot) {
+    uint32_t offset = journal_slot_offset(slot);
+    if (flash_page_is(offset, UINT32_MAX))
+      continue;
+    journal_next_slot = slot + 1u;
+    if (!flash_page_is(offset, 0))
+      clear.slot_mask |= 1u << slot;
+  }
+  if (clear.slot_mask != 0 &&
+      (flash_safe_execute(clear_callback, &clear, 1000) != PICO_OK ||
+       !clear.cleared))
+    return false;
   return true;
 }
 
@@ -367,32 +434,30 @@ void z80_flash_backend_core0_service(void) {
     reboot_after_flash_failure();
 }
 
-static bool flush_disk_cache(void) {
-  if (!disk_cache.dirty)
+static bool flush_disk_cache(disk_cache_t *cache) {
+  if (!cache->dirty)
     return true;
 
   uint32_t flash_offset = Z80_FLASH_DISK_OFFSET +
-                          disk_cache.drive * Z80_FLASH_DISK_SLOT_BYTES +
-                          disk_cache.block_offset;
+                          cache->drive * Z80_FLASH_DISK_SLOT_BYTES +
+                          cache->block_offset;
   if (!request_core0(FLASH_SERVICE_ACQUIRE_BUS))
     return false;
 
-  unsigned int pair =
-      next_journal_pair++ % FLASH_JOURNAL_PAIR_COUNT;
-  uint32_t header_offset = Z80_FLASH_JOURNAL_OFFSET +
-                           pair * FLASH_JOURNAL_PAIR_BYTES;
   write_params_t params;
   memset(&params, 0, sizeof(params));
-  params.header_offset = header_offset;
-  params.data_offset = header_offset + FLASH_SECTOR_SIZE;
+  params.erase_slots = journal_next_slot >= FLASH_JOURNAL_SLOT_COUNT;
+  if (params.erase_slots)
+    journal_next_slot = 0;
+  params.slot_offset = journal_slot_offset(journal_next_slot);
+  params.data_offset = journal_data_offset(journal_next_slot);
   params.target_offset = flash_offset;
-  params.data = disk_cache.data;
+  params.data = cache->data;
   memset(&params.header, 0xFF, sizeof(params.header));
   params.header.magic = FLASH_JOURNAL_MAGIC;
   params.header.sequence = ++journal_sequence;
   params.header.target_offset = flash_offset;
-  params.header.data_crc32 =
-      crc32_bytes(disk_cache.data, sizeof(disk_cache.data));
+  params.header.data_crc32 = crc32_bytes(cache->data, sizeof(cache->data));
   params.header.header_crc32 =
       crc32_bytes((const uint8_t *)&params.header,
                   offsetof(journal_header_t, header_crc32));
@@ -402,12 +467,22 @@ static bool flush_disk_cache(void) {
                    : flash_safe_execute(write_callback, &params, 1000);
   if (consume_fault(Z80_FLASH_FAULT_SAFE_EXECUTE_EXIT))
     result = PICO_ERROR_TIMEOUT;
-  if (result != PICO_OK)
+  /* A live header after a failed target or invalidation is resolved by
+   * recovery, exactly as after a power cut at that point. */
+  if (result != PICO_OK || params.journal_live)
     reboot_after_flash_failure();
+  if (params.slot_used)
+    ++journal_next_slot;
   if (params.committed)
-    disk_cache.dirty = false;
+    cache->dirty = false;
   bool released = request_core0(FLASH_SERVICE_RELEASE_BUS);
   return released && params.committed;
+}
+
+/* Older block first, so file data reaches flash before a directory update. */
+static bool flush_all_disk_caches(void) {
+  return flush_disk_cache(&disk_cache[disk_cache_recent ^ 1u]) &&
+         flush_disk_cache(&disk_cache[disk_cache_recent]);
 }
 
 typedef struct {
@@ -448,24 +523,37 @@ bool z80_flash_backend_env_write(unsigned slot, const uint8_t *sector) {
   return released && params.committed;
 }
 
-static bool select_disk_cache(unsigned int drive, uint16_t lba) {
+static disk_cache_t *select_disk_cache(unsigned int drive, uint16_t lba) {
   uint32_t sector_offset = (uint32_t)lba * Z80_FLASH_RECORD_BYTES;
   uint32_t block_offset =
       sector_offset & ~(uint32_t)(FLASH_SECTOR_SIZE - 1u);
-  if (disk_cache.valid && disk_cache.drive == drive &&
-      disk_cache.block_offset == block_offset)
-    return true;
-  if (!flush_disk_cache())
-    return false;
+  for (unsigned int index = 0; index < DISK_CACHE_BLOCKS; ++index) {
+    disk_cache_t *cache = &disk_cache[index];
+    if (cache->valid && cache->drive == drive &&
+        cache->block_offset == block_offset) {
+      disk_cache_recent = index;
+      return cache;
+    }
+  }
+
+  /* Replace the older block, unless only it is dirty: then the clean recent
+   * block goes and no flash commit is needed now. */
+  unsigned int victim = disk_cache_recent ^ 1u;
+  if (disk_cache[victim].dirty && !disk_cache[disk_cache_recent].dirty)
+    victim = disk_cache_recent;
+  disk_cache_t *cache = &disk_cache[victim];
+  if (!flush_disk_cache(cache))
+    return NULL;
 
   uint32_t flash_offset = Z80_FLASH_DISK_OFFSET +
                           drive * Z80_FLASH_DISK_SLOT_BYTES + block_offset;
-  memcpy(disk_cache.data, (const void *)(XIP_BASE + flash_offset),
-         sizeof(disk_cache.data));
-  disk_cache.drive = drive;
-  disk_cache.block_offset = block_offset;
-  disk_cache.valid = true;
-  return true;
+  memcpy(cache->data, (const void *)(XIP_BASE + flash_offset),
+         sizeof(cache->data));
+  cache->drive = drive;
+  cache->block_offset = block_offset;
+  cache->valid = true;
+  disk_cache_recent = victim;
+  return cache;
 }
 
 /* Runs in the core-0 trap. newlib memcpy lives in XIP flash, so copy words
@@ -482,12 +570,14 @@ __not_in_flash_func(z80_flash_backend_read_record)(
   uint32_t block_offset =
       sector_offset & ~(uint32_t)(FLASH_SECTOR_SIZE - 1u);
   const uint8_t *source =
-      disk_cache.valid && disk_cache.drive == drive &&
-              disk_cache.block_offset == block_offset
-          ? disk_cache.data + (sector_offset - block_offset)
-          : (const uint8_t *)(XIP_BASE + Z80_FLASH_DISK_OFFSET +
-                              drive * Z80_FLASH_DISK_SLOT_BYTES +
-                              sector_offset);
+      (const uint8_t *)(XIP_BASE + Z80_FLASH_DISK_OFFSET +
+                        drive * Z80_FLASH_DISK_SLOT_BYTES + sector_offset);
+  for (unsigned int index = 0; index < DISK_CACHE_BLOCKS; ++index) {
+    const disk_cache_t *cache = &disk_cache[index];
+    if (cache->valid && cache->drive == drive &&
+        cache->block_offset == block_offset)
+      source = cache->data + (sector_offset - block_offset);
+  }
   for (unsigned int index = 0; index < Z80_FLASH_RECORD_BYTES; index += 4) {
     uint32_t word;
     __builtin_memcpy(&word, source + index, sizeof(word));
@@ -500,31 +590,34 @@ bool z80_flash_backend_write_record(unsigned int drive, uint16_t lba,
                                     uint8_t write_type) {
   if (drive >= Z80_FLASH_DISK_SLOT_COUNT ||
       lba >= Z80_FLASH_RECORD_COUNT || data == NULL ||
-      length != Z80_FLASH_RECORD_BYTES || write_type > 2u ||
-      !select_disk_cache(drive, lba))
+      length != Z80_FLASH_RECORD_BYTES || write_type > 2u)
+    return false;
+  disk_cache_t *cache = select_disk_cache(drive, lba);
+  if (cache == NULL)
     return false;
 
   uint32_t within_block =
       ((uint32_t)lba * Z80_FLASH_RECORD_BYTES) &
       (FLASH_SECTOR_SIZE - 1u);
-  if (memcmp(disk_cache.data + within_block, data, length) != 0) {
-    memcpy(disk_cache.data + within_block, data, length);
-    disk_cache.dirty = true;
+  if (memcmp(cache->data + within_block, data, length) != 0) {
+    memcpy(cache->data + within_block, data, length);
+    cache->dirty = true;
     disk_cache_flush_deadline = make_timeout_time_ms(DISK_CACHE_IDLE_FLUSH_MS);
   }
-  return write_type == 1u ? flush_disk_cache() : true;
+  return write_type == 1u ? flush_all_disk_caches() : true;
 }
 
 bool z80_flash_backend_flush(void) {
-  return flush_disk_cache();
+  return flush_all_disk_caches();
 }
 
 bool z80_flash_backend_flush_due(void) {
-  return disk_cache.dirty && time_reached(disk_cache_flush_deadline);
+  return !z80_flash_backend_quiescent() &&
+         time_reached(disk_cache_flush_deadline);
 }
 
 bool z80_flash_backend_quiescent(void) {
-  return !disk_cache.dirty;
+  return !disk_cache[0].dirty && !disk_cache[1].dirty;
 }
 
 bool z80_flash_backend_init(void) {
@@ -544,9 +637,9 @@ bool z80_flash_backend_init_observed(z80_boot_observer_t observer,
     return boot_failed(Z80_BOOT_ERROR_JOURNAL);
   if (!load_boot_image(observer, context))
     return false;
-  memset(&disk_cache, 0, sizeof(disk_cache));
+  memset(disk_cache, 0, sizeof(disk_cache));
+  disk_cache_recent = 0;
   journal_sequence = 0;
-  next_journal_pair = 0;
   disk_cache_flush_deadline = nil_time;
   __atomic_store_n(&armed_fault, Z80_FLASH_FAULT_NONE, __ATOMIC_RELEASE);
   if (!flash_safe_execute_core_init())

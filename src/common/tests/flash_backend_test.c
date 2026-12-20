@@ -24,6 +24,8 @@ static int bad_read;
 static int failed_read;
 static int failed_write;
 static unsigned target_erases;
+static unsigned slot_erases;
+static unsigned journal_data_erases;
 static unsigned corrupt_program;
 static bool safe_execute_error;
 static uint64_t now;
@@ -140,6 +142,10 @@ void flash_range_erase(uint32_t offset, size_t length) {
     assert(bus_owned || cpu_held);
     ++target_erases;
   }
+  if (offset == Z80_FLASH_JOURNAL_OFFSET)
+    ++slot_erases;
+  else if (offset > Z80_FLASH_JOURNAL_OFFSET && offset < Z80_FLASH_BOOT_OFFSET)
+    ++journal_data_erases;
   memset(test_flash + offset, 0xFF, length);
 }
 void flash_range_program(uint32_t offset, const uint8_t *data, size_t length) {
@@ -159,7 +165,8 @@ void flash_range_program(uint32_t offset, const uint8_t *data, size_t length) {
   }
   if ((corrupt_program == 1 && offset == Z80_FLASH_JOURNAL_OFFSET +
                                             FLASH_SECTOR_SIZE) ||
-      (corrupt_program == 2 && offset == Z80_FLASH_JOURNAL_OFFSET)) {
+      (corrupt_program == 2 && offset == Z80_FLASH_JOURNAL_OFFSET) ||
+      (corrupt_program == 5 && offset == Z80_FLASH_DISK_OFFSET)) {
     test_flash[offset] ^= 1;
     corrupt_program = 0;
   }
@@ -200,7 +207,7 @@ static void reset_fixture(void) {
   trap_enabled = true;
   corrupt_probe_restore = false;
   bad_read = failed_read = failed_write = cancel_phase = -1;
-  corrupt_program = target_erases = 0;
+  corrupt_program = target_erases = slot_erases = journal_data_erases = 0;
   now = 0;
   last_completed = 0;
   last_phase = Z80_BOOT_RECOVERY;
@@ -311,7 +318,11 @@ static void test_power_cuts(void) {
     assert(memcmp(test_flash + Z80_FLASH_DISK_OFFSET + sizeof(new_record),
                    old_block + sizeof(new_record),
                    sizeof(old_block) - sizeof(new_record)) == 0);
-    assert(!disk_cache.dirty && cpu_held);
+    assert(z80_flash_backend_quiescent() && cpu_held);
+    for (unsigned slot = 0; slot < FLASH_JOURNAL_SLOT_COUNT; ++slot)
+      assert(flash_page_is(journal_slot_offset(slot),
+                           slot == 0 && !old ? 0 : UINT32_MAX));
+    assert(journal_next_slot == (old ? 0u : 1u));
   }
 }
 
@@ -325,6 +336,21 @@ static void test_bad_program_and_recovery(void) {
     assert(memcmp(test_flash + Z80_FLASH_DISK_OFFSET, old_block,
                    sizeof(old_block)) == 0);
   }
+  /* A target that fails verification leaves a valid header: reboot and let
+   * recovery finish the commit. */
+  reset_fixture();
+  stage_write();
+  corrupt_program = 5;
+  expect_reboot = true;
+  if (setjmp(reboot_target) == 0) {
+    (void)z80_flash_backend_flush();
+    assert(false);
+  }
+  expect_reboot = bus_owned = false;
+  assert(z80_flash_backend_init());
+  assert(memcmp(test_flash + Z80_FLASH_DISK_OFFSET, new_record,
+                sizeof(new_record)) == 0);
+  assert(flash_page_is(journal_slot_offset(0), 0) && journal_next_slot == 1);
   reset_fixture();
   stage_write();
   armed_fault = Z80_FLASH_FAULT_AFTER_TARGET_ERASE;
@@ -361,7 +387,18 @@ static void test_cache_and_bounds(void) {
     z80_flash_backend_read_record(3, Z80_FLASH_RECORD_COUNT - 1, record);
     assert(memcmp(record, new_record, sizeof(record)) == 0);
   }
-  assert(next_journal_pair == 11 && journal_sequence == 11);
+  assert(journal_next_slot == 11 && journal_sequence == 11);
+  assert(slot_erases == 0 && journal_data_erases == 11 && target_erases == 11);
+  for (unsigned index = 10; index < 21; ++index) {
+    new_record[0] = (uint8_t)index;
+    assert(z80_flash_backend_write_record(3, Z80_FLASH_RECORD_COUNT - 1, new_record,
+                                          sizeof(new_record), 1));
+  }
+  /* Two erases per commit; the slot sector once all 16 slots are used. */
+  assert(journal_next_slot == 6 && slot_erases == 1);
+  assert(journal_data_erases == 22 && target_erases == 22);
+  for (unsigned slot = 0; slot < FLASH_JOURNAL_SLOT_COUNT; ++slot)
+    assert(flash_page_is(journal_slot_offset(slot), slot < 6 ? 0 : UINT32_MAX));
   assert(!z80_flash_backend_write_record(0, 0, record, 127, 0));
   assert(!z80_flash_backend_write_record(0, 0, record, sizeof(record), 3));
   new_record[0] ^= 1;
@@ -370,6 +407,80 @@ static void test_cache_and_bounds(void) {
   release_ok = false;
   assert(!z80_flash_backend_flush());
   assert(!trap_enabled);
+}
+
+static void test_recovery_clears_slots(void) {
+  reset_fixture();
+  memset(test_flash + journal_slot_offset(0), 0, FLASH_PAGE_SIZE);
+  test_flash[journal_slot_offset(4) + 7] = 0x12;
+  assert(z80_flash_backend_init());
+  assert(journal_next_slot == 5);
+  for (unsigned slot = 0; slot < FLASH_JOURNAL_SLOT_COUNT; ++slot)
+    assert(flash_page_is(journal_slot_offset(slot),
+                         slot == 0 || slot == 4 ? 0 : UINT32_MAX));
+  assert(target_erases == 0);
+  cpu_held = false;
+  assert(z80_flash_backend_write_record(0, 0, new_record,
+                                        sizeof(new_record), 1));
+  assert(journal_next_slot == 6 && slot_erases == 0);
+  assert(memcmp(test_flash + journal_data_offset(5), new_record,
+                sizeof(new_record)) == 0);
+  reset_fixture();
+  memset(test_flash + Z80_FLASH_JOURNAL_OFFSET, 0, FLASH_SECTOR_SIZE);
+  assert(z80_flash_backend_init());
+  assert(journal_next_slot == FLASH_JOURNAL_SLOT_COUNT);
+  cpu_held = false;
+  assert(z80_flash_backend_write_record(0, 0, new_record,
+                                        sizeof(new_record), 1));
+  assert(journal_next_slot == 1 && slot_erases == 1);
+  assert(flash_page_is(journal_slot_offset(0), 0) &&
+         flash_page_is(journal_slot_offset(1), UINT32_MAX));
+}
+
+static void test_two_block_cache(void) {
+  uint8_t record[Z80_FLASH_RECORD_BYTES];
+  const uint16_t block = FLASH_SECTOR_SIZE / Z80_FLASH_RECORD_BYTES;
+  reset_fixture();
+  stage_write();
+  memset(new_record, 0x11, sizeof(new_record));
+  assert(z80_flash_backend_write_record(0, block, new_record,
+                                        sizeof(new_record), 0));
+  memset(new_record, 0x22, sizeof(new_record));
+  assert(z80_flash_backend_write_record(0, 1, new_record,
+                                        sizeof(new_record), 0));
+  assert(target_erases == 0);
+  z80_flash_backend_read_record(0, block, record);
+  assert(record[0] == 0x11);
+  z80_flash_backend_read_record(0, 1, record);
+  assert(record[0] == 0x22);
+  /* A third block evicts the older dirty block 1. */
+  assert(z80_flash_backend_write_record(0, 2 * block, new_record,
+                                        sizeof(new_record), 0));
+  assert(target_erases == 1);
+  assert(test_flash[Z80_FLASH_DISK_OFFSET + FLASH_SECTOR_SIZE] == 0x11);
+  assert(test_flash[Z80_FLASH_DISK_OFFSET + Z80_FLASH_RECORD_BYTES] == 0xA5);
+  /* A directory write flushes the older dirty block first. */
+  assert(z80_flash_backend_write_record(0, 2 * block + 1, new_record,
+                                        sizeof(new_record), 1));
+  assert(target_erases == 3 && z80_flash_backend_quiescent());
+  assert(test_flash[Z80_FLASH_DISK_OFFSET + Z80_FLASH_RECORD_BYTES] == 0x22);
+  assert(test_flash[Z80_FLASH_DISK_OFFSET + 2 * FLASH_SECTOR_SIZE +
+                    Z80_FLASH_RECORD_BYTES] == 0x22);
+  /* A clean recent block is replaced before a dirty older one is flushed. */
+  assert(z80_flash_backend_write_record(0, 0, new_record,
+                                        sizeof(new_record), 0));
+  z80_flash_backend_read_record(0, 2 * block, record);
+  assert(record[0] == 0x22);
+  uint8_t clean[Z80_FLASH_RECORD_BYTES];
+  memcpy(clean, test_flash + Z80_FLASH_DISK_OFFSET + 2 * FLASH_SECTOR_SIZE,
+         sizeof(clean));
+  assert(z80_flash_backend_write_record(0, 2 * block, clean,
+                                        sizeof(clean), 0));
+  assert(z80_flash_backend_write_record(0, 3 * block, clean,
+                                        sizeof(clean), 0));
+  assert(target_erases == 3 && !z80_flash_backend_quiescent());
+  assert(z80_flash_backend_flush());
+  assert(target_erases == 5 && z80_flash_backend_quiescent());
 }
 
 static void test_environment_flash_safety(void) {
@@ -410,10 +521,12 @@ int main(void) {
   test_power_cuts();
   test_bad_program_and_recovery();
   test_cache_and_bounds();
+  test_recovery_clears_slots();
+  test_two_block_cache();
   test_environment_flash_safety();
   free(service_request_queue.data);
   free(service_result_queue.data);
   puts("PASS: real backend boot, bounds, cancellation, first fault, cache, "
-       "journal rotation, corrupt programming and all eight reboot points");
+       "slotted journal, two-block cache, corrupt programming and all eight reboot points");
   return 0;
 }

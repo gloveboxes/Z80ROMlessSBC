@@ -4,6 +4,9 @@
 #include "z80sbc/flash_layout.h"
 
 #include "flash_backend.h"
+#if defined(Z80_BANKED_PIO)
+#include "z80sbc/banked_pio.h"
+#endif
 
 enum {
   DISK_COMMAND_STATUS_PORT = 0x10,
@@ -140,6 +143,24 @@ static void __not_in_flash_func(disk_status_store)(uint32_t value) {
   __atomic_store_n(&disk_status, value, __ATOMIC_RELEASE);
 }
 
+/* With the PIO engine a READ record is streamed: the PIO1 IRQ answers each
+ * data-port IN from disk_record without the port dispatch, then publishes
+ * READY exactly as the last byte of z80_flash_disk_io_read would. Every
+ * command stops the stream before it changes disk_record or the status. */
+#if defined(Z80_BANKED_PIO)
+static void __not_in_flash_func(disk_stream_done)(void) {
+  disk_status_store(DISK_STATUS_READY);
+}
+
+static void __not_in_flash_func(disk_stream_set)(bool active) {
+  z80_banked_pio_set_read_stream(DISK_DATA_PORT, disk_record.bytes,
+                                 active ? Z80_FLASH_RECORD_BYTES : 0,
+                                 disk_stream_done);
+}
+#else
+static inline void disk_stream_set(bool active) { (void)active; }
+#endif
+
 static void __not_in_flash_func(disk_submit)(uint8_t command) {
   disk_status_store(DISK_STATUS_BUSY);
   __atomic_store_n(&disk_pending, command, __ATOMIC_RELEASE);
@@ -148,6 +169,7 @@ static void __not_in_flash_func(disk_submit)(uint8_t command) {
 static void __not_in_flash_func(disk_start_command)(uint8_t command) {
   if (disk_status_load() & DISK_STATUS_BUSY)
     return;
+  disk_stream_set(false);
 
   bool fatal =
       __atomic_load_n(&disk_fatal_error, __ATOMIC_ACQUIRE) != 0;
@@ -184,6 +206,7 @@ static void __not_in_flash_func(disk_start_command)(uint8_t command) {
     }
     __atomic_store_n(&prefetch_hint, key, __ATOMIC_RELEASE);
     disk_status_store(DISK_STATUS_READY | DISK_STATUS_DATA_READY);
+    disk_stream_set(true);
   } else if (command >= DISK_COMMAND_WRITE_NORMAL &&
              command <= DISK_COMMAND_WRITE_UNALLOCATED) {
     disk_write_drive = disk_drive;
@@ -277,6 +300,7 @@ bool z80_flash_storage_init(void) {
 
 bool z80_flash_storage_init_observed(z80_boot_observer_t observer,
                                      void *context) {
+  disk_stream_set(false);
   __atomic_store_n(&disk_pending, 0, __ATOMIC_RELEASE);
   __atomic_store_n(&supervisor_flush, 0, __ATOMIC_RELEASE);
   __atomic_store_n(&prefetch_hint, 0, __ATOMIC_RELEASE);

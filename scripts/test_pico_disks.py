@@ -459,11 +459,8 @@ class DiskFlashTests(unittest.TestCase):
             args = self.arguments(drive=[("B", self.source), ("C", self.source)])
             flash.flash_disks(args)
         prepare.assert_called_once_with(args)
-        self.assertEqual(events, ["info", *(["save"] * 8), "load", "load", "reboot"])
-        self.assertEqual(reads, [
-            (flash.JOURNAL_BASE + pair * 8192, flash.JOURNAL_BASE + pair * 8192 + 256)
-            for pair in range(8)
-        ])
+        self.assertEqual(events, ["info", "save", "load", "load", "reboot"])
+        self.assertEqual(reads, [(flash.JOURNAL_BASE, flash.JOURNAL_BASE + 4096)])
         self.assertEqual(writes, [(0x10280000, self.data), (0x10300000, self.data)])
         self.assertTrue(all(not path.exists() for path in paths))
         self.assertEqual(self.source.read_bytes(), self.data)

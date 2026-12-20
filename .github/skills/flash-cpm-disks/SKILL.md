@@ -25,7 +25,7 @@ in [firmware engineering](../z80-romless-sbc/SKILL.md).
    Apply external power before USB; disconnect USB before removing it.
    Discover the device rather than assuming a port or serial.
 5. Let the tool gracefully disconnect verified picocom, stop/flush, enter
-   BOOTSEL and check every journal header. Abort on unknown owners, unconfirmed
+   BOOTSEL and check every journal slot. Abort on unknown owners, unconfirmed
    flushes or pending replay; never erase the journal to bypass recovery.
 6. Write only selected slots and require read-back verification before reboot.
    Preserve firmware, boot data, journal and unselected disks. Never use mass

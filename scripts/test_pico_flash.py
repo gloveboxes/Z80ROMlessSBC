@@ -287,25 +287,27 @@ class FlashTests(unittest.TestCase):
             ["picotool", "load", "-v", "image.uf2", "--ser", "TEST", "-F"],
         )
 
-    def test_all_journal_headers_and_failure(self) -> None:
-        def save(arguments: list[str], device: str) -> None:
-            self.assertEqual(device, "TEST")
-            self.assertEqual(arguments[0], "save")
-            Path(arguments[4]).write_bytes(b"\xff" * 256)
+    def test_all_journal_slots_and_failure(self) -> None:
+        def reader(sector: bytes):
+            def save(arguments: list[str], device: str) -> None:
+                self.assertEqual(device, "TEST")
+                self.assertEqual(arguments[:4], [
+                    "save", "-r", hex(flash.JOURNAL_BASE), hex(flash.JOURNAL_BASE + 4096),
+                ])
+                Path(arguments[4]).write_bytes(sector)
+            return save
 
-        with patch.object(flash, "picotool", side_effect=save) as tool:
-            flash.check_journal("TEST")
-        self.assertEqual(tool.call_count, 8)
-        self.assertEqual(tool.call_args.args[0][2], hex(flash.JOURNAL_BASE + 7 * 8192))
+        for sector in (b"\xff" * 4096, b"\x00" * 1024 + b"\xff" * 3072, b"\x00" * 4096):
+            with patch.object(flash, "picotool", side_effect=reader(sector)) as tool:
+                flash.check_journal("TEST")
+            self.assertEqual(tool.call_count, 1)
 
-        for header in (b"\x00" * 256, b"\xff" * 255):
-            def dirty(arguments: list[str], device: str) -> None:
-                Path(arguments[4]).write_bytes(header)
-
-            with patch.object(flash, "picotool", side_effect=dirty) as tool:
+        pending = bytearray(b"\xff" * 4096)
+        pending[15 * 256 + 7] = 0x12
+        for sector in (bytes(pending), b"\xff" * 4095):
+            with patch.object(flash, "picotool", side_effect=reader(sector)):
                 with self.assertRaises(supervisor.FlashError):
                     flash.check_journal("TEST")
-            self.assertEqual(tool.call_count, 1)
 
 
 class SupervisorTests(unittest.TestCase):

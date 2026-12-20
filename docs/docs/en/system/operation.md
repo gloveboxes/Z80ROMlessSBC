@@ -153,7 +153,7 @@ reserves the remainder as follows:
 
 | Region | Flash offset | Size | Contents |
 |----|----:|----:|----|
-| Journal | `0x1D0000` | 64 KiB | Eight rotating metadata/data sector pairs |
+| Journal | `0x1D0000` | 64 KiB | One sector of 16 header slots and 15 rotating data sectors |
 | Boot partition | `0x1E0000` | 128 KiB | Header/image through `0x1F0FFF`; ENV in final 8 KiB |
 | Environment (inside boot partition) | `0x1FE000` | 8 KiB | Two alternating CRC-checked 4 KiB snapshots |
 | Drive A | `0x200000` | 512 KiB | CP/M system disk |
@@ -194,10 +194,10 @@ never provision a padded whole-boot-partition image over the ENV sectors.
 update, validates `z80boot.pkg`, copies its image to Z80 SRAM, and verifies the
 copy, then resets to PC zero before execution. The BIOS transfers one 128-byte disk record at a
 time. Core 0 serves reads from memory-mapped flash and queues writes to core 1,
-which maintains one 4 KiB cache in RP2350 internal SRAM, separate from the
-Z80's external SRAM. Directory writes flush immediately. Other writes flush
-on cache eviction, an explicit BIOS request, warm boot, or 250 ms of
-inactivity.
+which caches two 4 KiB blocks in RP2350 internal SRAM, separate from the
+Z80's external SRAM. A directory write flushes both, the older block first,
+so file data reaches flash before the directory. Other writes flush on cache
+eviction, an explicit BIOS request, warm boot, or 250 ms of inactivity.
 
 Phase 9 waits for USB commands rather than automatically executing CP/M:
 Ctrl+] `l` loads/verifies with slow injected clocks and holds reset afterward;
@@ -213,8 +213,10 @@ target and the Phase 10 20 MHz configuration use automatic verified startup at
 A 64 KiB journal makes 4 KiB sector replacement recoverable after power loss.
 At startup, firmware replays complete, CRC-valid committed entries and rejects
 invalid or out-of-range entries. Before erasing a target, it verifies the
-staged journal data sector and header page by readback; afterward it verifies
-the complete new target and clears the header. The
+staged journal data sector and header slot by readback; afterward it verifies
+the complete new target and invalidates the slot by programming it to zero.
+A commit therefore erases two sectors (journal data and target); the header
+sector is erased once every 16 commits. The
 [Phase 9 implementation guide](../implementation/phase-9-flash-storage.md)
 defines the journal sequence, multicore lockout, failure handling, and tests.
 

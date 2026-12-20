@@ -283,6 +283,47 @@ static void test_deferred_read(void) {
   z80_banked_pio_disable();
 }
 
+static unsigned stream_done_calls;
+static void stream_done(void) { ++stream_done_calls; }
+
+static void test_read_stream(void) {
+  static const uint8_t data[3] = {0x11, 0x22, 0x33};
+  assert(rearm());
+  unsigned reads = read_count;
+  z80_banked_pio_set_read_stream(0x14, data, sizeof(data), stream_done);
+  /* Other ports and OUTs on the stream port keep their handlers. */
+  fake_push(fake_snapshot(false, true, 0x14, 0x5A));
+  fake_push(fake_snapshot(true, false, 0x10, 0));
+  io_irq();
+  assert(read_count == reads + 1 && read_ports[reads] == 0x10);
+  assert((fake_take_reply() >> 2 & 0xff) == (0xc0 | 0x10));
+  fake_push(fake_snapshot(true, false, 0x14, 0));
+  io_irq();
+  assert((fake_take_reply() >> 2 & 0xff) == 0x11 && read_count == reads + 1);
+  /* The stream survives a bus grant's disable and rearm. */
+  z80_banked_pio_disable();
+  assert(rearm());
+  for (unsigned i = 1; i < sizeof(data); ++i) {
+    fake_push(fake_snapshot(true, false, 0x14, 0));
+    io_irq();
+    assert((fake_take_reply() >> 2 & 0xff) == data[i]);
+    assert(stream_done_calls == (i + 1 == sizeof(data) ? 1u : 0u));
+  }
+  fake_push(fake_snapshot(true, false, 0x14, 0));
+  io_irq();
+  assert(read_count == reads + 2 && read_ports[reads + 1] == 0x14);
+  assert((fake_take_reply() >> 2 & 0xff) == (0xc0 | 0x14));
+  assert(z80_banked_pio_status().reads >= 5);
+  /* Length 0 stops a stream without completing it. */
+  z80_banked_pio_set_read_stream(0x14, data, sizeof(data), stream_done);
+  z80_banked_pio_set_read_stream(0x14, NULL, 0, NULL);
+  fake_push(fake_snapshot(true, false, 0x14, 0));
+  io_irq();
+  assert(read_count == reads + 3 && stream_done_calls == 1);
+  (void)fake_take_reply();
+  z80_banked_pio_disable();
+}
+
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "30") == 0) {
     system_hz = 240000000;
@@ -305,6 +346,7 @@ int main(int argc, char **argv) {
   test_poll_timeout();
   test_disable();
   test_deferred_read();
+  test_read_stream();
   puts("PASS: PIO0 clock/PIO1 engine allocation, ownership, IN/OUT service order, faults, "
-       "timeout and bus-grant rearm");
+       "timeout, read stream and bus-grant rearm");
 }

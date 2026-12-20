@@ -5,6 +5,24 @@
 #include "z80sbc/flash_disk.h"
 #include "z80sbc/flash_layout.h"
 #include "../flash_backend.h"
+#if defined(Z80_BANKED_PIO)
+#include "z80sbc/banked_pio.h"
+/* Models the PIO1 IRQ's read stream; the real engine is banked_pio_test. */
+static struct {
+  uint8_t port;
+  const uint8_t *data;
+  uint16_t left;
+  void (*done)(void);
+} stream;
+static unsigned streamed;
+void z80_banked_pio_set_read_stream(uint8_t port, const uint8_t *data,
+                                    uint16_t length, void (*done)(void)) {
+  stream.port = port;
+  stream.data = data;
+  stream.left = length;
+  stream.done = done;
+}
+#endif
 #include "../disk_device.c"
 
 enum { STATUS_PORT = 0x10, DATA_PORT = 0x14, READY = 1, BUSY = 8, ERROR = 0x80 };
@@ -51,6 +69,19 @@ bool z80_flash_backend_flush_due(void) { return flush_due; }
 bool z80_flash_backend_quiescent(void) { return !flush_due; }
 void z80_flash_backend_arm_fault(z80_flash_fault_point_t point) { (void)point; }
 
+static uint8_t port_in(uint8_t port) {
+#if defined(Z80_BANKED_PIO)
+  if (stream.left && port == stream.port) {
+    ++streamed;
+    uint8_t value = *stream.data++;
+    if (--stream.left == 0)
+      stream.done();
+    return value;
+  }
+#endif
+  return z80_flash_disk_io_read(port);
+}
+
 static void reset_fixture(void) {
   flush_due = false;
   backend_success = true;
@@ -96,9 +127,23 @@ static void test_read(void) {
   z80_flash_disk_io_write(STATUS_PORT, 1);
   assert(z80_flash_disk_status() == (READY | 2));
   for (unsigned index = 0; index < Z80_FLASH_RECORD_BYTES; ++index)
-    assert(z80_flash_disk_io_read(DATA_PORT) == (uint8_t)(3 + index));
+    assert(port_in(DATA_PORT) == (uint8_t)(3 + index));
   assert(z80_flash_disk_status() == READY);
-  assert(z80_flash_disk_io_read(DATA_PORT) == 0);
+  assert(port_in(DATA_PORT) == 0);
+#if defined(Z80_BANKED_PIO)
+  assert(streamed == Z80_FLASH_RECORD_BYTES);
+#endif
+  /* A command part way through a record ends it; no stale byte follows. */
+  z80_flash_disk_io_write(STATUS_PORT, 1);
+  for (unsigned index = 0; index < 5; ++index)
+    assert(port_in(DATA_PORT) == (uint8_t)(3 + index));
+  z80_flash_disk_io_write(STATUS_PORT, 0);
+  assert(z80_flash_disk_status() == READY && port_in(DATA_PORT) == 0);
+  z80_flash_disk_io_write(STATUS_PORT, 1);
+  assert(port_in(DATA_PORT) == 3);
+  z80_flash_disk_io_write(STATUS_PORT, 2);
+  assert(z80_flash_disk_status() == (READY | 4) && port_in(DATA_PORT) == 0);
+  z80_flash_disk_io_write(STATUS_PORT, 0);
   z80_flash_disk_io_write(0x11, 4);
   z80_flash_disk_io_write(STATUS_PORT, 1);
   assert(z80_flash_disk_status() == (READY | ERROR));
@@ -115,7 +160,7 @@ static void expect_read(uint8_t drive, uint16_t lba, uint8_t base) {
   z80_flash_disk_io_write(STATUS_PORT, 1);
   assert(z80_flash_disk_status() == (READY | 2));
   for (unsigned index = 0; index < Z80_FLASH_RECORD_BYTES; ++index)
-    assert(z80_flash_disk_io_read(DATA_PORT) ==
+    assert(port_in(DATA_PORT) ==
            (uint8_t)(base + (drive ? drive + lba : 0) + index));
   assert(z80_flash_disk_status() == READY);
 }
@@ -164,7 +209,7 @@ static void test_write_invalidates_readahead(void) {
   select_record(0, 30);
   z80_flash_disk_io_write(STATUS_PORT, 1);
   for (unsigned index = 0; index < Z80_FLASH_RECORD_BYTES; ++index)
-    (void)z80_flash_disk_io_read(DATA_PORT);
+    (void)port_in(DATA_PORT);
   z80_flash_core1_service();
   uint32_t key = record_key(0, 32);
   assert(prefetch[32 & (PREFETCH_SLOTS - 1)].key == key);

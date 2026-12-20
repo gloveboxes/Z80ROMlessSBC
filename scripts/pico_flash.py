@@ -107,21 +107,32 @@ def picotool(arguments: list[str], device: str) -> str:
     return result.stdout
 
 
+JOURNAL_SLOT_BYTES = 256
+JOURNAL_SLOT_SECTOR_BYTES = 4096
+
+
 def check_journal(device: str) -> None:
+    """Every journal slot must be erased or zeroed: no header awaits replay."""
     with tempfile.TemporaryDirectory(prefix="z80-journal-") as directory:
-        for pair in range(8):
-            address = JOURNAL_BASE + pair * 8192
-            path = Path(directory) / f"header-{pair}.bin"
-            picotool(
-                ["save", "-r", hex(address), hex(address + 256), str(path), "-t", "bin"],
-                device,
+        path = Path(directory) / "journal-slots.bin"
+        picotool(
+            [
+                "save", "-r", hex(JOURNAL_BASE),
+                hex(JOURNAL_BASE + JOURNAL_SLOT_SECTOR_BYTES), str(path), "-t", "bin",
+            ],
+            device,
+        )
+        slots = path.read_bytes()
+    if len(slots) != JOURNAL_SLOT_SECTOR_BYTES:
+        raise FlashError("Journal slot read was incomplete; inspect device state.")
+    for slot in range(JOURNAL_SLOT_SECTOR_BYTES // JOURNAL_SLOT_BYTES):
+        page = slots[slot * JOURNAL_SLOT_BYTES:(slot + 1) * JOURNAL_SLOT_BYTES]
+        if page not in (b"\xff" * JOURNAL_SLOT_BYTES, b"\x00" * JOURNAL_SLOT_BYTES):
+            raise FlashError(
+                f"Journal slot {slot} is pending; boot the firmware to recover "
+                "before writing. Do not erase the journal."
             )
-            if path.read_bytes() != b"\xff" * 256:
-                raise FlashError(
-                    f"Journal pair {pair} is not erased; recover/investigate before writing. "
-                    "Do not erase the journal."
-                )
-    print("PASS: all eight journal headers erased; no pending replay")
+    print("PASS: all sixteen journal slots erased or invalidated; no pending replay")
 
 
 def prepare_target(args: argparse.Namespace) -> str:
@@ -417,7 +428,7 @@ def main() -> int:
         target.add_argument("--power-confirmed", action="store_true", help="external +5 V maintained")
         target.add_argument("--bootsel", action="store_true", help="already in BOOTSEL, do not force")
         target.add_argument("--timeout", type=positive_seconds, default=60.0)
-    journal = commands.add_parser("journal", help="check all eight headers; device already in BOOTSEL")
+    journal = commands.add_parser("journal", help="check all sixteen journal slots; device already in BOOTSEL")
     journal.add_argument("--serial", required=True)
     args = parser.parse_args()
     try:

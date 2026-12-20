@@ -27,6 +27,13 @@ void z80_banked_pio_drain(void);
  * reply until poll/drain; it must not block. Configure before rearm; NULL
  * removes the gate. Other ports never consult it. */
 void z80_banked_pio_set_read_gate(uint8_t port, bool (*ready)(void));
+/* Core 0 only. Answers the next length INs from port with data[0..length-1]
+ * directly in the PIO1 IRQ, without read_handler, then calls done (an SRAM
+ * function) from the IRQ after the last reply. A new stream replaces the
+ * current one; length 0 stops it. data must stay unchanged until done or
+ * replacement. The stream survives disable and rearm. */
+void z80_banked_pio_set_read_stream(uint8_t port, const uint8_t *data,
+                                    uint16_t length, void (*done)(void));
 void z80_banked_pio_disable(void);
 bool z80_banked_pio_clock_start(uint32_t hz);
 void z80_banked_pio_clock_stop(void);

@@ -1662,9 +1662,12 @@ static void test_core1_lifecycle_and_pause(void) {
   workers_ready = 1;
   fake_core = 1;
   core1_service();
-  assert(disk_services == 1 && io_services == 1 && usb_services == 1);
+  assert(io_services == 1 && usb_services == 1);
 #ifdef Z80_STAGE10_NETWORK
-  assert(network_services == 1);
+  assert(disk_services == 2 && network_services == 1);
+  disk_services = 1;
+#else
+  assert(disk_services == 1);
 #endif
   flash_pause_request = 1;
   core1_service();
@@ -1674,10 +1677,13 @@ static void test_core1_lifecycle_and_pause(void) {
   assert(disk_services == 2 && io_services == 2 && usb_services == 3);
   flash_pause_request = 0;
   core1_service();
-  assert(!flash_paused && disk_services == 3 && io_services == 3);
-  assert(usb_services == 4);
+  assert(!flash_paused && io_services == 3 && usb_services == 4);
 #ifdef Z80_STAGE10_NETWORK
-  assert(network_services == 2);
+  assert(disk_services == 4 && network_services == 2);
+#else
+  assert(disk_services == 3);
+#endif
+#ifdef Z80_STAGE10_NETWORK
   assert(!oled_services && !speaker_services);
 #endif
   fake_core = 0;
