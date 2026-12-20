@@ -26,8 +26,11 @@ constexpr unsigned IP_Y = 9;       // Page 1.
 constexpr unsigned UPTIME_Y = 20;  // Pages 2-3.
 constexpr unsigned FIELD_ROWS = 7;
 constexpr unsigned GLYPH_COLUMNS = 5;
-constexpr unsigned STATUS_VALUE_X = 33;  // Room for the longest label and 16 value cells.
+constexpr unsigned STATUS_VALUE_X = 21;  // Room for the longest label and 18 value cells.
 constexpr unsigned MAX_SSID_CHARS = (WIDTH - STATUS_VALUE_X + 1) / (GLYPH_COLUMNS + 1);
+// Four two-pixel bars separated by one blank column, at the right of uptime.
+constexpr unsigned SIGNAL_X = WIDTH - 11;
+constexpr unsigned UPTIME_TEXT_COLUMNS = SIGNAL_X - 1;
 constexpr char BOOT_CAPTION[] = "Z80 | CPM | 2 x 64K";
 // 2x2 dot in the bottom-right corner: rows 30-31 of page 3, below the uptime field.
 constexpr unsigned HEARTBEAT_COLUMN = WIDTH - 2;
@@ -49,6 +52,8 @@ auto_init_mutex(ssid_mutex);
 char wifi_ssid[MAX_SSID_CHARS + 1];
 uint32_t ssid_generation;
 uint32_t seen_ssid_generation;
+uint32_t wifi_signal_bars;
+unsigned shown_signal_bars;
 uint8_t framebuffer[PAGES * WIDTH];
 uint8_t confirmed[PAGES * WIDTH];
 uint8_t valid_pages;
@@ -219,31 +224,34 @@ void centered(unsigned y, const char *caption) {
 static_assert(text_width("BOOTING") <= WIDTH && text_width(BOOT_CAPTION) <= WIDTH);
 static_assert(text_width("JOIN WI-FI") <= WIDTH && text_width(Z80_PORTAL_SSID) <= WIDTH &&
               text_width(Z80_PORTAL_IP) <= WIDTH);
-static_assert(text_width("SSID:") < STATUS_VALUE_X);
+static_assert(text_width("ID:") < STATUS_VALUE_X && text_width("IP:") < STATUS_VALUE_X &&
+              text_width("UP:") < STATUS_VALUE_X);
 static_assert(STATUS_VALUE_X + text_width("255.255.255.255") <= WIDTH);
 
 void __not_in_flash_func(invalidate_screen)() {
   memset(framebuffer, 0, sizeof(framebuffer));
   valid_pages = dirty_pages = 0;
   ip_valid = heartbeat = web_dot = false;
+  shown_signal_bars = 0;
   uptime_minute = UINT64_MAX;
   next_tick_us = 0;
   clock_started = gate_open = false;
 }
 
 // Clears the field's rows with one masked pass per page, four columns at a time.
-void __not_in_flash_func(clear_field)(unsigned y) {
+void __not_in_flash_func(clear_field)(unsigned y, unsigned columns = WIDTH) {
+  assert(columns <= WIDTH && columns % 4 == 0);
   for (unsigned p = y / 8; p <= (y + FIELD_ROWS - 1) / 8; ++p) {
     unsigned low = p * 8 > y ? 0 : y - p * 8;
     unsigned high = y + FIELD_ROWS - p * 8 < 8 ? y + FIELD_ROWS - p * 8 : 8;
     uint32_t mask = ((1u << high) - 1) & ~((1u << low) - 1);
     uint8_t *row = framebuffer + p * WIDTH;
     if (mask == 0xff) {
-      memset(row, 0, WIDTH);
+      memset(row, 0, columns);
       continue;
     }
     uint32_t keep = ~(mask * 0x01010101u);
-    for (unsigned x = 0; x < WIDTH; x += 4) {
+    for (unsigned x = 0; x < columns; x += 4) {
       uint32_t word;
       memcpy(&word, row + x, 4);
       word &= keep;
@@ -254,7 +262,25 @@ void __not_in_flash_func(clear_field)(unsigned y) {
 
 constexpr unsigned UPTIME_PAGE = UPTIME_Y / 8;
 static_assert(UPTIME_Y + FIELD_ROWS <= (UPTIME_PAGE + 2) * 8);
-static_assert(STATUS_VALUE_X + text_width("999999999d 23:59") <= WIDTH);
+static_assert(UPTIME_TEXT_COLUMNS % 4 == 0);
+static_assert(STATUS_VALUE_X + text_width("999999999d 23:59") <= UPTIME_TEXT_COLUMNS);
+
+// Right-justified ascending bars on the uptime baseline, preserving the heartbeat bits.
+void __not_in_flash_func(draw_signal_bars)(unsigned bars) {
+  constexpr unsigned mask = ((1u << FIELD_ROWS) - 1) << (UPTIME_Y % 8);
+  constexpr unsigned heights[] = {2, 4, 6, 7};
+  unsigned first_bar = 4 - bars;
+  for (unsigned bar = 0; bar < 4; ++bar) {
+    unsigned height = bar >= first_bar ? heights[bar - first_bar] : 0;
+    unsigned bits = ((1u << height) - 1) << (UPTIME_Y % 8 + FIELD_ROWS - height);
+    for (unsigned x = SIGNAL_X + 3 * bar; x < SIGNAL_X + 3 * bar + 2; ++x) {
+      uint8_t &upper = framebuffer[UPTIME_PAGE * WIDTH + x];
+      uint8_t &lower = framebuffer[(UPTIME_PAGE + 1) * WIDTH + x];
+      upper = (upper & ~mask) | bits;
+      lower = (lower & ~(mask >> 8)) | (bits >> 8);
+    }
+  }
+}
 
 // Sets or clears one 2x2 dot in rows 30-31 without touching other bits.
 void __not_in_flash_func(set_dot)(unsigned column, bool on) {
@@ -354,7 +380,7 @@ void __not_in_flash_func(render)() {
     mutex_exit(&ssid_mutex);
     clear_field(SSID_Y);
     if (ssid[0])
-      status_text(SSID_Y, "SSID:", ssid);
+      status_text(SSID_Y, "ID:", ssid);
     changed_pages |= 1u << (SSID_Y / 8);
   }
   // The lock-free counter skips the address lock and copy while it is unchanged.
@@ -377,9 +403,15 @@ void __not_in_flash_func(render)() {
   if (clock_minute != uptime_minute) {
     char uptime[32];
     format_uptime(uptime, clock_minute);
-    clear_field(UPTIME_Y);
-    status_text(UPTIME_Y, "U:", uptime);
+    clear_field(UPTIME_Y, UPTIME_TEXT_COLUMNS);
+    status_text(UPTIME_Y, "UP:", uptime);
     uptime_minute = clock_minute;
+    changed_pages |= 0x0c;
+  }
+  unsigned bars = __atomic_load_n(&wifi_signal_bars, __ATOMIC_RELAXED);
+  if (bars != shown_signal_bars) {
+    draw_signal_bars(bars);
+    shown_signal_bars = bars;
     changed_pages |= 0x0c;
   }
   bool dot = (seconds & 1u) != 0;
@@ -630,6 +662,11 @@ extern "C" void z80_oled_set_wifi_ssid(const char *ssid) {
     __atomic_fetch_add(&ssid_generation, 1, __ATOMIC_RELEASE);
   }
   mutex_exit(&ssid_mutex);
+}
+
+extern "C" void z80_oled_set_wifi_signal_bars(unsigned bars) {
+  assert(bars <= 4);
+  __atomic_store_n(&oled_display::wifi_signal_bars, bars, __ATOMIC_RELAXED);
 }
 
 extern "C" bool z80_oled_quiescent(void) {

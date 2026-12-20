@@ -10,6 +10,27 @@
   width: 100%;
 }
 
+/* Signal bars match the OLED's right-justified, ascending indicator. */
+.md-typeset .wifi-signal-bars {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 0.2em;
+  width: 2.2em;
+  height: 1.4em;
+  vertical-align: middle;
+}
+
+.md-typeset .wifi-signal-bars > span {
+  flex: 0 0 0.4em;
+  height: 0.4em;
+  background-color: currentColor;
+}
+
+.md-typeset .wifi-signal-bars > span:nth-child(2) { height: 0.8em; }
+.md-typeset .wifi-signal-bars > span:nth-child(3) { height: 1.2em; }
+.md-typeset .wifi-signal-bars > span:nth-child(4) { height: 1.4em; }
+
 /* Project directory cards: local styles, with Material light/dark colours. */
 .md-typeset .related-projects {
   display: grid;

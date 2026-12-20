@@ -149,16 +149,21 @@ periodic diagnostics into CP/M output.
 The 0.91-inch, monochrome 128x32 I2C OLED shows three status lines with a
 shared value column, plus a heartbeat:
 
-- **Wi-Fi network:** `SSID: ` followed by the connected network name, cropped
-  to fit the first line. This line is blank when disconnected.
+- **Wi-Fi network:** `ID: ` followed by up to 18 characters of the connected
+  network name. This line is blank when disconnected.
 - **IP address:** `IP: 192.168.1.10`, checked once per second through a lock-free change counter;
   the rendered bitmap is cached and redrawn only when the address changes. With
   no address it shows `IP: OFFLINE`.
-- **Uptime:** the third line starts at the left edge with `U: HH:MM`
-  for the first day (up to `U: 23:59`), then days, for example
-  `U: 4d 05:23`. The uptime is redrawn once per uptime minute; only changed
+- **Uptime:** the third line starts at the left edge with `UP: HH:MM`
+  for the first day (up to `UP: 23:59`), then days, for example
+  `UP: 4d 05:23`. The uptime is redrawn once per uptime minute; only changed
   column spans are sent. The default HTTP port needs no display label.
-  The `U:` label fits throughout the 64-bit microsecond range.
+  The `UP:` label fits throughout the 64-bit microsecond range.
+- **Wi-Fi signal:** up to four ascending bars, right-justified on the uptime row.
+  Core 1 reads RSSI on connection and every 15 seconds. The display changes
+  the bars only when the level changes: four at -50 dBm or stronger, three
+  at -60 dBm or stronger, two at -70 dBm or stronger, and one below -70 dBm.
+  The bars are blank when disconnected or if RSSI is unavailable.
 
 The boot, Wi-Fi setup and status screens use the same 5x7 font. A full IPv4
 address fits on one line with its `IP:` label.

@@ -16,24 +16,56 @@
 namespace {
 constexpr uint32_t RETRY_DELAY_MS = 5000;
 constexpr uint32_t ASSOCIATION_TIMEOUT_MS = 30000;
+constexpr uint32_t SIGNAL_INTERVAL_MS = 15000;
 enum class WifiState { uninitialized, associating, online, association_backoff };
 WifiState wifi_state = WifiState::uninitialized;
 absolute_time_t retry_deadline = nil_time;
 absolute_time_t association_deadline = nil_time;
 absolute_time_t address_deadline = nil_time;
+absolute_time_t signal_deadline = nil_time;
 bool time_client_started;
 z80_network_config_t active_config = {};
 uint32_t network_generation;
 char active_hostname[32];
 // Binary IPv4 behind the published address text; 0 means none is published.
 uint32_t published_ipv4;
+unsigned published_signal_bars;
+
+void publish_signal_bars(unsigned bars) {
+  if (bars != published_signal_bars) {
+    published_signal_bars = bars;
+    z80_oled_set_wifi_signal_bars(bars);
+  }
+}
 
 void clear_address() {
   ++network_generation;
   z80_oled_set_wifi_ssid("");
+  publish_signal_bars(0);
   z80_io_ports_set_network_address("");
   published_ipv4 = 0;
   address_deadline = nil_time;
+  signal_deadline = nil_time;
+}
+
+void refresh_signal_strength() {
+  if (!time_reached(signal_deadline))
+    return;
+  signal_deadline = make_timeout_time_ms(SIGNAL_INTERVAL_MS);
+  int32_t rssi = 0;
+  if (cyw43_wifi_get_rssi(&cyw43_state, &rssi) != PICO_OK || rssi >= 0) {
+    publish_signal_bars(0);
+    return;
+  }
+  // RSSI in dBm, with four approximate signal strength levels.
+  unsigned bars = 1;
+  if (rssi >= -50)
+    bars = 4;
+  else if (rssi >= -60)
+    bars = 3;
+  else if (rssi >= -70)
+    bars = 2;
+  publish_signal_bars(bars);
 }
 
 void start_association() {
@@ -169,5 +201,6 @@ extern "C" bool z80_network_poll(bool allow_portal) {
     return false;
   }
   refresh_network_address();
+  refresh_signal_strength();
   return true;
 }

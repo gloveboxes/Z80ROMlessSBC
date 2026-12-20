@@ -338,6 +338,8 @@ static void reset() {
   oled_display::portal_screen = false;
   z80_oled_set_portal_active(false);
   z80_oled_set_wifi_ssid("");
+  z80_oled_set_wifi_signal_bars(0);
+  oled_display::shown_signal_bars = 0;
   memset(oled_display::framebuffer, 0, sizeof(oled_display::framebuffer));
   memset(oled_display::confirmed, 0, sizeof(oled_display::confirmed));
   oled_display::valid_pages = oled_display::dirty_pages = 0;
@@ -421,18 +423,18 @@ static void test_status_ssid() {
   now = 1'000'000;
   settle();
   uint8_t expected[512] = {};
-  reference_text(expected, 0, 0, "SSID:");
-  reference_text(expected, 33, 0, "MyHome_Network-1");
+  reference_text(expected, 0, 0, "ID:");
+  reference_text(expected, 21, 0, "MyHome_Network-123");
   reference_text(expected, 0, 9, "IP:");
-  reference_text(expected, 33, 9, "192.168.1.123");
+  reference_text(expected, 21, 9, "192.168.1.123");
   assert(memcmp(oled_display::confirmed, expected, 2 * 128) == 0);
 
   z80_oled_set_wifi_ssid("Cafe & Co");
   now = 2'000'000;
   settle();
   memset(expected, 0, 128);
-  reference_text(expected, 0, 0, "SSID:");
-  reference_text(expected, 33, 0, "Cafe & Co");
+  reference_text(expected, 0, 0, "ID:");
+  reference_text(expected, 21, 0, "Cafe & Co");
   assert(memcmp(oled_display::confirmed, expected, 2 * 128) == 0);
 
   z80_oled_set_wifi_ssid("");
@@ -440,6 +442,62 @@ static void test_status_ssid() {
   settle();
   assert(!page_has_pixels(0));
   assert(memcmp(oled_display::confirmed + 128, expected + 128, 128) == 0);
+}
+
+static void assert_signal_bars(unsigned bars) {
+  constexpr unsigned heights[] = {2, 4, 6, 7};
+  unsigned left = 129 - 3 * bars;
+  for (unsigned y = 20; y < 27; ++y) {
+    for (unsigned x = 117; x < 128; ++x) {
+      bool lit = x >= left && (x - left) % 3 < 2 && y >= 27 - heights[(x - left) / 3];
+      assert(bool(oled_display::confirmed[y / 8 * 128 + x] & (1u << (y % 8))) == lit);
+    }
+  }
+}
+
+static void test_signal_bars() {
+  reset(); settle();
+  assert_signal_bars(0);
+  z80_oled_set_wifi_signal_bars(4);
+  now = 2'000'000; settle();
+  assert_signal_bars(4);
+
+  auto writes = machine.transactions.size();
+  z80_oled_set_wifi_signal_bars(4);
+  now = 4'000'000; settle();
+  assert(machine.transactions.size() == writes);
+  for (unsigned bars : {3u, 2u, 1u}) {
+    z80_oled_set_wifi_signal_bars(bars);
+    now += 2'000'000; settle();
+    assert_signal_bars(bars);
+  }
+
+  z80_oled_set_wifi_signal_bars(4);
+  now = 61'000'000; settle();
+  assert_signal_bars(4);  // Concurrent minute redraw and heartbeat.
+  assert((oled_display::confirmed[3 * 128 + 127] & 0xc0) == 0xc0);
+  now = 120'000'000; settle();
+  assert_signal_bars(4);  // Another uptime redraw leaves the bars intact.
+
+  z80_oled_set_portal_active(true);
+  settle();
+  z80_oled_set_portal_active(false);
+  settle();
+  assert_signal_bars(4);  // Returning to status restores the cached level.
+
+  service_once(false);
+  now = UINT64_MAX - 2'000'000; settle();
+  assert_signal_bars(4);
+  uint8_t expected[512] = {};
+  reference_text(expected, 0, 20, "UP:");
+  reference_text(expected, 21, 20, "213503982d 08:01");
+  assert(memcmp(expected + 256, oled_display::confirmed + 256, 117) == 0);
+  for (unsigned x = 0; x < 117; ++x)
+    assert((oled_display::confirmed[384 + x] & 0x3f) == expected[384 + x]);
+
+  z80_oled_set_wifi_signal_bars(0);
+  now += 1'000'000; settle();
+  assert_signal_bars(0);
 }
 
 static void test_portal_screen() {
@@ -649,7 +707,7 @@ static void test_minute_uptime_and_cached_ip() {
   assert(strcmp(oled_display::cached_ip, "255.255.255.255") == 0);
   uint8_t expected[512] = {};
   reference_text(expected, 0, 9, "IP:");
-  reference_text(expected, 33, 9, "255.255.255.255");
+  reference_text(expected, 21, 9, "255.255.255.255");
   assert(memcmp(expected, oled_display::confirmed, 2 * 128) == 0);
   // The uptime line keeps its label.
   assert(oled_display::confirmed[2 * 128] != 0 || oled_display::confirmed[3 * 128] != 0);
@@ -705,8 +763,8 @@ static void test_heartbeat_bits() {
 // Compare the entire row so stale text outside the uptime is also detected.
 static void assert_uptime_line(const char *expected) {
   uint8_t pixels[512] = {};
-  reference_text(pixels, 0, 20, "U:");
-  reference_text(pixels, 33, 20, expected);
+  reference_text(pixels, 0, 20, "UP:");
+  reference_text(pixels, 21, 20, expected);
   assert(memcmp(pixels + 256, oled_display::confirmed + 256, 128) == 0);
   for (unsigned x = 0; x < 128; ++x)
     assert((oled_display::confirmed[384 + x] & 0x3f) == pixels[384 + x]);
@@ -727,8 +785,8 @@ static void reference_text(uint8_t *pixels, unsigned x, unsigned y, const char *
 }
 
 static void test_text_matches_reference() {
-  const char *samples[] = {"0123456789", "EFILNOPRUd", "U: 12:34", "IP: 255.255.255.255",
-                           "OFFLINE", "ERROR", "U: 999999999d 23:59"};
+  const char *samples[] = {"0123456789", "EFILNOPRUd", "UP: 12:34", "IP: 255.255.255.255",
+                           "OFFLINE", "ERROR", "UP: 999999999d 23:59"};
   for (unsigned y : {0u, 2u, 3u, 6u, 8u, 20u, 25u})
     for (unsigned x : {0u, 1u, 5u})
       for (const char *sample : samples) {
@@ -1038,6 +1096,7 @@ int main() {
   test_booting_screen();
   test_portal_screen();
   test_status_ssid();
+  test_signal_bars();
   test_startup();
   test_minute_uptime_and_cached_ip();
   test_idle_fast_path();

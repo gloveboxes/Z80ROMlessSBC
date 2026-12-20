@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 #include "../onboard_led.c"
 #include "../../stage10_websocket_terminal/network_runtime.cpp"
@@ -44,6 +45,9 @@ static int fake_link = CYW43_LINK_UP;
 static int power_mode_result = PICO_OK;
 static int power_mode_setting = -1;
 static unsigned power_mode_calls;
+static int32_t fake_rssi = -55;
+static int rssi_result = PICO_OK;
+static unsigned rssi_reads;
 static bool send_ok = true;
 static bool close_ok = true;
 static unsigned sends;
@@ -62,8 +66,14 @@ static bool config_available = true;
 static bool portal_active;
 static bool portal_allowed;
 static std::string oled_ssid;
+static unsigned oled_signal_bars;
+static unsigned signal_publishes;
 void z80_oled_set_wifi_ssid(const char *ssid) {
   oled_ssid = ssid;
+}
+void z80_oled_set_wifi_signal_bars(unsigned bars) {
+  oled_signal_bars = bars;
+  ++signal_publishes;
 }
 bool z80_network_portal_service(bool allowed) {
   portal_allowed = allowed;
@@ -144,6 +154,12 @@ int cyw43_wifi_pm(cyw43_t *, int mode) {
   power_mode_setting = mode;
   ++power_mode_calls;
   return power_mode_result;
+}
+int cyw43_wifi_get_rssi(cyw43_t *state, int32_t *rssi) {
+  assert(state == &cyw43_state && fake_link == CYW43_LINK_UP);
+  ++rssi_reads;
+  *rssi = fake_rssi;
+  return rssi_result;
 }
 int cyw43_wifi_leave(cyw43_t *, int) { return PICO_OK; }
 absolute_time_t make_timeout_time_ms(uint32_t delay) { return now + delay * 1000ull; }
@@ -280,6 +296,34 @@ static bool poll_network(bool allow_portal = false) {
   z80_web_terminal_poll(online, z80_network_generation());
   assert_output_usage();
   return online;
+}
+
+static void test_signal_strength() {
+  assert(rssi_reads == 1 && oled_signal_bars == 3 && signal_publishes == 1);
+  fake_rssi = -59;  // Same displayed level, even though raw RSSI changed.
+  advance(14999);
+  assert(poll_network() && rssi_reads == 1 && signal_publishes == 1);
+  advance(1);
+  assert(poll_network() && rssi_reads == 2 && signal_publishes == 1);
+
+  for (auto sample : {std::pair<int32_t, unsigned>{-50, 4}, {-70, 2}, {-71, 1}, {-60, 3}}) {
+    fake_rssi = sample.first;
+    unsigned reads = rssi_reads, publishes = signal_publishes;
+    advance(15000);
+    assert(poll_network() && rssi_reads == reads + 1 && signal_publishes == publishes + 1);
+    assert(oled_signal_bars == sample.second);
+  }
+  rssi_result = -1;
+  advance(15000);
+  assert(poll_network() && oled_signal_bars == 0);
+  unsigned publishes = signal_publishes;
+  rssi_result = PICO_OK;
+  fake_rssi = 0;
+  advance(15000);
+  assert(poll_network() && oled_signal_bars == 0 && signal_publishes == publishes);
+  fake_rssi = -55;
+  advance(15000);
+  assert(poll_network() && oled_signal_bars == 3 && signal_publishes == publishes + 1);
 }
 
 static void poll_terminal() {
@@ -911,7 +955,7 @@ int main() {
 #ifdef TEST_NO_WIFI
   config_available = false;
   assert(!poll_network());
-  assert(physical_led && init_calls == 2 && polls == 1);
+  assert(physical_led && init_calls == 2 && polls == 1 && rssi_reads == 0);
   puts("PASS: LED control without Wi-Fi credentials");
   return 0;
 #endif
@@ -934,6 +978,7 @@ int main() {
   assert(power_mode_calls == 2 &&
          power_mode_setting == CYW43_NO_POWERSAVE_MODE);
   assert(time_client_starts == 1 && std::string(service_address) == "192.0.2.1");
+  test_signal_strength();
   // An unchanged binary address is neither re-formatted nor re-published.
   unsigned formats = address_formats, publishes = address_publishes;
   for (unsigned i = 0; i < 3; ++i) {
@@ -977,11 +1022,14 @@ int main() {
   test_handover();
   fake_link = CYW43_LINK_DOWN;
   assert(!poll_network() && !connected && service_address[0] == '\0');
-  assert(oled_ssid.empty());
+  assert(oled_ssid.empty() && oled_signal_bars == 0);
+  unsigned offline_reads = rssi_reads;
   advance(RETRY_DELAY_MS);
   assert(!poll_network());
+  assert(rssi_reads == offline_reads);
   fake_link = CYW43_LINK_UP;
   assert(poll_network() && time_client_starts == 1);
+  assert(rssi_reads == offline_reads + 1 && oled_signal_bars == 3);
   assert(oled_ssid == test_config.ssid);
   uint32_t before_fs_change = z80_network_generation();
   strcpy(test_config.fs_server, "192.0.2.99");
