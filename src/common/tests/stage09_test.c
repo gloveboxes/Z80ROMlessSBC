@@ -1039,6 +1039,8 @@ static void test_ansi_terminal_input(void) {
   } mappings[] = {
     {"\x1b[A", 0x05}, {"\x1b[B", 0x18},
     {"\x1b[C", 0x04}, {"\x1b[D", 0x13},
+    {"\x1bOA", 0x05}, {"\x1bOB", 0x18},
+    {"\x1bOC", 0x04}, {"\x1bOD", 0x13},
     {"\x1b[2~", 0x0f}, {"\x1b[3~", 0x07},
     {"\x1b[5~", 0x12}, {"\x1b[6~", 0x16},
     {"\x7f", 0x08}, {"\x08", 0x08},
@@ -1091,7 +1093,15 @@ static void test_ansi_terminal_input(void) {
   assert(input_index == input_length);
   assert(virtual_read(0, NULL) == 0x05);
   assert(!(virtual_read(1, NULL) & 1u));
-  usb_input("\x1b[Z\x1b[2!Q");
+
+  usb_input("\x1b");
+  usb_input("O");
+  assert(!(virtual_read(1, NULL) & 1u));
+  usb_input("B");
+  assert(virtual_read(0, NULL) == 0x18);
+  assert(!(virtual_read(1, NULL) & 1u));
+
+  usb_input("\x1b[Z\x1b[2!\x1bOPQ");
   assert(virtual_read(0, NULL) == 'Q');
   assert(!(virtual_read(1, NULL) & 1u));
 

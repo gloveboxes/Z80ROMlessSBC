@@ -358,16 +358,15 @@ are terminal input, not diagnostic commands.
 
 ### ANSI keyboard mapping
 
-Phase 9 ports the ESP32 Altair `ansi_input` mapper into the USB receive path.
 Picocom forwards the host terminal's ANSI input sequences; the firmware
 converts these to the CP/M application's WordStar-style control keys:
 
 | Host key | ANSI input | CP/M byte |
 | --- | --- | --- |
-| Up | `ESC [ A` | Ctrl+E (`05h`) |
-| Down | `ESC [ B` | Ctrl+X (`18h`) |
-| Right | `ESC [ C` | Ctrl+D (`04h`) |
-| Left | `ESC [ D` | Ctrl+S (`13h`) |
+| Up | `ESC [ A` or `ESC O A` | Ctrl+E (`05h`) |
+| Down | `ESC [ B` or `ESC O B` | Ctrl+X (`18h`) |
+| Right | `ESC [ C` or `ESC O C` | Ctrl+D (`04h`) |
+| Left | `ESC [ D` or `ESC O D` | Ctrl+S (`13h`) |
 | Insert | `ESC [ 2 ~` | Ctrl+O (`0Fh`) |
 | Delete | `ESC [ 3 ~` | Ctrl+G (`07h`) |
 | Page Up | `ESC [ 5 ~` | Ctrl+R (`12h`) |
@@ -375,13 +374,10 @@ converts these to the CP/M application's WordStar-style control keys:
 | Backspace (`7Fh` or `08h`) | Single byte | Ctrl+H (`08h`) |
 
 A standalone Escape is delivered once after a 30 ms grace period, even when
-no further serial bytes arrive. Sequences may span USB reads. Ordinary text
-and other nonzero control bytes pass through; CRLF still becomes one carriage
-return. As in the Altair mapper, NUL means no input, unsupported `ESC [` keys
-are consumed, and Escape followed by a non-`[` byte forwards that byte.
-This is not a general ANSI keyboard decoder: Home/End, function keys,
-modified arrows and application-cursor (`ESC O`) sequences are not mapped.
-Use normal cursor-key mode in the host terminal.
+no further serial bytes arrive. Sequences may span USB reads. Normal and
+application cursor modes produce the same CP/M arrow keys. Home/End, function
+keys and modified arrows are not mapped. Ordinary text and other nonzero
+control bytes pass through; CRLF becomes one carriage return.
 
 Ctrl+] supervisor commands are intercepted before mapping. Starting a
 supervisor command, stopping the CPU or changing the USB connection resets

@@ -6,6 +6,7 @@ enum {
   KEY_STATE_NORMAL,
   KEY_STATE_ESC,
   KEY_STATE_ESC_BRACKET,
+  KEY_STATE_ESC_SS3,
   KEY_STATE_ESC_BRACKET_NUM,
 };
 
@@ -41,29 +42,27 @@ uint8_t ansi_input_process(uint8_t ch, uint32_t now_ms) {
         }
         return 0;
       }
-      if (ch == '[') {
-        key_state = KEY_STATE_ESC_BRACKET;
+      if (ch == '[' || ch == 'O') {
+        key_state = ch == '[' ? KEY_STATE_ESC_BRACKET : KEY_STATE_ESC_SS3;
         return 0;
       }
       key_state = KEY_STATE_NORMAL;
       return ch;
 
     case KEY_STATE_ESC_BRACKET:
+    case KEY_STATE_ESC_SS3: {
+      static const uint8_t cursor_keys[] = {
+        CTRL_KEY('E'), CTRL_KEY('X'), CTRL_KEY('D'), CTRL_KEY('S'),
+      };
       if (ch == 0)
         return 0;
+      bool csi = key_state == KEY_STATE_ESC_BRACKET;
+      key_state = KEY_STATE_NORMAL;
+      if (ch >= 'A' && ch <= 'D')
+        return cursor_keys[ch - 'A'];
+      if (!csi)
+        return 0;
       switch (ch) {
-        case 'A':
-          key_state = KEY_STATE_NORMAL;
-          return CTRL_KEY('E');
-        case 'B':
-          key_state = KEY_STATE_NORMAL;
-          return CTRL_KEY('X');
-        case 'C':
-          key_state = KEY_STATE_NORMAL;
-          return CTRL_KEY('D');
-        case 'D':
-          key_state = KEY_STATE_NORMAL;
-          return CTRL_KEY('S');
         case '2':
           pending_key = CTRL_KEY('O');
           key_state = KEY_STATE_ESC_BRACKET_NUM;
@@ -81,9 +80,9 @@ uint8_t ansi_input_process(uint8_t ch, uint32_t now_ms) {
           key_state = KEY_STATE_ESC_BRACKET_NUM;
           return 0;
         default:
-          key_state = KEY_STATE_NORMAL;
           return 0;
       }
+    }
 
     case KEY_STATE_ESC_BRACKET_NUM:
       if (ch == 0)
