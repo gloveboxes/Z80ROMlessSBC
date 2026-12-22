@@ -126,7 +126,6 @@ void __not_in_flash_func(z80_banked_pio_clock_resume)(void) {
 static uint32_t run_clock_hz(uint32_t system_hz) {
   switch (system_hz) {
     case 120000000u: return 20000000u;
-    case 156000000u: return 26000000u;
     case 240000000u: return 30000000u;
     default: return 0;
   }

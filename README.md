@@ -54,9 +54,9 @@ breadboard construction, Z80-assisted loading, firmware architecture, CP/M stora
 DHO814/DSLogic Plus measurements, and the complete phase-by-phase bring-up
 procedure.
 
-The project has two hardware designs: the three-BB830 breadboard prototype
-and a **108.8 x 60 mm partial-SMT PCB** for JLCPCB assembly. Phases 0-10
-describe the breadboard build; the PCB has its own inventory, assembly
+The project has two hardware designs: the three-BB830 breadboard running
+stably at 20 MHz and a **108.8 x 60 mm partial-SMT PCB** for JLCPCB assembly,
+running stably at an overclocked 30 MHz. Phases 0-10 describe the breadboard build; the PCB has its own inventory, assembly
 instructions and qualification requirements. Both use fixed OR-gate logic and
 Z80-executed RAM loading, with no PLD programmer or address expander.
 

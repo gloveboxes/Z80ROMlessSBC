@@ -125,7 +125,7 @@ static void test_run_clock(void) {
   begin(IO_SERVICE_UTILITY, request, sizeof(request));
   assert(finish() == IO_SERVICE_ERROR && response[0] == IO_SERVICE_UNAVAILABLE);
   const struct { uint32_t hz; const char *text; } rates[] = {
-    {20000000, "20"}, {26000000, "26"}, {30000000, "30"},
+    {20000000, "20"}, {30000000, "30"},
   };
   for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
     run_hz = rates[i].hz;

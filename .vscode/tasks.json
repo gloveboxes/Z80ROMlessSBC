@@ -35,12 +35,12 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "01 - Build and flash Pico - Phase 10 26 MHz firmware (SMT)",
-			"detail": "SMT 26 MHz configuration. Builds the 26 MHz Z80 / 156 MHz Pico firmware with Docker-provided Z80 tools on macOS, Linux or Windows; force flashes firmware only, preserving CP/M boot, disks and ENV.",
+			"label": "01 - Build and flash Pico - Phase 10 30 MHz firmware (SMT)",
+			"detail": "Stable SMT 30 MHz overclock. Builds the 30 MHz Z80 / 240 MHz Pico firmware with Docker-provided Z80 tools on macOS, Linux or Windows; force flashes firmware only, preserving CP/M boot, disks and ENV.",
 			"type": "shell",
-			"command": "if [ \"${input:picoFlashSafety}\" != \"Proceed\" ]; then printf '%s\\n' 'Flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_26mhz && python scripts/pico_flash.py firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_26mhz.uf2 --power-confirmed --force",
+			"command": "if [ \"${input:picoFlashSafety}\" != \"Proceed\" ]; then printf '%s\\n' 'Flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_30mhz && python scripts/pico_flash.py firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_30mhz.uf2 --power-confirmed --force",
 			"windows": {
-				"command": "if ('${input:picoFlashSafety}' -ne 'Proceed') { Write-Output 'Flash cancelled; Pico was not touched.'; exit 1 }; & .\\.venv-flash\\Scripts\\python.exe -c \"import sys, serial; print('Using', sys.executable)\"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & .\\.venv-flash\\Scripts\\python.exe scripts\\pico_build.py --build-dir build --target z80_stage10_websocket_terminal_26mhz; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & .\\.venv-flash\\Scripts\\python.exe scripts\\pico_flash.py firmware build\\src\\stage10_websocket_terminal\\z80_stage10_websocket_terminal_26mhz.uf2 --power-confirmed --force"
+				"command": "if ('${input:picoFlashSafety}' -ne 'Proceed') { Write-Output 'Flash cancelled; Pico was not touched.'; exit 1 }; & .\\.venv-flash\\Scripts\\python.exe -c \"import sys, serial; print('Using', sys.executable)\"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & .\\.venv-flash\\Scripts\\python.exe scripts\\pico_build.py --build-dir build --target z80_stage10_websocket_terminal_30mhz; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & .\\.venv-flash\\Scripts\\python.exe scripts\\pico_flash.py firmware build\\src\\stage10_websocket_terminal\\z80_stage10_websocket_terminal_30mhz.uf2 --power-confirmed --force"
 			},
 			"dependsOn": "Setup Pico flash environment",
 			"options": {
@@ -58,10 +58,10 @@
 			]
 		},
 		{
-			"label": "02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (SMT)",
-			"detail": "SMT 26 MHz configuration. Provision the 512 KiB disk layout: replace ALL flash including firmware, CP/M boot package, A-D and ENV. No backups; save existing disks/settings before running.",
+			"label": "02 - Build and flash Pico - Phase 10 30 MHz firmware and disks (SMT)",
+			"detail": "Stable SMT 30 MHz overclock. Provision the 512 KiB disk layout: replace ALL flash including firmware, CP/M boot package, A-D and ENV. No backups; save existing disks/settings before running.",
 			"type": "shell",
-			"command": "if [ \"${input:picoProvisionSafety}\" != \"Replace all flash\" ]; then printf '%s\\n' 'Provisioning cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_26mhz && python scripts/z80_docker.py images --output-dir build/cpm-layout-upgrade-26mhz --firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_26mhz.bin && picotool info --ser \"${input:picoUsbSerial}\" -F && picotool load --ser \"${input:picoUsbSerial}\" -v build/cpm-layout-upgrade-26mhz/z80romless-flash.bin -t bin -o 0x10000000 && picotool reboot --ser \"${input:picoUsbSerial}\"",
+			"command": "if [ \"${input:picoProvisionSafety}\" != \"Replace all flash\" ]; then printf '%s\\n' 'Provisioning cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_30mhz && python scripts/z80_docker.py images --output-dir build/cpm-layout-upgrade-30mhz --firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_30mhz.bin && picotool info --ser \"${input:picoUsbSerial}\" -F && picotool load --ser \"${input:picoUsbSerial}\" -v build/cpm-layout-upgrade-30mhz/z80romless-flash.bin -t bin -o 0x10000000 && picotool reboot --ser \"${input:picoUsbSerial}\"",
 			"dependsOn": "Setup Pico flash environment",
 			"options": {
 				"cwd": "${workspaceFolder}"
@@ -115,29 +115,6 @@
 				"clear": true
 			},
 			"problemMatcher": []
-		},
-		{
-			"label": "05 - Build and flash Pico - Phase 10 30 MHz firmware (SMT)",
-			"detail": "Experimental SMT overclock. Builds the 30 MHz Z80 / 240 MHz Pico firmware with Docker-provided Z80 tools on macOS, Linux or Windows; force flashes firmware only, preserving CP/M boot, disks and ENV.",
-			"type": "shell",
-			"command": "if [ \"${input:picoFlashSafety}\" != \"Proceed\" ]; then printf '%s\\n' 'Flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_30mhz && python scripts/pico_flash.py firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_30mhz.uf2 --power-confirmed --force",
-			"windows": {
-				"command": "if ('${input:picoFlashSafety}' -ne 'Proceed') { Write-Output 'Flash cancelled; Pico was not touched.'; exit 1 }; & .\\.venv-flash\\Scripts\\python.exe -c \"import sys, serial; print('Using', sys.executable)\"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & .\\.venv-flash\\Scripts\\python.exe scripts\\pico_build.py --build-dir build --target z80_stage10_websocket_terminal_30mhz; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & .\\.venv-flash\\Scripts\\python.exe scripts\\pico_flash.py firmware build\\src\\stage10_websocket_terminal\\z80_stage10_websocket_terminal_30mhz.uf2 --power-confirmed --force"
-			},
-			"dependsOn": "Setup Pico flash environment",
-			"options": {
-				"cwd": "${workspaceFolder}"
-			},
-			"presentation": {
-				"reveal": "always",
-				"focus": true,
-				"panel": "dedicated",
-				"showReuseMessage": false,
-				"clear": true
-			},
-			"problemMatcher": [
-				"$gcc"
-			]
 		},
 		{
 			"label": "07 - Build and flash Pico - CP/M application disks",

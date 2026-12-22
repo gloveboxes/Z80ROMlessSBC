@@ -29,9 +29,9 @@ hardware. To build the hardware, choose one of two designs:
 - **Breadboard:** check the [parts inventory](hardware/inventory.md), then
   follow the [implementation plan](implementation/index.md) in order.
 
-Follow the [manual toolchain setup](manual-toolchain.md) and the
+<!-- Follow the [manual toolchain setup](manual-toolchain.md) and the
 [firmware build and flashing guide](system/firmware-build.md) to build and load
-the firmware. Use the [glossary](reference/glossary.md) for unfamiliar terms.
+the firmware. Use the [glossary](reference/glossary.md) for unfamiliar terms. -->
 
 ## How does it boot without ROM?
 
@@ -39,8 +39,8 @@ The Pico feeds the Z80 instructions that make it write and verify its own
 boot image in SRAM. After verification, the Z80 is reset and starts executing
 that image from RAM. The Pico never drives the memory address bus or writes
 SRAM directly. Keeping the Pico out of the memory path avoids added bus
-loading and contention, which is one reason the 20 MHz-rated Z80 can operate
-successfully at 26 MHz on the PCB.
+loading and contention, helping the 20 MHz-rated Z80 achieve stable overclocked
+operation at 30 MHz on the PCB.
 
 See the [loader sequence](hardware/address-interface.md#loader-sequence) for
 the protocol and timing, and [Phase 6](implementation/phase-6-sram.md) for
@@ -71,15 +71,15 @@ Z80-Nexus has been manufactured as a PCB and built on breadboards.
 ### JLCPCB-manufactured SMT PCB
 
 The [SMT PCB design](pcb/smt.md) has been manufactured by JLCPCB and is
-clocked at 26 MHz.
+stable at an overclocked Z80 frequency of 30 MHz.
 
 [![Z80 ROMless SBC PCB manufactured by JLCPCB](images/z80-nexus-pcb.jpeg)](images/z80-nexus-pcb.jpeg)
 
 ### Working and tested breadboard implementation
 
-The breadboard implementation shown below has been built and tested, running
-the Z80 at 20 MHz with CP/M executing from SRAM. It brings together the Z80,
-Pico 2 W, SRAM, and interface logic across three BB830 breadboards.
+The breadboard implementation shown below runs stably at 20 MHz with
+CP/M executing from SRAM. It brings together the Z80, Pico 2 W, SRAM, and
+interface logic across three BB830 breadboards.
 
 [![Working and tested Z80 ROMless SBC breadboard implementation](images/breadboard-z80.jpeg)](images/breadboard-z80.jpeg)
 

@@ -40,7 +40,7 @@ Use [disk flashing](../flash-cpm-disks/SKILL.md) for disk-only replacements,
    changes. Check image geometry and regenerate artifacts for CP/M changes.
    Follow the mkdocs-docs skill for site changes.
 6. Report observed results separately from theory and untested behavior.
-   Neither a CPU part rating nor a host test qualifies the board at 20 MHz.
+   Neither a CPU part rating nor a host test qualifies the board at its run-clock frequency.
 
 Never bypass voltage translation, hardware ownership or safe power sequencing.
 Flashing requires authorization and saved work; use the maintained tools and

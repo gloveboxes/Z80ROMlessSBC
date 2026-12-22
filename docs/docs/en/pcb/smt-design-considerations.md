@@ -26,7 +26,7 @@ controls. Do not connect Pico GPIOs directly to the 5V buses.
 
 Minimum output hold after an address change is 3 ns. A fast access
 specification is not proof of read/write turnaround, CPU setup/hold margin or
-20 MHz operation.
+30 MHz operation.
 
 U1/U2/U3/U4/U9 use +5V. U7/U10 use Pico-derived +3V3, with 5.5 V-tolerant
 inputs facing the Z80 bus and 3.3 V outputs facing the Pico. U9 DIR is HIGH
@@ -154,7 +154,7 @@ cold boot, memory loops, disk writes and Wi-Fi traffic. Use the
 [supply-integrity limits](../hardware/oscilloscope.md#four-channel-connections-and-expected-results) of
 4.75–5.25 V and at most 250 mV droop.
 
-Start at **1 MHz**, then qualify higher rates separately for this PCB.
+Start at **1 MHz**, then qualify the PCB's **30 MHz** run clock.
 Check the actual address-valid, CE#/OE#/WE#, read-sampling and write-end
 edges against the ISSI SRAM and CPU specifications, buffer/gate delays
 and receive-pin waveforms.

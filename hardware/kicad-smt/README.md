@@ -188,5 +188,5 @@ PCBA:
 - Confirm JLCPCB quotes J1's shell legs as part of the SMT assembly.
 - Dry-fit the purchased OLED header. It must accept the module's square pins
   and fit the 1.0 mm holes.
-- Physical bring-up starts at 1 MHz. Fabrication acceptance is not 20 MHz
+- Physical bring-up starts at 1 MHz. Fabrication acceptance is not 30 MHz
   timing qualification.

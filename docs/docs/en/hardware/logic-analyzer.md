@@ -36,14 +36,15 @@ The official DSLogic Plus data sheet specifies:
 | 100 MHz sample interval | 10 ns; sampling and threshold uncertainty limit edge timing |
 
 Use **16-channel, 100 MHz Buffer Mode** for the complete address bus. At the
-board’s 20 MHz clock this gives only **five samples per period**, below the
+breadboard's 20 MHz clock this gives **five samples per period** and at the
+PCB's 30 MHz clock about **3.3 samples per period**, below the
 10× sampling recommendation for phase-sensitive measurements. It is useful
 for bus values and coarse ordering, but cannot prove tight setup/hold margins.
 Use fewer channels at a higher sample rate or the [scope](oscilloscope.md)
 for detailed timing.
 
 Sixteen-channel Stream Mode runs at 20 MHz: only one sample per 20 MHz clock
-period. Reserve it for slow state/fault searches, not 20 MHz timing evidence.
+period. Reserve it for slow state/fault searches.
 
 ## Safety and connection preparation
 

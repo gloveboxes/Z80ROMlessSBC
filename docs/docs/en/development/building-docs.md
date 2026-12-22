@@ -44,7 +44,7 @@ sources are available; a missing include is a build error.
 
 The current PCB pages in `docs/docs/en/pcb/` are included in navigation and
 search. They describe the compact four-layer assisted-loader board, OLED
-mounting, resistor arrays, corner M2.5 standoffs and its 20 MHz target.
+mounting, resistor arrays, corner M2.5 standoffs and its 30 MHz run clock.
 Regenerate KiCad artifacts with the separate full KiCad pipeline before
 updating route measurements or the board preview; MkDocs never routes a PCB.
 

@@ -18,7 +18,7 @@ enum {
 #endif
 };
 
-// PIO builds accept 20, 26 or 30 MHz; PWM builds select the fastest stable 50%
+// PIO builds accept 20 or 30 MHz; PWM builds select the fastest stable 50%
 // rate not exceeding hz.
 bool z80_clock_set_hz(uint32_t hz);
 uint32_t z80_clock_get_hz(void);

@@ -11,7 +11,7 @@ The assembly BOM includes **69 JLC-assembled parts**.
 
 The schematic and routed board pass the maintained connectivity,
 ERC/DRC and generation checks. **This is not hardware qualification.**
-Start assembled-board bring-up at **1 MHz** and qualify the 20 MHz target
+Start assembled-board bring-up at **1 MHz** and qualify the 30 MHz run clock
 separately.
 
 ## Editable sources and drawings

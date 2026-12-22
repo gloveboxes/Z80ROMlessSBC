@@ -88,7 +88,7 @@ set_source_files_properties(
   PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 include(../stage09_flash_storage/disk_diagnostic_build.cmake)
 foreach(stage10_target IN ITEMS
-    z80_stage10_websocket_terminal z80_stage10_websocket_terminal_26mhz
+    z80_stage10_websocket_terminal
     z80_stage10_websocket_terminal_30mhz)
   add_z80_stage(${stage10_target} ../stage09_flash_storage/main.c
     z80_io_services z80_flash_disk_pio z80_terminal pico_multicore)
@@ -108,8 +108,6 @@ foreach(stage10_target IN ITEMS
     PICO_STDIO_USB_CONNECT_WAIT_TIMEOUT_MS=0
     PICO_STDIO_USB_STDOUT_TIMEOUT_US=1000)
 endforeach()
-target_compile_definitions(z80_stage10_websocket_terminal_26mhz PRIVATE
-  Z80_STAGE10_26MHZ=1)
 target_compile_definitions(z80_stage10_websocket_terminal_30mhz PRIVATE
   Z80_STAGE10_30MHZ=1 CYW43_PIO_CLOCK_DIV_INT=4 PICO_EMBED_XIP_SETUP=1)
 

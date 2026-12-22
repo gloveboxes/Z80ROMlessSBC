@@ -98,7 +98,7 @@ Flash erase endurance is finite.
 
 ## Performance and qualification { #64-system-performance-envelope-constraints }
 
-Phase 10 offers [20 MHz breadboard, 26 MHz SMT and experimental 30 MHz SMT builds](firmware-build.md#phase-10-pio-banking).
+Phase 10 offers [20 MHz breadboard and 30 MHz overclocked SMT PCB builds](firmware-build.md#phase-10-pio-banking).
 
 Breadboard SRAM has 55 ns access time and SMT SRAM has 35 ns access time.
 Qualify each board from 1 MHz, checking CLK, WAIT#, buffer turnaround and

@@ -10,9 +10,6 @@
 #if defined(Z80_STAGE10_30MHZ)
 #define EXPECTED_RUN_CLOCK_HZ 30000000u
 #define EXPECTED_SYSTEM_CLOCK_HZ 240000000u
-#elif defined(Z80_STAGE10_26MHZ)
-#define EXPECTED_RUN_CLOCK_HZ 26000000u
-#define EXPECTED_SYSTEM_CLOCK_HZ 156000000u
 #else
 #define EXPECTED_RUN_CLOCK_HZ 20000000u
 #define EXPECTED_SYSTEM_CLOCK_HZ 120000000u
@@ -670,7 +667,6 @@ static void test_status_clock(void) {
   static const struct { uint32_t hz; const char *line; } rates[] = {
     {0, "[clock] Z80=0 MHz\n"},
     {20000000, "[clock] Z80=20 MHz\n"},
-    {26000000, "[clock] Z80=26 MHz\n"},
     {30000000, "[clock] Z80=30 MHz\n"},
     {6545455, "[clock] Z80=6.545455 MHz\n"},
   };

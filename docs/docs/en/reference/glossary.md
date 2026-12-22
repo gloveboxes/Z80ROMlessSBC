@@ -134,7 +134,7 @@ The fitted IC references below match the current schematic and
 
 | Name or fragment | Meaning | Purpose in this project |
 | --- | --- | --- |
-| `Z84C0020PEC` | Zilog CMOS Z80, 20 MHz grade, plastic DIP commercial part | U1: the specified CPU; the project breadboard has demonstrated 20 MHz operation. |
+| `Z84C0020PEC` | Zilog CMOS Z80, 20 MHz grade, plastic DIP commercial part | U1: the specified CPU; stable operation at 20 MHz on the breadboard and overclocked to 30 MHz on the PCB. |
 | `AS6C1008-55PCN` | Alliance Memory 128 KiB x 8 SRAM, 55 ns, plastic DIP | U2: provides 128 KiB as two selectable 64 KiB banks. |
 | `SN74HCT32N` / `HCT32` | Quad OR gate with TTL-compatible inputs | U3: fixed boot-inhibit, WAIT-release, and data-strobe gating; HC32 is not a substitute. |
 | `SN74AHCT244N` / `AHCT244` | 8-channel non-inverting 5 V buffer with TTL inputs | U4: translates clock, bus request, boot inhibit, SRAM controls, and A16 bank select. |
@@ -264,7 +264,7 @@ The fitted IC references below match the current schematic and
 | Oscilloscope / scope | Instrument displaying voltage versus time | Measures analog levels, edge shape, pulse width, ringing, and timing between two signals. |
 | Logic analyzer | Instrument recording many digital HIGH/LOW signals | The 16-channel DSLogic Plus correlates bus values and control ordering in repeated capture groups. |
 | Buffer Mode | DSLogic mode that captures into onboard memory before uploading | Provides 100 MHz sampling with all 16 channels for project qualification captures. |
-| Stream Mode | DSLogic mode that transfers samples continuously over USB | Extends duration, but all 16 channels are limited to 20 MHz and are unsuitable for 20 MHz timing qualification. |
+| Stream Mode | DSLogic mode that transfers samples continuously over USB | Extends duration, but all 16 channels are limited to 20 MHz and are unsuitable for run-clock timing qualification. |
 | Input threshold | Voltage at which a logic analyzer changes its displayed digital state | DSLogic Plus provides a global adjustable threshold; it does not replace device-specific analogue $V_{IH}$/$V_{IL}$ checks. |
 | RLE | Run-length encoding | Optional DSLogic compression for sparse Buffer Mode activity; disabled for fixed-depth baseline evidence. |
 | MSO | Mixed-signal oscilloscope | Instrument combining analog scope channels with synchronized digital inputs; the DHO814 has four analog channels but no integrated digital bus inputs. |

@@ -87,7 +87,7 @@
   <text x="100" y="855" class="body">reacts to the cycle.</text>
   <rect x="505" y="730" width="390" height="145" rx="12" fill="#fff2e5" stroke="#e7bb8d"/>
   <text x="525" y="764" class="heading orange">PIO0 | Z80 clock</text>
-  <text x="525" y="797" class="body">20 MHz from 120 MHz sysclk</text>
+  <text x="525" y="797" class="body">20 MHz breadboard / 30 MHz PCB</text>
   <text x="525" y="826" class="body">Stops at a LOW-phase hold</text>
   <text x="525" y="855" class="small">Shares PIO0 with DMA-fed OLED I2C</text>
   <rect x="1020" y="730" width="380" height="145" rx="12" fill="#e9f6f3" stroke="#8cc5ba"/>

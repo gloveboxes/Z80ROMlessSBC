@@ -9,9 +9,9 @@
 
 - <input type="checkbox" data-checklist-id="prerequisite" aria-label="Phase 9 passed"> **Start here:** complete the [Phase 9 automatic CP/M loader](phase-9-flash-storage.md).
 - **Clocks** — choose a [firmware target](../system/firmware-build.md#phase-10-pio-banking)
-  for 20 MHz, 26 MHz or experimental 30 MHz on the SMT board. All use the
-  same BIOS and disk layout. [Qualify each overclock](frequency-qualification.md)
-  on the assembled board.
+  for stable 20 MHz breadboard operation or stable overclocked 30 MHz
+  SMT PCB operation. Both use the same BIOS and disk layout. See
+  [frequency qualification](frequency-qualification.md) for testing a new assembly.
 - **Hardware:** onboard Wi-Fi, the [3.3 V SSD1315 status OLED](#ssd1315-status-oled)
   and optional [ATtiny85 speaker](#attiny85-speaker).
 
@@ -43,7 +43,7 @@ applications; install updated applications into the source disk first.
     git submodule update --init --recursive
     cmake -S . -B build -G Ninja -DPICO_BOARD=pico2_w
     cmake --build build --target z80_stage10_websocket_terminal \
-      z80_stage10_websocket_terminal_26mhz z80_stage10_websocket_terminal_30mhz -j
+      z80_stage10_websocket_terminal_30mhz -j
     ```
 
     Output: one UF2 per target in `build/src/stage10_websocket_terminal/`.

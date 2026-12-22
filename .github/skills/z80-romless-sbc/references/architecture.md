@@ -17,7 +17,7 @@ Address decoding and arbitration use only these fixed-logic packages; no PLD,
 address expander or external programmer is used. The Pico never masters memory
 buses; changing that requires an explicit redesign request. Revision B PCB
 implements the same assisted-loader circuit with resistor arrays and a socketed
-OLED. Its 20 MHz design target requires separate physical qualification.
+OLED. The SMT PCB runs stably at an overclocked 30 MHz. Qualify each new assembly.
 
 ## Bench Instruments
 
@@ -71,9 +71,10 @@ OLED. Its 20 MHz design target requires separate physical qualification.
 ## Firmware Scope
 
 Stage 10 builds on the Stage 9 automatic loader. The breadboard firmware
-uses a 120 MHz supervisor and a nominal 20 MHz Z80 clock; qualify network
-operation separately. On the SMT PCB, R33-R40 implement the startup pulls
-that are R17-R24 on the breadboard. Validate the full SMT pipeline for PCB
+uses a 120 MHz supervisor and a stable 20 MHz Z80 clock. The SMT PCB
+uses a 240 MHz supervisor and a stable overclocked 30 MHz Z80 clock.
+On the SMT PCB, R33-R40 implement the startup pulls that are R17-R24
+on the breadboard. Validate the full SMT pipeline for PCB
 changes. For breadboard bring-up, leave CPU/SRAM absent through Phase 5,
 then fit both and run the active address diagnostic in Phase 6.
 
@@ -130,7 +131,7 @@ design decision and validation of every affected caller.
 
 | Owner | Responsibilities | Boundary |
 | --- | --- | --- |
-| Core 0 | Z80 bus GPIO, stepped loader clock and the PIO 20 MHz run clock (PIO0 clock SM, PIO1 I/O engine; PIO2 is CYW43's; PWM only in Phase 6-8 bring-up), assisted SRAM loading, PIO FIFO/IRQ servicing, queued Z80 supervisor requests, flash-quiescence participation | No USB endpoint calls; no Wi-Fi, sockets, TLS/JSON, SDK queues or runtime flash programming in the trap; trap-reachable code is SRAM-resident (`__not_in_flash_func`); Phase 9/10 bus timing is entirely in PIO; Phase 6-8 trap settling guards must stay SDK `busy_wait_us_32` calls (qualified minimum) |
+| Core 0 | Z80 bus GPIO, stepped loader clock and the PIO run clock (20 MHz breadboard, 30 MHz SMT PCB; PIO0 clock SM, PIO1 I/O engine; PIO2 is CYW43's; PWM only in Phase 6-8 bring-up), assisted SRAM loading, PIO FIFO/IRQ servicing, queued Z80 supervisor requests, flash-quiescence participation | No USB endpoint calls; no Wi-Fi, sockets, TLS/JSON, SDK queues or runtime flash programming in the trap; trap-reachable code is SRAM-resident (`__not_in_flash_func`); Phase 9/10 bus timing is entirely in PIO; Phase 6-8 trap settling guards must stay SDK `busy_wait_us_32` calls (qualified minimum) |
 | Core 1 | USB initialization, IRQ/background tasks, terminal and supervisor framing, CYW43/lwIP, HTTP/WebSocket, asynchronous services, ENV, runtime disk/service writes | No direct takeover of Z80 bus pins; request Z80 actions and quiescence through queues |
 | Shared console router | Bounded RX/TX storage and exclusive USB/browser console ownership | Transport-neutral API; no Wi-Fi lifecycle or socket ownership |
 | Service orchestration | Service ordering, connectivity-generation propagation, and bounded scheduling | Disk first, then network progress; do not merge independent service state machines |

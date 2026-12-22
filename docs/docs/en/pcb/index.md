@@ -2,6 +2,7 @@
 
 Z80-Nexus is a ROMless Z80 computer on a **108.8 x 60 mm**, four-layer PCB.
 JLCPCB assembles the surface-mount parts, and you hand-solder the rest.
+The PCB runs stably at an overclocked Z80 frequency of 30 MHz.
 
 ![KiCad render of the board with the Pico module, DIP Z80, SOIC logic, SOP SRAM, USB-C receptacle, OLED socket and onboard speaker](../images/z80_romless_sbc_smt-pcb.png)
 

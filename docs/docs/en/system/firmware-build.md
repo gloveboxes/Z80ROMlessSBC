@@ -46,8 +46,7 @@ For USB-only Phase 9, build `z80_stage09_cpm_images` (manual load/start,
     | 8 | `src/stage08_virtual_io/` | `z80_stage08_virtual_io` |
     | 9 | `src/stage09_flash_storage/` | `z80_stage09_flash_storage` |
     | 9 automatic loader | `src/stage09_flash_storage/` | `z80_stage09_cpm_loader` |
-    | 10, 20 MHz | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal` |
-    | 10, 26 MHz | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_26mhz` |
+    | 10, 20 MHz breadboard | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal` |
     | 10, 30 MHz SMT | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_30mhz` |
 
 The UF2 is written to `build/src/<source-directory-name>/<target>.uf2`.
@@ -58,12 +57,12 @@ Each [bring-up phase](../implementation/index.md) specifies its hardware.
 | Target | Pico `clk_sys` | Z80 CLK | Nominal HIGH/LOW |
 | --- | ---: | ---: | ---: |
 | `z80_stage10_websocket_terminal` | 120 MHz | 20 MHz | 25 ns |
-| `z80_stage10_websocket_terminal_26mhz` | 156 MHz | 26 MHz | 19.23 ns |
 | `z80_stage10_websocket_terminal_30mhz` | 240 MHz | 30 MHz | 16.67 ns |
 
-26 and 30 MHz are overclocked configurations. The 30 MHz SMT target runs
-PIO1 at 120 MHz and flash/CYW43 SPI at 60 MHz. Qualify each board's timing
-using the [frequency plan](../implementation/frequency-qualification.md).
+The breadboard runs stably at 20 MHz and the SMT PCB runs stably at an
+overclocked 30 MHz. The SMT target runs PIO1 at 120 MHz and flash/CYW43 SPI
+at 60 MHz. Qualify each new assembly using the
+[frequency plan](../implementation/frequency-qualification.md).
 
 ## Flash provisioning { #72-flash-provisioning }
 

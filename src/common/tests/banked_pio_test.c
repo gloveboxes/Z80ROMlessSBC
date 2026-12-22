@@ -93,6 +93,8 @@ static void test_allocation(void) {
   uint32_t boot_hz = system_hz;
   system_hz = 144000000;
   assert(!rearm() && !allocated);
+  system_hz = 156000000;
+  assert(!rearm() && !allocated);
   system_hz = boot_hz;
   blocks[0].space = false; /* no room beside the OLED I2C program */
   assert(!rearm() && !allocated);
@@ -359,9 +361,6 @@ int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "30") == 0) {
     system_hz = 240000000;
     requested_hz = 30000000;
-  } else if (argc == 2 && strcmp(argv[1], "26") == 0) {
-    system_hz = 156000000;
-    requested_hz = 26000000;
   } else {
     assert(argc == 1);
   }
