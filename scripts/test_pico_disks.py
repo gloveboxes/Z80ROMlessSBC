@@ -109,10 +109,53 @@ class DiskFlashTaskTests(unittest.TestCase):
             "check": True,
         } for call in run.call_args_list))
 
+    def test_build_and_flash_task_uses_one_selection_on_both_platforms(self) -> None:
+        tasks = json.loads((REPO_ROOT / ".vscode/tasks.json").read_text())["tasks"]
+        task = next(t for t in tasks if t["label"] ==
+                    "07 - Build and flash Pico - CP/M application disks")
+        for args in (task["args"], task["windows"]["args"]):
+            self.assertEqual(args[1:], [
+                "--selection", "${input:picoDiskDrive}",
+                "--confirmation", "${input:picoDiskFlashSafety}", "--build-apps",
+            ])
+        self.assertEqual(task["dependsOn"], "Setup Pico flash environment")
+
+    def test_build_and_flash_uses_selected_drive_for_each_step(self) -> None:
+        for selection in ("C", "ALL"):
+            with self.subTest(selection=selection), \
+                    patch.object(disk_task.subprocess, "run") as run:
+                self.assertEqual(disk_task.run(selection, disk_task.CONFIRMATION, True), 0)
+                self.assertEqual(run.call_count, 3)
+                self.assertEqual(run.call_args_list[0].args[0], [
+                    disk_task.sys.executable, "scripts/z80_docker.py", "apps",
+                    "-d", str(REPO_ROOT / "src/disks/native"), "--drive", selection,
+                ])
+                self.assertEqual(run.call_args_list[1].args[0], [
+                    disk_task.sys.executable, "scripts/z80_docker.py", "images",
+                    "--output-dir", "build/cpm-disk-update",
+                ])
+                self.assertEqual(run.call_args_list[2].args[0],
+                                 disk_task.flash_arguments(selection))
+                self.assertTrue(all(call.kwargs == {
+                    "cwd": REPO_ROOT, "check": True,
+                } for call in run.call_args_list))
+
+    def test_build_and_flash_stops_on_build_failure(self) -> None:
+        for failed_step in (0, 1):
+            with self.subTest(failed_step=failed_step), \
+                    patch.object(disk_task.subprocess, "run") as run:
+                run.side_effect = [None] * failed_step + [
+                    subprocess.CalledProcessError(1, "build")
+                ]
+                with self.assertRaises(subprocess.CalledProcessError):
+                    disk_task.run("C", disk_task.CONFIRMATION, True)
+                self.assertEqual(run.call_count, failed_step + 1)
+
     def test_disk_task_cancellation_does_not_run_commands(self) -> None:
         with redirect_stdout(io.StringIO()), \
                 patch.object(disk_task.subprocess, "run") as run:
             self.assertEqual(disk_task.run("ALL", "Cancel"), 1)
+            self.assertEqual(disk_task.run("ALL", "Cancel", True), 1)
         run.assert_not_called()
 
     def test_full_provision_builds_firmware_natively_then_images_in_container(self) -> None:

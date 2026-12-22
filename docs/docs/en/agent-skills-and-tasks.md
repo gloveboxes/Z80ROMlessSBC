@@ -73,6 +73,7 @@ Pico firmware build tasks use CMake `Release` mode (`-O3` for C and C++).
 | Task | Effect |
 | --- | --- |
 | **04 - Flash Pico - CP/M disks** | Choose A, B, C, D or all drives. Validate and rebuild the flash inputs, then replace the selected slots with read-back verification. **All drives (A-D)** also replaces the matching boot package. |
+| **07 - Build and flash Pico - CP/M application disks** | Build the selected drive's apps and shared apps, update its native image, then flash the same drive with read-back verification. Selecting all drives also replaces the matching boot package. |
 
 ### CP/M emulator and applications
 

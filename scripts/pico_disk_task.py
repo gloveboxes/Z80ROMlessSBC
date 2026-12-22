@@ -37,7 +37,7 @@ def flash_arguments(selection: str) -> list[str]:
     return arguments
 
 
-def run(selection: str, confirmation: str) -> int:
+def run(selection: str, confirmation: str, build_apps: bool = False) -> int:
     if confirmation != CONFIRMATION:
         print("Disk flash cancelled; Pico was not touched.")
         return 1
@@ -46,6 +46,20 @@ def run(selection: str, confirmation: str) -> int:
     import serial
 
     print(f"Using {sys.executable} (pyserial import OK)", flush=True)
+    if build_apps:
+        subprocess.run(
+            [
+                sys.executable,
+                "scripts/z80_docker.py",
+                "apps",
+                "-d",
+                str(ROOT / "src/disks/native"),
+                "--drive",
+                selection,
+            ],
+            cwd=ROOT,
+            check=True,
+        )
     subprocess.run(
         [
             sys.executable,
@@ -65,8 +79,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--selection", required=True, choices=[*DISK_IMAGES, "ALL"])
     parser.add_argument("--confirmation", required=True)
+    parser.add_argument("--build-apps", action="store_true")
     args = parser.parse_args()
-    return run(args.selection, args.confirmation)
+    return run(args.selection, args.confirmation, args.build_apps)
 
 
 if __name__ == "__main__":

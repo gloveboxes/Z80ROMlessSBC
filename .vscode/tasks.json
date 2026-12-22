@@ -140,6 +140,29 @@
 			]
 		},
 		{
+			"label": "07 - Build and flash Pico - CP/M application disks",
+			"detail": "Choose one drive or all drives. Build its apps and shared apps, update the native images, then flash the same selected slots with read-back verification. All drives also replaces the matching boot package. Stop the emulator and save work first; no backups.",
+			"type": "process",
+			"command": "${workspaceFolder}/.venv-flash/bin/python",
+			"args": ["scripts/pico_disk_task.py", "--selection", "${input:picoDiskDrive}", "--confirmation", "${input:picoDiskFlashSafety}", "--build-apps"],
+			"windows": {
+				"command": "${workspaceFolder}\\.venv-flash\\Scripts\\python.exe",
+				"args": ["scripts\\pico_disk_task.py", "--selection", "${input:picoDiskDrive}", "--confirmation", "${input:picoDiskFlashSafety}", "--build-apps"]
+			},
+			"dependsOn": "Setup Pico flash environment",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"reveal": "always",
+				"focus": true,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"problemMatcher": []
+		},
+		{
 			"label": "09 - Run interactive CP/M emulator (Docker)",
 			"detail": "Start CP/M with Docker on macOS, Linux or Windows. Close files in CP/M and press Ctrl+] in the task terminal to stop and save disk changes back for Pico deployment.",
 			"type": "process",
