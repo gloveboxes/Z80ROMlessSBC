@@ -29,7 +29,7 @@ extension is unreliable here, so its failures are not build evidence.
 - Disks: the only sources are the 512 KiB images in `src/disks/native/`, the same
   format the emulator and Pico flash use. Keep changes with
   `src/disks/save_session_disk.py` (emulator session) or `refresh_drive_b.py`.
-- KiCad DIP/SMT: `PYTHON=.venv-kicad/bin/python npm run kicad` / `npm run kicad:smt`
+- KiCad SMT: `PYTHON=.venv-kicad/bin/python npm run kicad:smt`
 - Docs: `docs/docs/.venv/bin/mkdocs build --strict -f docs/docs/mkdocs.yml`
 
 ## Hardware Safety

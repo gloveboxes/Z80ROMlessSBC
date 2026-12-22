@@ -61,8 +61,8 @@ Pico firmware build tasks use CMake `Release` mode (`-O3` for C and C++).
 
 | Task | Effect |
 | --- | --- |
-| **01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)** | Build the PCB 26 MHz firmware and replace firmware only; preserves CP/M, disks, journal and ENV. |
-| **02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)** | Build the PCB 26 MHz target and replace all 4 MiB, including firmware, CP/M, drives A-D and ENV. |
+| **01 - Build and flash Pico - Phase 10 26 MHz firmware (SMT)** | Build the SMT 26 MHz firmware and replace firmware only; preserves CP/M, disks, journal and ENV. |
+| **02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (SMT)** | Build the SMT 26 MHz target and replace all 4 MiB, including firmware, CP/M, drives A-D and ENV. |
 | **03 - Build and flash Pico - CP/M system and Drive A** | Replace the matching boot package and Drive A; preserves firmware, B-D, journal and ENV. |
 | **05 - Build and flash Pico - Phase 10 30 MHz firmware (SMT)** | Experimental 240 MHz Pico / 30 MHz Z80 firmware only. Preserves CP/M, disks, journal and ENV. |
 | **16 - Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Build the Breadboard 20 MHz firmware and replace firmware only; preserves CP/M, disks, journal and ENV. |
@@ -101,6 +101,6 @@ the Z80 supervisor for Stage 11.
 
 | Task | Effect |
 | --- | --- |
-| **15 - Build KiCad - SMT JLCPCB fabrication and assembly** | Validate the partial-SMT board and rebuild its Gerber ZIP, JLC BOM and CPL; does not change the DIP board or submit an order. |
+| **15 - Build KiCad - SMT JLCPCB fabrication and assembly** | Validate the SMT board and rebuild its Gerber ZIP, JLC BOM and CPL; does not access hardware or submit an order. |
 
 Save and close the SMT project in KiCad before running the fabrication task.

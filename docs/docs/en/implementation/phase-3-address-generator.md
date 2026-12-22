@@ -20,7 +20,7 @@ Disconnect external power and USB; keep U7 out of its socket until wiring
 checks pass. CPU and SRAM remain absent. Tick each channel after checking
 both wires at the actual socket contacts and Pico pins, and isolation from
 adjacent pins. Pico pin numbers below are physical pin positions, not GPIO
-numbers. See the [Pico header reference](../hardware/pin-mapping.md#10-raspberry-pi-pico-2-w-header-pin-map).
+numbers. See the [Pico header reference](../hardware/pin-mapping.md#raspberry-pi-pico-2-w-header-pin-map).
 
 | Done | Signal | Z80 socket → U7 LVC244 input | U7 LVC244 output → Pico pin |
 | --- | --- | --- | --- |

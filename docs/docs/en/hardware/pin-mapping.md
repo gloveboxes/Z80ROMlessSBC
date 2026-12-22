@@ -1,9 +1,9 @@
-# 1. Pin Mapping and SRAM Wiring
+# Pin Mapping and SRAM Wiring
 
 Pico header and expansion reference. Step-by-step wiring lives in the
 [implementation phases](../implementation/index.md).
 
-## 1.0 Raspberry Pi Pico 2 W Header Pin Map
+## Raspberry Pi Pico 2 W Header Pin Map
 
 GPIO numbers are not physical header positions. All incoming 5 V signals
 pass through the 3.3 V-powered LVC244 or LVC245, including GP27/GP28, which
@@ -39,10 +39,9 @@ GP23/24/25/29 are reserved by Pico 2 W wireless hardware.
 
 ### J2 Peripheral Expansion
 
-The schematic exposes the **two expansion GPIOs**, plus Pico 3.3 V and common
-GND, on a **1x4, 2.54 mm through-hole header**. Its assigned KiCad footprint is
-`Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical`, fitted on the
-current PCB. GP8 is dedicated to SRAM bank selection and is not exposed. A2's OLED socket shares the GP22/GP26/3.3 V/GND connections.
+J2 carries the **two expansion GPIOs**, plus Pico 3.3 V and common GND, on a
+**1x4, 2.54 mm header**. GP8 is dedicated to SRAM bank selection and is not
+exposed. The A2 OLED shares the GP22/GP26/3.3 V/GND connections.
 
 | J2 pin | Net | Pico physical header pin | Use |
 | ---: | --- | ---: | --- |
@@ -92,5 +91,3 @@ while CP/M runs in Phases 9 and 10.
 
 [Phase 0](../implementation/phase-0-power.md#step-7-ground-the-unused-logic-inputs)
 owns IC grounds, fixed pins, supplies, pull resistors, and the power sequence.
-See the [native schematic](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/z80_romless_sbc.kicad_sch)
-for the complete netlist.

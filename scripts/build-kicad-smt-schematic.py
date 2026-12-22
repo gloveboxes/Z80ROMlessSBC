@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Generate the partial-SMT KiCad schematic and exact machine-readable net manifest.
 
-This is the JLCPCB-assembly variant of the Rev B schematic; it writes only to
-``hardware/kicad-smt`` and never touches the Rev B design in ``hardware/kicad``.
+Generates the schematic and manifest in ``hardware/kicad-smt``.
 """
 
 from __future__ import annotations

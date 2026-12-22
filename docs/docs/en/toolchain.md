@@ -1,9 +1,5 @@
 # Toolchain
 
-To use a programmed board, [install a serial terminal](#install-a-serial-terminal) and follow [Getting started](getting-started.md). You don't need a compiler.
-
-Run CP/M with Docker on macOS, Linux or Windows. The project image includes `z80asm`, `z80dasm` and `cpmtools`; you do not need to install these tools, the Arm compiler or the Pico SDK to run the emulator.
-
 ## Prerequisites
 
 - Docker Desktop on macOS or Windows, or Docker Engine on Linux

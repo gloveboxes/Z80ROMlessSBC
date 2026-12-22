@@ -248,7 +248,7 @@ Use your Pico's actual serial port: **115200 baud, 8N1, flow control disabled**.
     .\.venv-flash\Scripts\python.exe -c "import sys, serial; print(sys.executable)"
     ```
 
-    [Open the Pico's COM port in PuTTY](getting-started.md#connect-over-usb).
+    [Open the Pico's COM port in PuTTY](getting-started/usb.md).
     Run the project USB scripts in Linux.
 
 Exit `picocom` with **Ctrl+A**, then **Ctrl+X**.

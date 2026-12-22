@@ -1,10 +1,10 @@
-# 5. Bus Translation and Isolation
+# Bus Translation and Isolation
 
 The Z80 is the sole address-bus driver. Two fixed-direction transceivers
 separate its 5 V data bus from the Pico. Both must be disabled before changing
 Pico data GPIO direction or value. Never enable both at once.
 
-## 5.1 Data Paths
+## Data Paths
 
 | Device | Supply | DIR pin 1 | A pins 2-9 | B pins 18-11 | OE# pin 19 |
 | --- | --- | --- | --- | --- | --- |
@@ -39,13 +39,13 @@ modules for this push-pull multi-load bus. The AHCT245 lacks data-port
 power-off protection: apply external +5 V before USB and remove USB before
 +5 V. Disabling its OE does not eliminate its input clamp paths.
 
-## 5.2 CPU-Only Address Ownership
+## CPU-Only Address Ownership
 
 Only the Z80 drives A0-A15; SRAM, pulls, and four input-monitor taps share
 the trunk. Loading requires the Z80 running under injected instructions,
 not held in reset. BUSACK is retained for flash quiescence, never Pico DMA.
 
-## 5.4 Implementation Wiring Index
+## Implementation Wiring Index
 
 - [Pico connections](../implementation/phase-1-supervisor.md#wiring-pico-2-w)
 - [Fixed logic and output buffer](../implementation/phase-2-buffer-clock.md#wiring-output-buffer-and-fixed-logic)

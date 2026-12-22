@@ -48,9 +48,10 @@ Remove stale part numbers, architecture names, section numbers, duplicate comman
 
 - Configuration: `docs/docs/mkdocs.yml`; command from that directory:
   `.venv/bin/mkdocs build --strict`.
-- Keep implementation phases in `docs/docs/en/implementation/`, hardware design
-  in `hardware/`, system behavior in `system/`, and reference material in
-  `reference/` or `cpm-dcc/`.
+- Keep implementation phases in `docs/docs/en/implementation/`, breadboard
+  hardware reference in `hardware/`, PCB design in `pcb/`, system behavior in
+  `system/`, and reference material in `reference/` or `cpm-dcc/`. Keep
+  breadboard detail out of the `pcb/` pages.
 - Keep instrument-specific procedures in dedicated hardware pages. The
   DHO814 page owns analogue capture groups; the DSLogic Plus page owns digital
   channel groups and triggers. Inventory lists and links both instruments.

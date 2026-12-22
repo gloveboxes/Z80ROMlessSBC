@@ -70,22 +70,18 @@ OLED. Its 20 MHz design target requires separate physical qualification.
 
 ## Firmware Scope
 
-Pico source remains breadboard-first. Stage 10 inherits the
-tested Stage 9 automatic loader's 120 MHz supervisor and nominal 20 MHz Z80
-settings; this does not qualify combined network operation. The existing
-PCB uses the same electrical nets, with startup pulls in RN5/RN6 rather than
-breadboard R17-R24. Validate the full PCB pipeline for board changes. Preserve
-specified populations: CPU/SRAM absent through Phase 5, both fitted in Phase 6.
-The Phase 4 active address diagnostic is deferred until Phase 6.
+Stage 10 builds on the Stage 9 automatic loader. The breadboard firmware
+uses a 120 MHz supervisor and a nominal 20 MHz Z80 clock; qualify network
+operation separately. On the SMT PCB, R33-R40 implement the startup pulls
+that are R17-R24 on the breadboard. Validate the full SMT pipeline for PCB
+changes. For breadboard bring-up, leave CPU/SRAM absent through Phase 5,
+then fit both and run the active address diagnostic in Phase 6.
 
 ## Physical Placement
 
-The Phase 0-10 implementation plan is for the three-BB830 breadboard
-prototype. PCB documentation describes a separate 85 x 96 mm, four-layer
-implementation with four corner M2.5 standoffs and a 38 x 12 mm OLED socket.
-The breadboard uses 40 discrete 10k pulls; the PCB implements the same 40
-branches in four SIP-9 and two SIP-5 bussed arrays. Both use seven bypass
-capacitors, three 22uF and one 100uF.
+The Phase 0-10 implementation plan is for the three-BB830 breadboard.
+Use the [SMT PCB inventory](../../../../docs/docs/en/pcb/smt-inventory.md)
+for that board's parts, placement and assembly.
 
 With BB830 row 1 at top and row 63 at bottom:
 

@@ -35,8 +35,8 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "01 - Build and flash Pico - Phase 10 26 MHz firmware (PCB)",
-			"detail": "PCB 26 MHz configuration. Builds the 26 MHz Z80 / 156 MHz Pico firmware with Docker-provided Z80 tools on macOS, Linux or Windows; force flashes firmware only, preserving CP/M boot, disks and ENV.",
+			"label": "01 - Build and flash Pico - Phase 10 26 MHz firmware (SMT)",
+			"detail": "SMT 26 MHz configuration. Builds the 26 MHz Z80 / 156 MHz Pico firmware with Docker-provided Z80 tools on macOS, Linux or Windows; force flashes firmware only, preserving CP/M boot, disks and ENV.",
 			"type": "shell",
 			"command": "if [ \"${input:picoFlashSafety}\" != \"Proceed\" ]; then printf '%s\\n' 'Flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_26mhz && python scripts/pico_flash.py firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_26mhz.uf2 --power-confirmed --force",
 			"windows": {
@@ -58,8 +58,8 @@
 			]
 		},
 		{
-			"label": "02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (PCB)",
-			"detail": "PCB 26 MHz configuration. Provision the 512 KiB disk layout: replace ALL flash including firmware, CP/M boot package, A-D and ENV. No backups; save existing disks/settings before running.",
+			"label": "02 - Build and flash Pico - Phase 10 26 MHz firmware and disks (SMT)",
+			"detail": "SMT 26 MHz configuration. Provision the 512 KiB disk layout: replace ALL flash including firmware, CP/M boot package, A-D and ENV. No backups; save existing disks/settings before running.",
 			"type": "shell",
 			"command": "if [ \"${input:picoProvisionSafety}\" != \"Replace all flash\" ]; then printf '%s\\n' 'Provisioning cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_26mhz && python scripts/z80_docker.py images --output-dir build/cpm-layout-upgrade-26mhz --firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_26mhz.bin && picotool info --ser \"${input:picoUsbSerial}\" -F && picotool load --ser \"${input:picoUsbSerial}\" -v build/cpm-layout-upgrade-26mhz/z80romless-flash.bin -t bin -o 0x10000000 && picotool reboot --ser \"${input:picoUsbSerial}\"",
 			"dependsOn": "Setup Pico flash environment",
@@ -288,7 +288,7 @@
 		},
 		{
 			"label": "15 - Build KiCad - SMT JLCPCB fabrication and assembly",
-			"detail": "Save and close the SMT project in KiCad first. Validates the partial-SMT board (ERC, netlist, DRC, route lengths, silk audit) and rebuilds the Gerber ZIP, JLC BOM and CPL in hardware/kicad-smt/fabrication. Does not touch hardware/kicad.",
+			"detail": "Save and close the SMT project in KiCad first. Validates the SMT board (ERC, netlist, DRC, route lengths, silk audit) and rebuilds the Gerber ZIP, JLC BOM and CPL in hardware/kicad-smt/fabrication. Does not access hardware or submit an order.",
 			"type": "shell",
 			"command": "./scripts/build-kicad-smt.sh",
 			"dependsOn": "Setup KiCad environment",

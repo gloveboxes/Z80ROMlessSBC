@@ -15,7 +15,7 @@ result. Progress is saved in this browser; ticks are not automatic verification.
 
 <input type="checkbox" data-checklist-id="pico-wiring" aria-label="Pico installation and wiring complete"> Program Phase 1 off-board, disconnect USB, fit its soldered headers with USB
 toward row 1, then wire every connection in the
-[Pico table](../hardware/pin-mapping.md#10-raspberry-pi-pico-2-w-header-pin-map).
+[Pico table](../hardware/pin-mapping.md#raspberry-pi-pico-2-w-header-pin-map).
 Continuity-check actual empty socket contacts and adjacent pins, not only
 wire ends. Keep the clock path short with a nearby GND return; do not add
 loops to equalize wire lengths.

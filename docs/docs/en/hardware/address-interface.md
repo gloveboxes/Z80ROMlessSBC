@@ -1,11 +1,11 @@
-# 2. SRAM Loading and Bank Switching
+# SRAM Loading and Bank Switching
 
 The Z80 alone drives SRAM addresses and write strobes. The Pico loads and
 verifies memory by supplying instructions under a slow clock, then releases
 the Z80 to execute from SRAM. BUSREQ/BUSACK pauses the CPU for flash work;
 it does not permit Pico memory mastering.
 
-For wiring, use the implementation checklists:
+For breadboard wiring, use the implementation checklists:
 [Phase 3 control/port monitor](../implementation/phase-3-address-generator.md#wiring-control-and-port-monitor),
 [Phase 4 address trunk and bank select](../implementation/phase-4-address-bus.md),
 and [Phase 6 SRAM loading](../implementation/phase-6-sram.md).
@@ -19,7 +19,7 @@ stack, and vectors, so applications must use the
 
 ### Physical bank-select path
 
-The [Phase 4 checklist](../implementation/phase-4-address-bus.md#sram-bank-select)
+The breadboard [Phase 4 checklist](../implementation/phase-4-address-bus.md#sram-bank-select)
 owns the GP8–U4–A16 wiring and R24 pull-down. GP8 is dedicated to bank
 selection and is not exposed on J2.
 
@@ -58,7 +58,8 @@ Every cycle holds CLK LOW at its next LOW phase, then:
 Core 0 services both FIFOs from the PIO1 RX-not-empty IRQ in bus order, so an
 IN always observes every earlier OUT; it also drains them before granting the
 bus or deciding a stop. Snapshots with neither or both strobes fail closed.
-Hardware WAIT uses the HCT32 on DIP or the AHCT32 on SMT.
+Hardware WAIT uses the SN74HCT32N on the breadboard and the SN74AHCT32DR
+on the SMT PCB.
 
 If either PIO resource cannot be allocated, CP/M start fails closed. Without
 verified bank hardware, PIO1 keeps GP8/A16 on SIO, so other I/O continues but

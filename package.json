@@ -2,7 +2,6 @@
   "name": "z80-romless-sbc-tools",
   "private": true,
   "scripts": {
-    "kicad": "./scripts/build-kicad.sh",
     "kicad:smt": "./scripts/build-kicad-smt.sh",
     "layout": "node scripts/build-breadboard-layout.mjs",
     "test:scope": "node --test scripts/scope-evidence.test.mjs",

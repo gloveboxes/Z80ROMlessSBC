@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Generate the placed four-layer partial-SMT PCB from the schematic net manifest.
 
-This is the JLCPCB-assembly variant. It writes only to ``hardware/kicad-smt``
-and never modifies the Rev B board in ``hardware/kicad``.
+The design sources are in ``hardware/kicad-smt``.
 
 Run this script with KiCad's bundled Python interpreter so the ``pcbnew``
 module is available.  Pass ``--session`` to import a Specctra routing session

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify documented chip-pair diagrams and wiring tables against KiCad nets."""
+"""Check shared wiring in the breadboard docs against the SMT net manifest."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-MANIFEST_PATH = REPO_ROOT / "hardware/kicad/reports/net_manifest.json"
+MANIFEST_PATH = REPO_ROOT / "hardware/kicad-smt/reports/net_manifest.json"
 DOC_PATHS = [
     REPO_ROOT / "docs/docs/en/hardware/pin-mapping.md",
     REPO_ROOT / "docs/docs/en/hardware/address-interface.md",
@@ -32,7 +32,9 @@ FIXED_ENDPOINT_NETS = {
     "U7.17": "A4", "U7.19": "GND", "U7.20": "+3V3",
     "U9.1": "+5V", "U9.10": "GND", "U9.19": "DATA_UP_OE_N", "U9.20": "+5V",
     "U10.1": "GND", "U10.10": "GND", "U10.19": "DATA_DOWN_OE_N", "U10.20": "+3V3",
-    "J1.VBUS": "+5V", "J1.GND": "GND",
+    "J1.A4": "+5V", "J1.A9": "+5V", "J1.B4": "+5V", "J1.B9": "+5V",
+    "J1.A1": "GND", "J1.A12": "GND", "J1.B1": "GND", "J1.B12": "GND",
+    "J1.SH": "GND",
     "D1.1": "VSYS", "D1.2": "+5V",
     "A1.38": "GND", "A1.39": "VSYS",
     "A1.11": "PICO_GP8", "A1.29": "PICO_GP22", "A1.31": "PICO_GP26",
@@ -42,7 +44,7 @@ FIXED_ENDPOINT_NETS = {
     "A2.SCK": "PICO_GP26", "A2.SDA": "PICO_GP22",
 }
 DOCUMENTED_NO_CONNECTS = {
-    "J1.CC2", "J1.D+", "J1.D-", "J1.CC1",
+    "J1.A6", "J1.A7", "J1.B6", "J1.B7", "J1.A8", "J1.B8",
     "U1.18", "U1.27", "U1.28", "U2.1", "U3.11", "U4.5",
     "A1.30", "A1.35", "A1.37", "A1.40",
 }
@@ -74,7 +76,7 @@ PART_SENTENCE_RE = re.compile(r"\b(R\d+)\b.*?\bconnects\s+(.+?)\s+to\s+(.+?)\.?$
 def endpoint_for(label: str) -> str | None:
     text = label.replace("<br/>", " ")
     if text == "External regulated +5 V":
-        return "J1.VBUS"
+        return "J1.A4"
     if text.startswith("1N5819"):
         return "D1"
     if text.startswith("Q1 base"):
@@ -146,7 +148,7 @@ def main() -> None:
         for endpoint in endpoints
         if not endpoint.startswith("#FLG")
     }
-    for reference, pins in document.get("breadboard_resistor_equivalents", {}).items():
+    for reference, pins in document["breadboard_resistor_equivalents"].items():
         for number, endpoint in pins.items():
             endpoint_net[f"{reference}.{number}"] = endpoint_net[endpoint]
     errors: list[str] = []

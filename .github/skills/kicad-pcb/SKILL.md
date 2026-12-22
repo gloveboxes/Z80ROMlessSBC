@@ -5,44 +5,32 @@ argument-hint: "Describe the KiCad schematic, PCB, routing, fabrication, or vali
 user-invocable: true
 ---
 
-# Z80 ROMless SBC KiCad PCB
+# Z80 ROMless SBC SMT PCB
 
 For nets, parts, pins, voltage, power or timing changes, also use
 [firmware/hardware engineering](../z80-romless-sbc/SKILL.md) and its architecture
 gates. Commands run from the repository root.
 
-## Select the Board
-
-The references below describe the DIP board in `hardware/kicad/`:
+## Current PCB Sources
 
 | Owner | Source |
 | --- | --- |
-| Connectivity, parts and net manifest | `scripts/build-kicad-schematic.py` |
-| Placement, rules, silk, zones and invariant checks | `scripts/build-kicad-pcb.py` |
-| Routed board | `hardware/kicad/z80_romless_sbc.kicad_pcb` |
-| Accepted routing / normalized unrouted input | `hardware/kicad/reports/z80_romless_sbc.ses` / `.dsn` |
-| Transactional validation/export | `scripts/build-kicad.sh` |
-
-For partial-SMT, use the separate
-[SMT project guide](../../../hardware/kicad-smt/README.md) and its `*-smt`
-generators/pipeline; never apply DIP-specific counts or geometry to that board.
+| Connectivity, parts and net manifest | `scripts/build-kicad-smt-schematic.py` |
+| Placement, rules, models and board checks | `scripts/build-kicad-smt-pcb.py` |
+| Routed board and accepted routing session | `hardware/kicad-smt/z80_romless_sbc_smt.kicad_pcb` / `hardware/kicad-smt/reports/z80_romless_sbc_smt.ses` |
+| Transactional validation and exports | `scripts/build-kicad-smt.sh` |
+| Design guide | `hardware/kicad-smt/README.md` |
 
 ## Workflow
 
-1. Read [tooling/formats](./references/tooling.md) and
-   [layout/routing](./references/layout-routing.md) for design changes.
-   Change generators, not generated connectivity or untracked copper fixups.
-2. Before routing, generate clean placement with KiCad Python and run DRC:
-   only unconnected items may remain. Route F.Cu/B.Cu only, preserving continuous
-   In1 GND and In2 +5V planes; import the accepted SES through the generator.
-3. Remeasure routes with the reference's report command; compare source-specific
-   paths with the [route baseline](./references/current-route.md).
-4. Run `PYTHON=.venv-kicad/bin/python npm run kicad` for DIP, or `npm run kicad:smt`
-   with the same `PYTHON` for SMT. Require the
-   [validation gates](./references/validation.md): zero ERC/DRC/unconnected items,
-   exact source/session parity and transactional fabrication output.
-   Never suppress a DRC warning just to finish a route.
-5. For PCB site-documentation changes, follow [MkDocs documentation](../mkdocs-docs/SKILL.md). For manufacturer files,
+1. Read the [SMT project guide](../../../hardware/kicad-smt/README.md) before
+   changing connectivity, placement, routing or fabrication outputs.
+2. Change maintained generators, not generated connectivity or copper.
+   Preserve the accepted routing session and require the project checks to pass.
+3. Run `PYTHON=.venv-kicad/bin/python npm run kicad:smt`; require successful
+   ERC, manifest checks, DRC, route budgets, assembly checks and fabrication
+   generation. Never suppress a DRC warning just to finish a route.
+4. For PCB site-documentation changes, follow [MkDocs documentation](../mkdocs-docs/SKILL.md). For manufacturer files,
    DFM, BOM/CPL or order review, use [JLCPCB manufacturing](../jlcpcb-gerbers/SKILL.md).
-6. Report local checks separately from physical qualification; bring-up starts
-   at 1 MHz, and the 20 MHz part rating is not a board qualification.
+5. Report local checks separately from physical qualification; bring-up starts
+   at 1 MHz, and a component rating is not a board qualification.

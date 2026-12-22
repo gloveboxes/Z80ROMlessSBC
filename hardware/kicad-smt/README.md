@@ -65,6 +65,7 @@ The pipeline publishes `exports/`, `fabrication/` and `reports/` only after all
 of these pass:
 
 - ERC and netlist/manifest parity.
+- Shared breadboard wiring checks against the SMT manifest.
 - PCB/DSN reproduction and zone-refilled DRC.
 - Route-length budgets.
 - The Gerber silk-to-mask audit (≥ 0.18 mm, target 0.20 mm).
@@ -72,7 +73,7 @@ of these pass:
   to. JLCDFM rates more than 0.15 mm as good.
 - The JLC BOM/CPL consistency check.
 
-It does not modify `hardware/kicad/`.
+Generated outputs remain within this SMT project.
 
 ### JLCDFM design rules
 

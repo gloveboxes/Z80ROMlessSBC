@@ -17,7 +17,7 @@ running it; a name containing "Build" does not mean build-only.
 | `Build CP/M application disks` | Build Apps sources and install the outputs on the native disks. |
 | `Run interactive CP/M emulator (Docker)` | Run `python3 scripts/z80_docker.py start`; it refreshes the Docker session, rebuilds the live emulator adapter and launches CP/M. On macOS, `10 - Run interactive CP/M emulator (Apple Container, macOS)` runs `python3 scripts/z80_container.py start`. Stop/save the session before rerunning either launcher. |
 | `Test CP/M system and banked memory in emulator` | Host DCC fixtures plus isolated container regressions; session disks are unchanged. |
-| `Build KiCad - SMT JLCPCB fabrication and assembly` | Use [JLCPCB manufacturing](../../jlcpcb-gerbers/SKILL.md) and [KiCad tooling](../../kicad-pcb/references/tooling.md); close KiCad first. Does not order boards. |
+| `Build KiCad - SMT JLCPCB fabrication and assembly` | Use [JLCPCB manufacturing](../../jlcpcb-gerbers/SKILL.md) and the [KiCad PCB workflow](../../kicad-pcb/SKILL.md); close KiCad first. Does not order boards. |
 
 Refreshing SBC session disks uses this checkout's sources mounted in the
 container, not just the container's bundled SBC snapshot. Verify the generated
@@ -268,18 +268,18 @@ supervisor queries and refuse an occupied port.
 
 ## Hardware and KiCad
 
-Regenerate the native schematic, exports, strict ERC report, and netlist comparison:
+Regenerate the SMT schematic, exports, strict ERC report, and netlist comparison:
 
 ```sh
 python3 -m venv .venv-kicad
 .venv-kicad/bin/pip install -r scripts/requirements-kicad.txt
-PYTHON="$PWD/.venv-kicad/bin/python" npm run kicad
+PYTHON="$PWD/.venv-kicad/bin/python" npm run kicad:smt
 ```
 
-The pipeline also runs `scripts/check-doc-interconnects.py`. It resolves every
-pairwise Mermaid endpoint to its schematic reference and pin, requires both
-ends of each documented wire to share a KiCad net, and checks fixed power,
-enable, direction, address-select, and no-connect pins.
+The pipeline also runs `python3 scripts/check-doc-interconnects.py`, which
+checks shared wiring in the breadboard documentation against the SMT net
+manifest using its breadboard resistor mapping. This does not check
+breadboard-only components or placement.
 
 For any pin, part, package, resistor, capacitor, or layout change, also verify:
 
@@ -294,11 +294,11 @@ For any pin, part, package, resistor, capacitor, or layout change, also verify:
 ## Fixed Logic and Assisted Loader
 
 - No PLD/JEDEC/programmer is used. Check the exact HCT32 OR-gate pinout.
-- Run `PYTHON=.venv-kicad/bin/python npm run kicad` for full ERC, netlist and
-  documented-connection parity, exact PCB/DSN/SES reproduction, post-refill
-  DRC, route-length budgets and transactional fabrication exports.
-- Use `npm run kicad -- --schematic-only` for schematic-only work; it does not
-  validate or update the PCB. Follow the PCB skill for routing changes.
+- Run `PYTHON=.venv-kicad/bin/python npm run kicad:smt` for ERC, manifest
+  parity, PCB/DSN/SES reproduction, post-refill DRC, route-length budgets and
+  transactional fabrication exports.
+- Regenerate the SMT schematic with its maintained generator for schematic
+  changes; follow the PCB skill for placement and routing changes.
 - Run `npm run test:control` for injection, data-path and trap regression tests.
 - Physically measure reset-exit phase, injected-read data setup, SRAM inhibit,
   stepped I/O completion, both actual OEs, and resumed PWM before qualification.

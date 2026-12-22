@@ -1,7 +1,6 @@
 # Partial-SMT PCB Inventory and Assembly
 
-These parts are for `hardware/kicad-smt/`, not the
-[DIP / through-hole inventory](inventory.md). The
+These parts are for `hardware/kicad-smt/`. The
 [full SMT BOM](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad-smt/fabrication/z80_romless_sbc_smt-bom.csv)
 owns fitted references, values and footprints. The
 [JLC assembly BOM](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad-smt/fabrication/assembly/z80_romless_sbc_smt-jlc-bom.csv)
@@ -37,8 +36,7 @@ BOM.
 | R46 | 1 | RTT25470JTE, 47 Ω, 5%, 1 W, 2512, speaker current limit | C105119 |
 | RV1 | 1 | Bourns PVG3A102C01R00, 1 kΩ, 0.25 W, sealed, top adjust, 260 °C reflow | C5791694 |
 
-The 40 startup/bus pulls have the same electrical roles as the breadboard
-and DIP board, but use individual SMT resistors rather than bussed arrays:
+The 40 startup and bus pulls are individual SMT resistors:
 
 | References | Role | Pull rail |
 | --- | --- | --- |
@@ -49,8 +47,6 @@ and DIP board, but use individual SMT resistors rather than bussed arrays:
 | R37-R40 | GP2/GP3/GP9/GP8 startup pull-downs | GND |
 | R41, R42 | Separate USB-C CC1/CC2 sink pull-downs | GND |
 
-SMT references R17-R24 are data pulls, **not** the breadboard's R17-R24
-startup resistors. Match by signal and rail, not by resistor reference.
 The CC resistors are additional to the 40 bus/startup pulls.
 
 ## Capacitors
@@ -97,8 +93,10 @@ direct-solder assembly separately.
   antenna cutout.
 - Four M2.5 standoffs for the 2.7 mm NPTH holes, spaced **102.4 x 53.6 mm**.
 - An insulating OLED support if required by the purchased socket/module.
-- A regulated, preferably current-limited +5V source and the shared
-  [bench instruments](../hardware/index.md).
+- A regulated, preferably current-limited +5V source, a
+  [multimeter](../hardware/multimeter.md),
+  [oscilloscope](../hardware/oscilloscope.md) and
+  [logic analyzer](../hardware/logic-analyzer.md).
 
 Power the board through J1 before connecting Pico USB. Disconnect Pico USB
 before removing J1 power. See [power and startup safety](smt-design-considerations.md#power-and-startup-safety).

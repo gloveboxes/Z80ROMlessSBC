@@ -15,10 +15,9 @@ import pcbnew  # noqa: E402
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-BOARD_PATH = REPO_ROOT / "hardware" / "kicad" / "z80_romless_sbc.kicad_pcb"
-MANIFEST_PATH = (
-    REPO_ROOT / "hardware" / "kicad" / "reports" / "net_manifest.json"
-)
+SMT_DIR = REPO_ROOT / "hardware" / "kicad-smt"
+BOARD_PATH = SMT_DIR / "z80_romless_sbc_smt.kicad_pcb"
+MANIFEST_PATH = SMT_DIR / "reports" / "net_manifest.json"
 
 
 PLANE_NETS = {"+5V": "In2.Cu", "GND": "In1.Cu"}

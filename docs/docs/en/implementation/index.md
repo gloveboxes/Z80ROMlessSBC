@@ -4,10 +4,9 @@
 
 **Scope: the three-BB830 breadboard prototype.** Phase 0-10 below describe
 incremental socket installation, jumper wiring, and breadboard bring-up.
-The [DIP and partial-SMT PCBs](../pcb/variants.md) implement the same circuit,
-but each has its own BOM, mechanical assembly and 20 MHz qualification
-target. Do not substitute either PCB's placement or component packages
-into these breadboard installation steps.
+The separate [SMT PCB](../pcb/smt.md) has its own inventory, assembly
+instructions and physical qualification. Do not substitute its placement or
+component packages into these breadboard installation steps.
 
 *Bring-up* means proving a small part of the circuit works before adding the
 next part. Treat each phase like an integration test with a hardware fixture:
@@ -15,8 +14,9 @@ the installed chips, wiring, firmware, and supply settings are all part of
 the test. A successful firmware upload alone does not prove the wiring.
 
 Read the [construction guide](../hardware/construction.md) before handling
-the boards, then complete Phase 0 onward in order. Use the hardware pages as
-references, not as an instruction to wire and populate the whole computer at
+the boards, then complete Phase 0 onward in order. Use the
+[hardware reference](../hardware/index.md) pages as references, not as an
+instruction to wire and populate the whole computer at
 once. Prepare the [firmware build tools](../system/firmware-build.md) before
 Phase 1; use the maintained phase programs rather than assembling displayed
 source files into your own test firmware.

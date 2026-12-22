@@ -1,26 +1,6 @@
-# Partial-SMT PCB
+# PCB Fabrication and Ordering
 
-This is the **108.8 x 60 mm**, four-layer design in `hardware/kicad-smt/`.
-JLCPCB assembles the top-side surface-mount parts. The Pico 2 W, Z80,
-OLED socket, J2 expansion header, DIP-8 ATtiny85 and 1508 speaker are hand-soldered.
-
-For a single machine with lower assembly outlay and socketed ICs, consider
-the [DIP / through-hole PCB](index.md). See [Choose a PCB design](variants.md)
-for the assembly and cost comparison.
-
-| Page | Covers |
-| --- | --- |
-| [Inventory and assembly](smt-inventory.md) | Exact SMT parts and LCSC numbers, passives and hand-fitted parts |
-| [Design considerations](smt-design-considerations.md) | Replacement SRAM, layout, power sequencing, mechanical fit and placement-preview checks |
-| [Shared pin map](../hardware/pin-mapping.md) | Signal connections and SRAM-control logic; use the SMT inventory for package suffixes |
-| [Shared firmware](../system/firmware-build.md) | Pico firmware and CP/M provisioning; physical qualification remains board-specific |
-
-## Board preview
-
-![KiCad render of the partial-SMT board with the Pico module, DIP Z80, SOIC logic, SOP SRAM, USB-C receptacle, OLED socket and onboard speaker](../images/z80_romless_sbc_smt-pcb.png)
-
-*Exported from the SMT KiCad layout. Models illustrate placement but do
-not prove purchased-part fit, connector clearance or assembled height.*
+The board's KiCad sources and fabrication files are in `hardware/kicad-smt/`.
 
 ## Design status and boundaries
 
@@ -32,8 +12,7 @@ The assembly BOM includes **69 JLC-assembled parts**.
 The schematic and routed board pass the maintained connectivity,
 ERC/DRC and generation checks. **This is not hardware qualification.**
 Start assembled-board bring-up at **1 MHz** and qualify the 20 MHz target
-separately. The breadboard's CPU/SRAM-absent stages cannot be applied
-unchanged to a board with factory-soldered SRAM and logic.
+separately.
 
 ## Editable sources and drawings
 
@@ -57,7 +36,7 @@ generates the JLC BOM and component placement list (CPL).
 The accepted route is
 `hardware/kicad-smt/reports/z80_romless_sbc_smt.ses`; its normalized
 unrouted input is `z80_romless_sbc_smt.dsn` in the same directory.
-Do not substitute files from the DIP project.
+Use only files generated from this SMT project.
 
 With the project saved and closed in KiCad, run from the repository root:
 
@@ -69,7 +48,7 @@ Follow the [SMT project build instructions](https://github.com/gloveboxes/Z80ROM
 for prerequisites. The pipeline checks ERC, manifest parity, PCB/DSN
 reproduction, zone-refilled DRC, route budgets, solder-mask/silkscreen
 clearances and JLC BOM/CPL consistency before publishing the outputs.
-It does not modify the DIP project in `hardware/kicad/`.
+The pipeline uses only sources in `hardware/kicad-smt/`.
 
 ## Fabrication and assembly files
 
@@ -102,5 +81,4 @@ with explicit plated and non-plated classifications.
 - Check current stock for the factory-assembled parts in the quote.
 
 The five-board bare-PCB batch and the PCBA assembly quantity are separate;
-check both in the quote. Include assembly and component-loading charges
-when comparing this option with one hand-built DIP machine.
+check both in the quote, including assembly and component-loading charges.

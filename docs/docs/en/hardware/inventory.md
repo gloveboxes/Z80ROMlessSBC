@@ -1,4 +1,4 @@
-# 0. Project Inventory
+# Breadboard Inventory
 
 This is the **eight-active-package assisted-loader design**, excluding the
 power diode. No PLD, PLD programmer,
@@ -110,8 +110,8 @@ AHCT245 data ports are not power-off-safe. See the [power phase](../implementati
 
 ## Bill of Materials — Pricing and Suppliers
 
-The dated price estimate below covers the earlier 39-resistor build; the
-current banked build adds R24 (one 10 kOhm resistor at Pico pin 11).
+The dated price estimate below lists 39 of the 40 permanent resistors; its
+subtotals exclude R24 (one 10 kOhm resistor at Pico pin 11).
 
 Prices checked on **24 October 2026**, in **USD** from **digikey.com** except
 the user-supplied AliExpress Z80 price below and the Amazon Australia breadboards,
@@ -185,29 +185,3 @@ be independently checked; it converts at the same 24 October 2026 rate as the
 other AUD prices above. The status display is listed separately from the base
 subtotals: adding it brings the base build to **approximately $88.34 USD**, or
 **approximately $91.60 USD** with the full Z80 two-pack.
-
-## PCB Status
-
-The revised schematic also includes J2, an optional 1x4, 2.54 mm expansion
-header for GP22, GP26, 3.3 V, and GND. Reserve one four-pin header for
-the PCB; it adds no active packages and is not required for the
-Phase 0-10 breadboard build. No peripheral pull-ups or LED resistors are
-included. See the [expansion pin map](pin-mapping.md#j2-peripheral-expansion).
-
-The [Phase 10 SSD1315 status OLED](../implementation/phase-10-websocket.md#ssd1315-status-oled)
-is schematic A2, wired through J2 on the breadboard and socketed in a
-38 x 12 mm reservation on the PCB. It is not included in the core package count; see the
-[status display module](#status-display-module) inventory and pricing.
-
-The [DIP PCB inventory](../pcb/inventory.md) owns the through-hole assembly:
-six bussed resistor arrays replace all 40 discrete pull resistors, J1 mounts
-the USB-C breakout on six soldered pins with only +5 V/GND wired, and four
-corner 2.7 mm holes accept
-M2.5 standoffs. The PCB's 20 MHz target requires its own qualification.
-J3 is an optional auxiliary power/probe header; use only one supply at a time.
-Keep the discrete-resistor inventory above for the breadboard build.
-
-The [partial-SMT inventory](../pcb/smt-inventory.md) is separate: it uses
-SOIC logic, IS62C1024AL-35QLI SOP SRAM, individual 0603 pulls and an onboard
-USB-C receptacle. [Compare both PCBs](../pcb/variants.md) before ordering;
-their BOMs and assembly methods are not interchangeable.

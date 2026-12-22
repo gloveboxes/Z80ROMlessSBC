@@ -1,118 +1,58 @@
-# DIP / Through-Hole PCB
+# PCB Hardware Overview
 
-This page covers the **DIP / through-hole design** in `hardware/kicad/`.
-For the other design, see the [partial-SMT PCB](smt.md), or
-[compare both boards](variants.md). This is the budget-oriented option
-for one hand-built machine: populate one board from the bare-PCB batch
-without paying for factory assembly.
+Z80-Nexus is a ROMless Z80 computer on a **108.8 x 60 mm**, four-layer PCB.
+JLCPCB assembles the surface-mount parts, and you hand-solder the rest.
 
-The PCB is a **separate physical implementation** of the Z80 ROMless SBC:
-a **85 x 96 mm**, four-layer, through-hole board implementing the current
-eight-package assisted-loader circuit. It includes a socket and full body
-reservation for the **38 x 12 mm OLED**, six resistor arrays for all 40 pull
-branches, and **four corner M2.5 standoff holes**.
-The USB-C power breakout mounts directly on the PCB using six soldered pins.
+![KiCad render of the board with the Pico module, DIP Z80, SOIC logic, SOP SRAM, USB-C receptacle, OLED socket and onboard speaker](../images/z80_romless_sbc_smt-pcb.png)
 
-The IC set is shared with the 20 MHz prototype. The PCB targets **20 MHz**
-and has its own routing measurements and qualification requirements.
-Matching electrical connectivity does not establish physical operation.
+## Main parts
 
-The [Phase 0-10 implementation plan](../implementation/index.md) remains the
-three-BB830 breadboard build. Do not use its socket-row positions or
-incremental jumper-wiring instructions as PCB assembly instructions.
+| Ref | Part | Role | Fitted by |
+| --- | --- | --- | --- |
+| U1 | Z84C0020PEC Z80 | CPU; sole driver of the address bus | Hand |
+| A1 | Raspberry Pi Pico 2 W | Clock, reset, boot loading, I/O, USB, Wi-Fi and disk storage | Hand |
+| U2 | IS62C1024AL SRAM | 128 KiB, as two 64 KiB banks | JLCPCB |
+| U3 | SN74AHCT32 OR gates | SRAM output enable, Z80 WAIT# and Pico-to-Z80 data enable | JLCPCB |
+| U4 | SN74AHCT244 buffer | 5 V clock, bus request, bank select and SRAM controls | JLCPCB |
+| U7 | SN74LVC244 buffer | Z80 control and port-address signals down to 3.3 V | JLCPCB |
+| U9 | SN74AHCT245 transceiver | Pico-to-Z80 data | JLCPCB |
+| U10 | SN74LVC245 transceiver | Z80-to-Pico data | JLCPCB |
+| J1 | USB-C receptacle | 5 V power only | JLCPCB |
+| A2 | SSD1315 OLED | Network address and status | Hand |
+| U11, LS1 | ATtiny85 and speaker | Sound | Hand |
+| J2 | 4-pin header | 3.3 V I²C expansion | Hand |
 
-| Page | Covers |
-| --- | --- |
-| [PCB inventory](inventory.md) | PCB-specific fitted parts, sockets, connectors, mechanical items, and differences from the breadboard BOM |
-| [Design considerations](design-considerations.md) | Layer stack, component placement, power sequencing, routing, timing, and assembly constraints |
-| [Shared electrical reference](../hardware/pin-mapping.md) | Exact IC pin assignments and SRAM-control logic |
-| [Shared Pico firmware](../system/firmware-build.md) | Phase programs, CP/M images and Pico provisioning; PCB qualification is separate |
+## How it works
 
-## Board preview
+- **ROMless boot:** under a slow clock, the Pico feeds the Z80 instructions
+  that write and verify the boot image in SRAM. The Z80 is then reset and runs
+  from RAM. See the [loader sequence](../hardware/address-interface.md#loader-sequence).
+- **Memory:** the Z80 connects directly to the SRAM address and data buses.
+  The Pico never drives the address bus or writes SRAM; it only
+  [selects the 64 KiB bank](../hardware/address-interface.md#banked-128-kib-sram).
+- **I/O:** U3 holds WAIT# on each Z80 `IN` or `OUT` until the Pico releases it.
+  The Pico reads the port from A0, A1, A2 and A4, and transfers data through U9
+  or U10, never both at once.
 
-![KiCad-rendered Z80 ROMless SBC PCB showing pads, silkscreen, mounting holes, and the Pico antenna cutout](../images/z80_romless_sbc.png)
+## Power and voltage domains
 
-*Preview exported from the current KiCad layout and enhanced using ChatGPT. Click to enlarge it.
-IC and Pico models are shown, but socket, OLED, USB-C breakout and standoff
-models are not included. The render does not establish physical assembly
-clearance.*
+J1 supplies +5 V to the Z80, SRAM, U3, U4 and U9, and to the Pico through
+diode D1. The Pico supplies 3.3 V to U7, U10, the OLED, speaker and J2. Every
+5 V signal entering the Pico passes through U7 or U10.
 
-## Design status and boundaries
+!!! warning "Power order"
+    Apply +5 V at J1 before connecting Pico USB, and disconnect USB before
+    removing +5 V. See [power and startup safety](smt-design-considerations.md#power-and-startup-safety).
 
-The schematic has **30 components, 71 real nets and 278 connected pin
-endpoints**, excluding the ERC-only power marker. All **30 schematic
-footprints and 278 connected endpoints** are on the PCB, including the
-onboard J1 USB-C power breakout. Its other four pins have isolated solder
-pads, not signal connections. Revision B has no test points: the circuit is
-proven on the prototype, so probe IC pins or socket leads directly. Four 2.7 mm NPTH mounting footprints are additional mechanical
-features. The corner holes are 4 mm from both adjacent edges, with
-**77 x 88 mm** centre spacing for four M2.5 standoffs.
+## Build one
 
-The routed PCB and its fabrication files have passed the repository's
-connectivity, layout, and generation checks. **This is not a
-hardware-qualified design.** Start physical bring-up at 1 MHz. Qualification
-through **20 MHz** is the PCB design target, not a demonstrated operating
-speed for this board.
+1. [Order the board and assembly](smt.md) from JLCPCB.
+2. [Fit the remaining parts](smt-inventory.md#hand-fitted-parts).
+3. [Build and flash the firmware](../system/firmware-build.md), and
+   [qualify the board](smt-design-considerations.md#hardware-qualification)
+   starting at 1 MHz.
+4. [Set it up and run CP/M](../getting-started.md).
 
-Electrical requirements and applicable firmware tests are shared, but PCB
-assembly and qualification records must be separate. A passing breadboard
-does not qualify the PCB, and a clean PCB does not qualify the breadboard.
-An independently documented PCB assembly/bring-up sequence and measured
-timing evidence are still required before claiming a working hardware build.
-
-## Editable sources and drawings
-
-Paths below are relative to the repository root.
-
-| Artifact | Purpose |
-| --- | --- |
-| [KiCad project](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/z80_romless_sbc.kicad_pro) | Project configuration and design rules |
-| [Native schematic](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/z80_romless_sbc.kicad_sch) | Electrical connections and fitted component values |
-| [Routed PCB](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/z80_romless_sbc.kicad_pcb) | Editable placement, copper, outline, and silkscreen |
-| [Schematic PDF](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/exports/z80_romless_sbc.pdf) | Full electrical drawing |
-| [PCB SVG](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/exports/z80_romless_sbc-pcb.svg) / [PDF](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/exports/z80_romless_sbc-pcb.pdf) | Copper, silkscreen, and outline drawings |
-| [Board preview](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/exports/z80_romless_sbc-pcb.png) | 3D board rendering; absent component/socket models cannot establish assembly clearance |
-| [DRC report](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/reports/z80_romless_sbc-drc.json) / [board statistics](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/reports/z80_romless_sbc-stats.json) | Generated layout evidence |
-
-## Source ownership and regeneration
-
-The schematic generator, `scripts/build-kicad-schematic.py`, owns component
-values, exact pin/net assignments, symbols, and the net manifest.
-`scripts/build-kicad-pcb.py` owns placement, board geometry, netclasses,
-silkscreen, GND/+5V plane and stack-up setup, and PCB invariants.
-
-The normalized unrouted input is
-`hardware/kicad/reports/z80_romless_sbc.dsn`; the accepted routing session is
-`hardware/kicad/reports/z80_romless_sbc.ses`. Regeneration must reproduce that
-session's exact copper, not silently substitute an independently edited route.
-
-Follow the checkout's
-[KiCad generation instructions](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/README.md).
-Keep the project closed while generating or replacing its files. The separate
-router image is built from `scripts/freerouting/Containerfile`; it uses
-checksum-pinned Freerouting and Java with network access disabled during
-routing. No separate checkout is needed.
-
-Before accepting regenerated outputs, require zero ERC violations, zero DRC
-violations and unconnected items, matching pin/net and component-value
-manifests, and matching routing-session copper. Publish the drawings, BOM,
-and fabrication package together only after these gates pass.
-
-## Fabrication package
-
-The manufacturing outputs are under `hardware/kicad/fabrication/`.
-
-| Artifact | Purpose |
-| --- | --- |
-| [Gerber/drill ZIP](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/fabrication/z80_romless_sbc-gerbers.zip) | Copper, mask, silkscreen, board edges, and plated/non-plated drills |
-| [Generated BOM](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/fabrication/z80_romless_sbc-bom.csv) | Authoritative fitted component references, values, and footprints |
-| [Placement CSV](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/fabrication/z80_romless_sbc-positions.csv) | Through-hole component positions |
-| [IPC-D-356 netlist](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad/fabrication/z80_romless_sbc.ipc) | Electrical manufacturing-test netlist |
-
-Use a four-layer, 1.6 mm FR-4 fabrication stack with plated through holes and
-both solder masks. Confirm the manufacturer's actual stack-up, internal
-cutout process, and drill capabilities before ordering. Review the
-[inventory](inventory.md) against purchased parts and the
-[mechanical constraints](design-considerations.md#placement-and-mechanical-clearance);
-the generated files alone do not establish that every purchased socket or
-component fits.
+The [schematic PDF](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/hardware/kicad-smt/exports/z80_romless_sbc_smt.pdf)
+shows every connection. To build the circuit on breadboards instead, follow the
+[breadboard implementation](../implementation/index.md).

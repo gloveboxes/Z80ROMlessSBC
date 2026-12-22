@@ -1,17 +1,13 @@
 # Partial-SMT PCB Design Considerations
 
 These constraints apply to the **108.8 x 60 mm** board in
-`hardware/kicad-smt/`. Do not apply the
-[DIP layout's](design-considerations.md) package, socket or mounting
-dimensions to it. Both boards implement the same assisted-loader circuit,
-but require separate physical qualification.
+`hardware/kicad-smt/`.
 
-## Replacement SRAM and voltage domains
+## SRAM and voltage domains
 
 U2 is **IS62C1024AL-35QLI**, a 128K x 8, 35 ns SRAM in a 450-mil
 SOP-32 package. The [ISSI datasheet](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/datasheets/IS62C1024AL.pdf)
-covers the exact QLI part. Its SOP pin assignment matches the
-AS6C1008-55PCN DIP SRAM used on the other board:
+covers the exact QLI part.
 
 | SRAM pin | Connection |
 | --- | --- |
@@ -25,18 +21,16 @@ AS6C1008-55PCN DIP SRAM used on the other board:
 | 32, VDD | +5V |
 
 The ISSI supply range is **4.5-5.5 V**. Its TTL-compatible inputs specify
-HIGH at 2.2 V minimum and LOW at 0.8 V maximum; the Alliance SRAM uses
-a 0.7 x VCC HIGH threshold. Existing AHCT buffering on A16 and memory
-controls is retained. Do not connect Pico GPIOs directly to the 5V buses.
+HIGH at 2.2 V minimum and LOW at 0.8 V maximum. U4 buffers A16 and the memory
+controls. Do not connect Pico GPIOs directly to the 5V buses.
 
-The 35 ns SRAM has different access, output-enable and hold times from
-the 55 ns part. In particular, minimum output hold after an address change
-is 3 ns rather than 10 ns. A faster access specification is not proof of
-read/write turnaround, CPU setup/hold margin or 20 MHz operation.
+Minimum output hold after an address change is 3 ns. A fast access
+specification is not proof of read/write turnaround, CPU setup/hold margin or
+20 MHz operation.
 
 U1/U2/U3/U4/U9 use +5V. U7/U10 use Pico-derived +3V3, with 5.5 V-tolerant
 inputs facing the Z80 bus and 3.3 V outputs facing the Pico. U9 DIR is HIGH
-(Pico to bus); U10 DIR is LOW (bus to Pico). The shared
+(Pico to bus); U10 DIR is LOW (bus to Pico). The
 [pin map](../hardware/pin-mapping.md) gives the complete signal assignments.
 
 ## Layer stack and routing
@@ -169,5 +163,4 @@ Test both SRAM banks, bank switching, assisted loading, reset/recovery,
 I/O WAIT, clock stop/resume, CP/M disk traffic and sustained USB/network
 operation. Use the [DHO814](../hardware/oscilloscope.md) for analogue levels
 and timing, and the [DSLogic Plus](../hardware/logic-analyzer.md) for bus
-ordering. The breadboard's incremental chip-installation procedure is
-not an assembly sequence for this populated SMT board.
+ordering.

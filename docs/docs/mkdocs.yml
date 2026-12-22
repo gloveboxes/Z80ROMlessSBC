@@ -18,41 +18,37 @@ copyright: >-
 
 nav:
   - Introduction: en/index.md
-  - Getting started: en/getting-started.md
+  - Getting started:
+      - Overview: en/getting-started.md
+      - Set up over Wi-Fi: en/getting-started/wifi.md
+      - Connect over USB: en/getting-started/usb.md
+      - Apps by drive: en/getting-started/apps-by-drive.md
+      - Developer Workflow: en/getting-started/build-and-share-an-app.md
   - Toolchain: en/toolchain.md
   - Agent skills and VS Code tasks: en/agent-skills-and-tasks.md
   - Related projects: en/related-projects.md
-  - Hardware design:
-    - Overview: en/hardware/index.md
-    - 0 - Inventory: en/hardware/inventory.md
-    - 1 - Pin mapping and SRAM wiring: en/hardware/pin-mapping.md
-    - 2 - Address interface: en/hardware/address-interface.md
-    - 3 - Construction and breadboards: en/hardware/construction.md
-    - 4 - Output buffer: en/hardware/output-buffer.md
-    - 5 - Bus translation and isolation: en/hardware/bus-isolation.md
-    - Test instruments:
-      - Multimeter (essential): en/hardware/multimeter.md
-      - RIGOL DHO814 oscilloscope: en/hardware/oscilloscope.md
-      - DSLogic Plus logic analyzer: en/hardware/logic-analyzer.md
   - PCB design:
-      - PCB Layout: en/pcb/layout-process.md
-      - Choose a PCB: en/pcb/variants.md
-      - DIP / through-hole PCB:
-          - Overview and fabrication: en/pcb/index.md
-          - Inventory: en/pcb/inventory.md
-          - Design considerations: en/pcb/design-considerations.md
-      - Partial-SMT PCB:
-          - Overview and fabrication: en/pcb/smt.md
-          - Inventory and assembly: en/pcb/smt-inventory.md
-          - Design considerations: en/pcb/smt-design-considerations.md
+      - Hardware overview: en/pcb/index.md
+      - Fabrication and ordering: en/pcb/smt.md
+      - Inventory and assembly: en/pcb/smt-inventory.md
+      - Design considerations: en/pcb/smt-design-considerations.md
+      - PCB layout process: en/pcb/layout-process.md
   - System architecture:
       - Operational boundaries: en/system/operation.md
+      - SRAM loading and bank switching: en/hardware/address-interface.md
       - CP/M execution and banked memory: en/system/cpm-execution.md
       - I/O ports and services: en/system/io-ports.md
       - Firmware build and provisioning: en/system/firmware-build.md
       - Building and testing Pico C: en/system/firmware-testing.md
   - Breadboard implementation:
       - Plan and prerequisites: en/implementation/index.md
+      - Hardware reference:
+          - Overview: en/hardware/index.md
+          - Inventory: en/hardware/inventory.md
+          - Pin mapping and SRAM wiring: en/hardware/pin-mapping.md
+          - Construction and breadboards: en/hardware/construction.md
+          - Output buffer: en/hardware/output-buffer.md
+          - Bus translation and isolation: en/hardware/bus-isolation.md
       - Phase 0 - Power distribution: en/implementation/phase-0-power.md
       - Phase 1 - Pico supervisor: en/implementation/phase-1-supervisor.md
       - Phase 2 - Fixed logic and clock: en/implementation/phase-2-buffer-clock.md
@@ -78,6 +74,10 @@ nav:
       - Interactive test: en/cpm-dcc/interactive.md
   - Reference:
       - Terms and abbreviations: en/reference/glossary.md
+      - Test instruments:
+          - Multimeter (essential): en/hardware/multimeter.md
+          - RIGOL DHO814 oscilloscope: en/hardware/oscilloscope.md
+          - DSLogic Plus logic analyzer: en/hardware/logic-analyzer.md
       - Datasheets: en/reference/datasheets.md
       - Source index: en/reference/source-index.md
   - Building these docs: en/development/building-docs.md

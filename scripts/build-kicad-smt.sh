@@ -68,6 +68,7 @@ kicad-cli sch export netlist --format kicadxml \
   -o "$temporary_netlist" "$name.kicad_sch"
 "$python_bin" "$repo_root/scripts/check-kicad-netlist.py" \
   reports/net_manifest.json "$temporary_netlist"
+"$python_bin" "$repo_root/scripts/check-doc-interconnects.py"
 
 routing_session=reports/$name.ses
 if [[ ! -f "$routing_session" ]]; then

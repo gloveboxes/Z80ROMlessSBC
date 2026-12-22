@@ -21,7 +21,7 @@ remain absent.
 Each row below is one shared net with branches, not a series path through
 a chip. Tick each row after checking every listed contact and isolation
 from adjacent pins. Use the connection tables below
-and [translator reference](../hardware/bus-isolation.md#51-data-paths).
+and [translator reference](../hardware/bus-isolation.md#data-paths).
 
 ### 5 V data-bus branches
 

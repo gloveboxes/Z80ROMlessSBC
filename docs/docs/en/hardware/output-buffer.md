@@ -1,4 +1,4 @@
-# 4. Output Buffer and Fixed Logic
+# Output Buffer and Fixed Logic
 
 ## SN74AHCT244N
 

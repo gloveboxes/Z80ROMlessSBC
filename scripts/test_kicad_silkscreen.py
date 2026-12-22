@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 
-api = runpy.run_path(str(Path(__file__).with_name("build-kicad-pcb.py")))
+api = runpy.run_path(str(Path(__file__).with_name("build-kicad-smt-pcb.py")))
 pcbnew = api["pcbnew"]
 mm = api["mm"]
 vec = api["vec"]

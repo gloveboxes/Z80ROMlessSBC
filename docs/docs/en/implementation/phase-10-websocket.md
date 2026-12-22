@@ -397,7 +397,7 @@ audible playback and Z80 wait latency require bench validation.
 **One settings store, three ways to edit it:**
 
 - **USB configuration:** press **Ctrl-] c** and choose a menu. It validates and saves the ENV values below.
-- **CP/M settings:** run **`C:SETTINGS`** for validated Wi-Fi, Ollama, weather and timezone settings. Secrets are masked. Select **11. Reboot system** and confirm to apply Wi-Fi changes.
+- **CP/M settings:** run **`C:SETTINGS`** for validated Wi-Fi, Ollama, weather, timezone and `FT` base URL settings. Secrets are masked. Select **12. Reboot system** and confirm to apply Wi-Fi changes.
 - **CP/M command line:** run **`C:ENV`** to list settings, or **`C:ENV NAME=VALUE`** to update one.
 
 | Used by | ENV variables | Purpose / values |

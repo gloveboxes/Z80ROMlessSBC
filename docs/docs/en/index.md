@@ -22,19 +22,16 @@ for manufacturing.
 ## Start building
 
 Try [CP/M with Docker](toolchain.md) on macOS, Linux or Windows without
-hardware. To build the board and its firmware, follow the
-[manual toolchain setup](manual-toolchain.md).
+hardware. To build the hardware, choose one of two designs:
 
-1. Check the [parts inventory](hardware/inventory.md) and read the
-   [breadboard and meter basics](hardware/construction.md#before-you-wire).
-2. Follow the [implementation plan](implementation/index.md) in order, from
-   power checks through SRAM loading, CP/M, and terminal and disk testing.
-3. Use the [firmware build and flashing guide](system/firmware-build.md) to
-   build and load the firmware for your current phase.
+- **PCB:** start with the [hardware overview](pcb/index.md) and order the
+  assembled board from JLCPCB.
+- **Breadboard:** check the [parts inventory](hardware/inventory.md), then
+  follow the [implementation plan](implementation/index.md) in order.
 
-The hardware chapters are detailed references; you do not need to understand
-every firmware excerpt before starting. Use the
-[glossary](reference/glossary.md) for unfamiliar terms.
+Follow the [manual toolchain setup](manual-toolchain.md) and the
+[firmware build and flashing guide](system/firmware-build.md) to build and load
+the firmware. Use the [glossary](reference/glossary.md) for unfamiliar terms.
 
 ## How does it boot without ROM?
 
@@ -71,10 +68,10 @@ the Phase 9 automatic-loader application with networking enabled.
 
 Z80-Nexus has been manufactured as a PCB and built on breadboards.
 
-### JLCPCB-manufactured PCB implementation
+### JLCPCB-manufactured SMT PCB
 
-The [partial-SMT PCB design](pcb/smt.md) has been manufactured by JLCPCB
-and is clocked at 26 MHz.
+The [SMT PCB design](pcb/smt.md) has been manufactured by JLCPCB and is
+clocked at 26 MHz.
 
 [![Z80 ROMless SBC PCB manufactured by JLCPCB](images/z80-nexus-pcb.jpeg)](images/z80-nexus-pcb.jpeg)
 

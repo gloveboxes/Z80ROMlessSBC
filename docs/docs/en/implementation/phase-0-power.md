@@ -2,7 +2,7 @@
 
 **Install:** Three boards, empty sockets, all passive defaults and supply
 wiring. No active devices, including the Pico. Use the [inventory](../hardware/inventory.md)
-and [orientation table](../hardware/construction.md#31-package-orientation-and-pin-1).
+and [orientation table](../hardware/construction.md#package-orientation-and-pin-1).
 This phase has no firmware target.
 
 ## Wiring - Sockets and Rails
@@ -23,10 +23,9 @@ The selected TYPE-C USB-to-pin female adapter is a **USB-C breakout, not a
 The six header holes use confirmed standard breadboard **2.54 mm pitch**,
 with **12.7 mm between the first and last hole centres** (five gaps).
 Header offsets, mounting-hole geometry, USB connector overhang and assembled
-height remain unspecified. The separate [DIP PCB implementation](../pcb/design-considerations.md#usb-c-power-module-mounting)
-uses six soldered header pins, no module screw holes, and a photo-scaled
-outline that must be dry-fitted before fabrication. This Phase 0 procedure is
-for the breadboard; it uses the same VBUS/GND connections.
+height remain unspecified. This Phase 0 procedure is for the breadboard;
+check that the adapter fits the selected breadboard positions and use the same
+VBUS/GND connections shown below.
 
 With the USB connector at the top, as in the product photo, the bottom
 pads read **CC2, D+, D-, CC1, GND, VBUS** from left to right. Wire by these
@@ -76,7 +75,7 @@ electrical verification or a passed test gate.
 - On a BB830, A-E in one numbered row are connected together, and F-J in
   that row are a separate connected group. Adjacent rows are not connected.
   Both leads in the same connected group would short out the component.
-- Use the [orientation table](../hardware/construction.md#31-package-orientation-and-pin-1)
+- Use the [orientation table](../hardware/construction.md#package-orientation-and-pin-1)
   to identify socket pins. Do not guess universal hole coordinates: chip
   rotations differ, and the wide Z80/SRAM sockets do not straddle E/F like
   the narrow logic ICs.

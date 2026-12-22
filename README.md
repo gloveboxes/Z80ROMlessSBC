@@ -4,8 +4,8 @@
 
 This repository contains a work-in-progress engineering specification and
 reference implementation for a ROMless Z80 computer supervised by a Raspberry
-Pi Pico 2 W. The design has not yet been physically built or qualified; treat
-all electrical and timing claims as proposed until the staged bench tests pass.
+Pi Pico 2 W. See the [builds and demonstrated clock speeds](docs/docs/en/index.md#physical-implementations).
+Qualify each new assembly on the bench.
 
 ## Clone the project
 
@@ -47,22 +47,18 @@ Then open the `Z80ROMlessSBC` directory in a terminal or VS Code.
 - [Browse the MkDocs source](docs/docs/en/index.md)
 - [Read the published documentation](https://gloveboxes.github.io/Z80ROMlessSBC/)
 - [Follow the staged breadboard implementation plan](docs/docs/en/implementation/index.md)
-- [Review the KiCad schematic](hardware/kicad/exports/z80_romless_sbc.pdf)
-- [Choose a PCB: DIP or partial-SMT](docs/docs/en/pcb/variants.md)
+- [Review the PCB hardware design](docs/docs/en/pcb/index.md)
 
 The documentation covers the component inventory, pin maps, voltage domains,
 breadboard construction, Z80-assisted loading, firmware architecture, CP/M storage,
 DHO814/DSLogic Plus measurements, and the complete phase-by-phase bring-up
 procedure.
 
-Phases 0-10 build the three-BB830 breadboard prototype. Two four-layer PCBs
-implement the same assisted-loader circuit: an **85 x 96 mm DIP / through-hole
-board** for hand assembly, and a **98.3 x 60 mm partial-SMT board** for JLCPCB
-assembly. DIP is the budget-oriented option for one hand-built machine;
-partial-SMT reduces hand-soldering and uses a different SRAM part.
-Each PCB's 20 MHz target requires separate qualification. All builds use
-fixed HCT32 logic and Z80-executed RAM loading, with no PLD programmer or
-address expander.
+The project has two hardware designs: the three-BB830 breadboard prototype
+and a **108.8 x 60 mm partial-SMT PCB** for JLCPCB assembly. Phases 0-10
+describe the breadboard build; the PCB has its own inventory, assembly
+instructions and qualification requirements. Both use fixed OR-gate logic and
+Z80-executed RAM loading, with no PLD programmer or address expander.
 
 ## Related projects
 

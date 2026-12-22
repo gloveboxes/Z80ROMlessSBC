@@ -1,13 +1,12 @@
 # PCB Layout
 
-For this Z80 SBC, a breadboard layout was built first to prove the hardware
-and software design. The PCB process carries that proven design onto a
-manufacturable board, with the user and agent agreeing on goals, components
-and constraints before generating, routing and reviewing the layout.
+The PCB process turns the circuit into a manufacturable board, with the user
+and agent agreeing on goals, components and constraints before generating,
+routing and reviewing the layout.
 
-1. **Choose the PCB implementation.** Adapt the proven circuit to a board:
-   choose packages and PCB-specific details such as resistor arrays or
-   individual resistors, connectors, and which parts are factory assembled.
+1. **Set the PCB requirements.** Define the current SMT board design: confirm
+   packages, resistor implementation, connectors and which parts are factory
+   assembled.
 2. **Agree on components and constraints.** The user and agent confirm the
    parts, component locations, board size, electrical needs, assembly,
    quantity and budget. The agent explains trade-offs before the user approves
@@ -31,7 +30,7 @@ and constraints before generating, routing and reviewing the layout.
 
 ```mermaid
 flowchart TD
-    A["1. Choose PCB implementation<br/>packages, resistor arrays or individuals,<br/>connectors and assembly"]
+    A["1. Set SMT PCB requirements<br/>packages, resistors, connectors and assembly"]
     B["2. User and agent agree components,<br/>locations and design constraints"]
     C["3. Agent directs KiCad Python tools<br/>to generate placement and routing inputs"]
     D["4. Freerouting finds copper paths;<br/>KiCad imports the returned routes"]
