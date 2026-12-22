@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -150,6 +150,23 @@ class DiskFlashTaskTests(unittest.TestCase):
                 with self.assertRaises(subprocess.CalledProcessError):
                     disk_task.run("C", disk_task.CONFIRMATION, True)
                 self.assertEqual(run.call_count, failed_step + 1)
+
+    def test_command_failures_report_cleanly_and_stop(self) -> None:
+        for failed_step in (0, 1, 2):
+            with self.subTest(failed_step=failed_step):
+                stderr = io.StringIO()
+                with patch.object(disk_task.sys, "argv", [
+                    "pico_disk_task.py", "--selection", "C", "--confirmation",
+                    disk_task.CONFIRMATION, "--build-apps",
+                ]), patch.object(disk_task.subprocess, "run") as run, \
+                        redirect_stderr(stderr):
+                    run.side_effect = [None] * failed_step + [
+                        subprocess.CalledProcessError(2, "command")
+                    ]
+                    self.assertEqual(disk_task.main(), 2)
+                self.assertEqual(run.call_count, failed_step + 1)
+                self.assertEqual(stderr.getvalue(),
+                                 "Disk task failed (exit code 2); see output above.\n")
 
     def test_disk_task_cancellation_does_not_run_commands(self) -> None:
         with redirect_stdout(io.StringIO()), \

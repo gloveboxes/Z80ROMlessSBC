@@ -81,7 +81,12 @@ def main() -> int:
     parser.add_argument("--confirmation", required=True)
     parser.add_argument("--build-apps", action="store_true")
     args = parser.parse_args()
-    return run(args.selection, args.confirmation, args.build_apps)
+    try:
+        return run(args.selection, args.confirmation, args.build_apps)
+    except subprocess.CalledProcessError as error:
+        print(f"Disk task failed (exit code {error.returncode}); see output above.",
+              file=sys.stderr)
+        return error.returncode if error.returncode > 0 else 1
 
 
 if __name__ == "__main__":
