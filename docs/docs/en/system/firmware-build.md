@@ -1,250 +1,59 @@
-# 7. Reference Firmware Implementations
+# Firmware build and provisioning
 
-Build from the repository’s [maintained sources](../reference/source-index.md).
-The [phase pages](../implementation/index.md) include current code directly
-from the checkout. For native tests, Z80 emulation, and SDK cross-builds, see
-[Building and Testing Pico C Firmware](firmware-testing.md).
+Select the firmware that matches your board. The
+[toolchain](../toolchain.md) covers setup and the
+[VS Code task catalog](../agent-skills-and-tasks.md#firmware-and-cpm-system)
+lists build and deployment operations.
 
-## Breadboard-first, shared Pico firmware
+## Firmware and CP/M build { #building-the-full-image-set }
 
-Firmware targets the breadboard circuit. Match firmware to the installed
-hardware; early walking-output diagnostics require their specified population.
-
-SDK startup uses a 144 MHz system clock and independent 48 MHz USB clock.
-Phase 9 runs at 120 MHz Pico / 20 MHz Z80. Phase 10 also offers two
-[overclock targets](#phase-10-pio-banking). Both exceed the RP2350's
-150 MHz and Z84C0020PEC's 20 MHz ratings. See
-[frequency qualification](../implementation/frequency-qualification.md).
-
-Phases 9 and 10 generate the Z80 clock and complete every I/O cycle in PIO.
-Without PIO resources, CP/M start fails closed. Without verified bank
-hardware, I/O continues but runtime banking is unavailable. The diagnostic Phase 9
-image starts CP/M on command; its automatic-loader variant and Phase 10 start
-on reset without waiting for USB.
-
-## Choose the image for your current phase
-
-**Pico firmware** supervises the board; **Z80 programs** execute from SRAM
-loaded through injected Z80 instructions. Build only the phase matching your
-installed circuit. Phase 0 is a checklist with no firmware target.
-
-| Phase | Source directory | CMake target |
-| ---: | --- | --- |
-| 1 | `src/stage01_supervisor/` | `z80_stage01_supervisor` |
-| 2 | `src/stage02_buffers_clock/` | `z80_stage02_buffers_clock` |
-| 3 | `src/stage03_mcp23s17/` | `z80_stage03_control_inputs` |
-| 4 | `src/stage04_address_bus/` | `z80_stage04_address_bus` |
-| 5 | `src/stage05_data_bus/` | `z80_stage05_data_bus` |
-| 6 | `src/stage06_sram_dma/` | `z80_stage06_sram_loader` |
-| 6 bus grants | `src/stage06_sram_dma/` | `z80_stage06_bus_grant` |
-| 8 | `src/stage08_virtual_io/` | `z80_stage08_virtual_io` |
-| 9 | `src/stage09_flash_storage/` | `z80_stage09_flash_storage` |
-| 9 automatic loader | `src/stage09_flash_storage/` | `z80_stage09_cpm_loader` |
-| 10, 20 MHz | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal` |
-| 10, 26 MHz | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_26mhz` |
-| 10, 30 MHz SMT | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_30mhz` |
-
-Build the target in the table for your phase. Its UF2 is written to
-`build/src/<source-directory-name>/<target>.uf2`; for example, Phase 3 uses
-`build/src/stage03_mcp23s17/z80_stage03_control_inputs.uf2`.
-
-## VS Code workflow
-
-Select the operation from the consolidated
-[agent skills and VS Code task catalog](../agent-skills-and-tasks.md#vs-code-tasks).
-Firmware-only deployment preserves the boot package, disks, journal and ENV.
-Disk and full-flash replacements create no backups.
-
-### Shared application disks
-
-Stop the emulator and save any session edits you want to keep. Build the apps
-and replace their user-0 files on drives A-D in `src/disks/native/` from the
-repository root:
-
-=== "Linux"
-
-    ```sh
-    python3 Apps/build-cpm-app-disks.py -d src/disks/native
-    ```
-
-=== "macOS"
-
-    ```sh
-    python3 Apps/build-cpm-app-disks.py -d src/disks/native
-    ```
-
-=== "Windows"
-
-    ```powershell
-    py -3 Apps/build-cpm-app-disks.py -d src/disks/native
-    ```
-
-Pass `-d` with the directory containing the four existing disk images.
-See the [disk media README](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/disks/README.md#building-application-disks)
-for submodule setup and tool requirements. Refresh the emulator session to use
-the rebuilt apps. Pico disk deployment reads the same native images.
-
-### Host emulator
-
-The Docker emulator runs on macOS, Linux and Windows and does not access the
-Pico. DCC builds run on the host; Z80 tools and execution run in Docker.
-
-Stop the emulator and save wanted session changes before refreshing or starting:
-both replace session disks from `src/disks/native/`. Drive A gets current system
-records and AUTORUN; other application files come from the native sources.
-The container image's bundled sources alone are not the current SBC system.
-See [interactive use and C debugging](../cpm-dcc/interactive.md) and
-[execution-test requirements](firmware-testing.md#4-z80-execution-tests).
-
-### Stage 11 sound-engine boards
-
-The Stage 11 operations build, flash and open the USB console on a **separate
-Pico**, not the Z80 supervisor. Identify the board and check wiring and power
-before accepting the confirmation.
-
-Follow the maintained [ISP wiring and programming procedure](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/src/stage11_extension_board/flash_ATTiny85)
-and [sound-test procedure](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/src/stage11_extension_board/test_ATTiny85).
-
-### PCB fabrication
-
-Save and close the SMT project in KiCad first. See the
-[SMT build procedure](../pcb/smt.md).
-
-## 7.1 Firmware and CP/M Build
-
-Phase 10 combines flash disks, the CP/M loader, and WebSocket terminal.
-The image target also assembles the optimized CCP/BDOS and board BIOS.
-
-Install and configure the [firmware build tools](../manual-toolchain.md).
-Use the [task catalog](../agent-skills-and-tasks.md#firmware-and-cpm-system)
-to select the matching build and deployment operation.
-
-Phase 10 opens USB configuration when Wi-Fi credentials are missing; use
-**Ctrl-] c** later. Settings are stored in ENV, including `WIFI_SSID`,
-`WIFI_PASSWORD`, and optional `FS_SERVER`; keep credentials out of build
-arguments. USB CP/M remains available without Wi-Fi. The shell also configures
-chat, weather, and timezone. Quitting after saved changes flushes disks and
-reboots; save application work first. See [Phase 10 setup](../implementation/phase-10-websocket.md).
-Remote-FS I/O remains deferred.
-
-### Building the full image set
-
-From the configured repository root:
+From the repository root:
 
 ```sh
+cmake -S . -B build -G Ninja -DPICO_BOARD=pico2_w
 cmake --build build --target z80_cpm_images -j
 ```
 
-CMake uses Docker for Z80 assembly and CP/M image tools on macOS, Linux and
-Windows. The Pico SDK and Arm compiler run on the host.
+The Pico SDK builds firmware on the host; the shared container assembles
+CP/M and prepares disk images. Outputs in `build/cpm/` include:
 
-The `z80_cpm_images` target builds Phase 10 and writes these files to `build/cpm/`:
-
-| Artifact | Purpose |
+| Artifact | Contents |
 | --- | --- |
-| `z80boot.pkg` | Header, CRCs, and reset-ready 64 KiB Z80 image |
-| `drive_a_cpm63k-z80.img` | Native CP/M system disk with the Z80 SBC BIOS and native AUTORUN |
-| `AUTORUN.COM` | Native auto-run configuration utility, also installed on drive A |
-| `drive_b_bdsc.img` through `drive_d_blank.img` | Unchanged copies of the 512 KiB native source disks |
-| `z80romless-flash.bin` | Complete 4 MiB initial-provisioning image |
-| `manifest.json` | Geometry, addresses, sizes, and SHA-256 values |
+| `z80boot.pkg` | CRC-checked 64 KiB Z80 startup image |
+| `drive_a_cpm63k-z80.img` | System disk, including BIOS-matched system records |
+| `drive_b_bdsc.img` to `drive_d_blank.img` | Native disk copies |
+| `AUTORUN.COM` | CP/M auto-run configuration utility |
+| `z80romless-flash.bin` | Complete 4 MiB provisioning image |
+| `manifest.json` | Sizes, addresses and SHA-256 hashes |
 
-AUTORUN supports cold-only, warm-only, both, and disabled modes. Fresh Drive A
-images disable it; settings occupy the final reserved system record. See
-[native auto-run](../implementation/phase-9-flash-storage.md#native-cpm-auto-run).
+For USB-only Phase 9, build `z80_stage09_cpm_images` (manual load/start,
+`build/cpm-stage09/`) or `z80_stage09_cpm_loader_images`
+(automatic startup, `build/cpm-stage09-loader/`).
 
-For USB-only Phase 9, choose one of these targets:
+## Choose the image for your current phase
 
-| Target | Output directory | Startup |
-| --- | --- | --- |
-| `z80_stage09_cpm_images` | `build/cpm-stage09/` | Ctrl+] `l` loads/verifies SRAM; Ctrl+] `g` starts CP/M |
-| `z80_stage09_cpm_loader_images` | `build/cpm-stage09-loader/` | Automatically loads/verifies SRAM and starts CP/M on reset |
+??? info "Phase-specific firmware targets"
 
-Both produce the same artifact names with their respective Phase 9 firmware.
-The manual variant’s Ctrl+] `t` disk test requires a reboot and fresh load before
-CP/M. See the [Phase 9 workflows](../implementation/phase-9-flash-storage.md#controlled-usb-workflow).
+    | Phase | Source directory | CMake target |
+    | ---: | --- | --- |
+    | 1 | `src/stage01_supervisor/` | `z80_stage01_supervisor` |
+    | 2 | `src/stage02_buffers_clock/` | `z80_stage02_buffers_clock` |
+    | 3 | `src/stage03_mcp23s17/` | `z80_stage03_control_inputs` |
+    | 4 | `src/stage04_address_bus/` | `z80_stage04_address_bus` |
+    | 5 | `src/stage05_data_bus/` | `z80_stage05_data_bus` |
+    | 6 | `src/stage06_sram_dma/` | `z80_stage06_sram_loader` |
+    | 6 bus grants | `src/stage06_sram_dma/` | `z80_stage06_bus_grant` |
+    | 8 | `src/stage08_virtual_io/` | `z80_stage08_virtual_io` |
+    | 9 | `src/stage09_flash_storage/` | `z80_stage09_flash_storage` |
+    | 9 automatic loader | `src/stage09_flash_storage/` | `z80_stage09_cpm_loader` |
+    | 10, 20 MHz | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal` |
+    | 10, 26 MHz | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_26mhz` |
+    | 10, 30 MHz SMT | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_30mhz` |
 
-Run the [CP/M image-construction checks](firmware-testing.md#5-validate-cpm-image-construction)
-inside the container on macOS, or with installed host tools on other platforms.
-
-### macOS console with picocom
-
-Install a serial terminal using [Toolchain](../toolchain.md#install-a-serial-terminal).
-With the phase firmware running (not BOOTSEL), list its serial ports:
-
-```sh
-ls /dev/cu.usbmodem*
-```
-
-Identify the port belonging to the Pico, then start the terminal, replacing
-the example device name with the one listed on your computer:
-
-```sh
-picocom --baud 115200 --databits 8 --parity n --stopbits 1 --flow n /dev/cu.usbmodemXXXX
-```
-
-Follow the [power requirements](../system/firmware-build.md#deployment-task-requirements)
-before connecting USB. Keep `picocom` open
-during console-driven tests. For Phase 1, type `s` to sample the inputs and
-`w` to run the control-output walking-one test; neither command needs Enter.
-Run `w` only with the required Phase 1 hardware population. To exit `picocom`,
-press **Ctrl+A**, then **Ctrl+X**. Close it before programming the Pico again
-or opening another terminal on the same port.
-
-## 7.2 Flash Provisioning
-
-!!! warning "Finish any running hardware test before provisioning"
-    Building does not deploy. Do not replace firmware, open a second serial
-    owner, or reset the Pico during an active soak. Disk/full-image replacement
-    is destructive. This non-production development workflow creates no backups.
-
-### Update tools
-
-VS Code automation uses `scripts/pico_build.py` for firmware builds and
-`scripts/pico_flash.py` for firmware, disk, and CP/M updates. The flashing
-script uses `pico_supervisor.py` for serial discovery/control. Full-flash
-provisioning tasks call `picotool` directly. See
-[USB setup](../manual-toolchain.md#python-packages-and-usb-console)
-and [device selection and diagnostics](#device-selection-and-diagnostics) below.
-
-| Change | Procedure | Replaced data |
-| --- | --- | --- |
-| Firmware only | [Firmware task](../agent-skills-and-tasks.md#firmware-and-cpm-system) | Firmware; preserves CP/M, disks, journal, and ENV |
-| Selected disks | [Disk task](../agent-skills-and-tasks.md#disk-deployment) | Selected drives only |
-| CP/M assembly | [CP/M system task](../agent-skills-and-tasks.md#firmware-and-cpm-system) | Matching boot package and Drive A, including its files |
-| Initial provisioning | [Full-flash task](../agent-skills-and-tasks.md#firmware-and-cpm-system) | Entire flash, including disks and ENV |
-
-Selective storage updates require matching `z80sbc-storage:` firmware metadata
-and compatible BIOS geometry. For an existing 512 KiB installation without
-metadata, update firmware first. Stop/flush and recover any pending journal before replacing disks.
-Updating the boot package alone leaves stale system records on Drive A.
-
-### Full provisioning
-
-Save required disks and settings first; full provisioning replaces all 4 MiB
-without backups. Select the PCB or Breadboard full-flash operation from the
-[task catalog](../agent-skills-and-tasks.md#firmware-and-cpm-system), then
-follow its device-selection and power prompts.
-
-For routine updates, use the firmware-only, CP/M-system, or selected-disk tasks
-above. These preserve unselected regions.
-
-Flash offsets (picotool addresses include the `0x10000000` XIP base):
-
-| Region | Flash offset |
-| --- | --- |
-| Boot package | `0x1E0000` |
-| ENV (preserve during boot updates) | `0x1FE000`–`0x1FFFFF` |
-| Drive A / B / C / D | `0x200000` / `0x280000` / `0x300000` / `0x380000` |
-
-After Phase 10 joins Wi-Fi, open `http://<pico-dhcp-address>/`.
-HTTP and WebSocket share default port 80.
-Use **Ctrl-] s** for supervisor status. Disk writes persist across reboots;
-full provisioning replaces them.
+The UF2 is written to `build/src/<source-directory-name>/<target>.uf2`.
+Each [bring-up phase](../implementation/index.md) specifies its hardware.
 
 ### Phase 10 PIO banking
-
-All Phase 10 targets use the same PIO banking protocol.
 
 | Target | Pico `clk_sys` | Z80 CLK | Nominal HIGH/LOW |
 | --- | ---: | ---: | ---: |
@@ -252,96 +61,78 @@ All Phase 10 targets use the same PIO banking protocol.
 | `z80_stage10_websocket_terminal_26mhz` | 156 MHz | 26 MHz | 19.23 ns |
 | `z80_stage10_websocket_terminal_30mhz` | 240 MHz | 30 MHz | 16.67 ns |
 
-The experimental SMT target uses a 1440 MHz PLL divided by 3 and 2.
-PIO0 generates four ticks HIGH and four LOW. PIO1 divides the system clock
-by two to retain 120 MHz I/O timing. The flash clock and the CYW43 PIO state
-machine each run at 60 MHz. USB uses its independent 48 MHz clock.
+26 and 30 MHz are overclocked configurations. The 30 MHz SMT target runs
+PIO1 at 120 MHz and flash/CYW43 SPI at 60 MHz. Qualify each board's timing
+using the [frequency plan](../implementation/frequency-qualification.md).
 
-Build all three firmware images without flashing.
+## Flash provisioning { #72-flash-provisioning }
 
-```sh
-cmake -S . -B build -G Ninja -DPICO_BOARD=pico2_w
-cmake --build build --target z80_stage10_websocket_terminal \
-  z80_stage10_websocket_terminal_26mhz z80_stage10_websocket_terminal_30mhz -j
-```
+### VS Code deployment options
 
-Phases 9 and 10 link `z80_runtime_pio`; there is no PWM or software-trap
-build option for them. Qualify clock and bus timing on each PCB.
+| Update | Task catalog | Replaced data |
+| --- | --- | --- |
+| Firmware | [Firmware](../agent-skills-and-tasks.md#firmware-and-cpm-system) | Pico firmware only |
+| CP/M assembly | [CP/M system](../agent-skills-and-tasks.md#firmware-and-cpm-system) | Matching boot package and Drive A, including its files |
+| Selected disks | [Disks](../agent-skills-and-tasks.md#disk-deployment) | Selected drives; all-drive update includes boot package |
+| Initial setup | [Full flash](../agent-skills-and-tasks.md#firmware-and-cpm-system) | All 4 MiB, including disks and ENV |
 
-See the [board verification notes](../hardware/address-interface.md#board-verification-and-recovery).
+### Full provisioning
 
-## Deployment task requirements
+Save wanted data first. Choose the full-flash task for your PCB or
+breadboard, then follow its power and BOOTSEL prompts.
 
-- Save application work and finish active tests before deployment. Tasks force
-  BOOTSEL entry without a running-firmware stop/flush handshake.
-- Apply external **+5 V before USB**, keep it applied during programming, and
-  disconnect USB before removing +5 V. Program Phase 1 off-board initially.
-- If USB BOOTSEL entry fails, hold BOOTSEL while connecting the Pico as directed
-  by the phase guide.
-- A new Pico has no firmware serial port. Force-flash tasks discover a unique
-  RP2350 already in BOOTSEL by chip ID; select `--serial SERIAL` when multiple
-  devices are connected. An explicit `--port` requires running USB serial firmware.
-- Flash tasks verify bytes and reboot; verification does not prove CP/M boots.
-  Disk/full-flash replacement creates no backups.
+The [flash layout](operation.md#63-onboard-flash-cpm-disk-storage) lists
+offsets. Firmware-only and selective disk updates preserve ENV.
+CP/M system updates require a matching boot package and Drive A.
 
-### Storage update checks
+### Deployment task requirements
 
-The disk task uses `src/disks/native/`, matching the interactive emulator,
-and validates those images while building the flash inputs. Choosing all drives
-also updates the matching boot package. Image preparation for the system, the
-disk task, and full provisioning runs in the shared Docker container; firmware
-builds and flashing run on the host. These tasks do not compile applications.
-Drive B is copied unchanged. The CP/M
-system task assembles current `.asm` files without regenerating them through
-`disassemble_cpm64.py`; outputs go to `build/cpm-system-update/`.
+- Finish active hardware tests, save CP/M work and close the serial terminal.
+  Force-flash tasks can enter BOOTSEL without a firmware stop/flush.
+- Apply external +5 V **before USB** and disconnect USB before removing +5 V.
+  Program Phase 1 off-board initially.
+- Verify the intended board's identity. Use BOOTSEL manually if necessary.
+- Recover any pending journal before storage replacement. Disk and full-flash
+  tasks create no backups; multi-drive writes are not atomic.
 
-Selective updates check installed layout metadata, boot/Drive A compatibility,
-and journal state before writing. A pending journal must be recovered first.
-Failed writes leave BOOTSEL without automatic retry/reboot. Multi-drive writes
-are not atomic: an earlier drive may already be replaced when a later one fails.
+The tools verify programmed bytes and reboot after a successful flash.
+Failed selective writes leave the Pico in BOOTSEL for investigation.
 
 ### Device selection and diagnostics
 
-Tools select a unique Pico automatically. With several connected, specify
-`--serial DEVICE_SERIAL`. Close the serial terminal before standalone
-supervisor commands; flashing can close verified picocom owners but rejects
-unknown owners.
-
-| Command after `.venv-flash/bin/python scripts/pico_supervisor.py` | Purpose |
-| --- | --- |
-| `ports` | List devices without opening them |
-| `status` / `help` | Read status or the running firmware’s command menu |
-| `stop` | Stop/flush CP/M and confirm clean storage |
-| `wait-boot` | Await a fresh prompt and check status; does not reset |
-
-Supervisor commands use the Phase 9/10 USB protocol. Earlier firmware uses its
-phase-specific controls. See each script’s `--help` for current options.
-
-For custom deployments, `pico_flash.py` supports `firmware`, `system`, and
-`disks`. Without `--force`, it requests a clean stop/flush. Useful options:
-
-| Option/command | Purpose |
-| --- | --- |
-| `--port PORT` / `--serial SERIAL` | Restrict device selection |
-| `--no-disconnect` | Refuse a busy serial port |
-| `--stopped` | Use an operator-confirmed clean stop |
-| `--bootsel --stopped --serial SERIAL` | Select a device already in BOOTSEL |
-| `--no-reboot` | Remain in BOOTSEL after writes |
-| `prepare --power-confirmed` | Stop/flush, enter BOOTSEL, and check journal without writing |
-| `journal --serial SERIAL` | Read-check journal slots in BOOTSEL |
-
-`prepare` changes device state. Investigate failed stops or journal checks;
-do not bypass them. Custom disk inputs use repeated `--drive DRIVE=IMAGE`:
-native images are 524,288 bytes; Altair sources are accepted for B–D, while
-A requires a prepared native image matching the installed boot package.
-
-- **Missing `serial`:** install `scripts/requirements-flash.txt` in `.venv-flash`.
-- **No unique Pico:** list ports and select the intended serial number.
-- **Failed stop/write:** retain diagnostics and investigate before retrying.
-
-Host-only script checks (no Pico access):
+Tools select a unique Pico; specify `--serial DEVICE_SERIAL` if several
+are connected. The standalone USB supervisor uses:
 
 ```sh
-.venv-flash/bin/python -m unittest discover -s scripts -p 'test_pico*.py' -v
-.venv-flash/bin/python -m unittest discover -s src/disks -p 'test_*.py' -v
+.venv-flash/bin/python scripts/pico_supervisor.py ports
 ```
+
+Other commands include `status`, `help`, `stop` (flush and clean stop)
+and `wait-boot`. Use `--help` for script options.
+
+Custom deployments use `scripts/pico_flash.py` (`firmware`, `system`,
+`disks`). Without `--force` it requests a clean stop/flush; `prepare
+--power-confirmed` enters BOOTSEL and checks the journal without writing.
+See [USB tool setup](../manual-toolchain.md#python-packages-and-usb-console).
+
+## Shared application disks
+
+Stop the emulator, save wanted session changes, then from the repository root:
+
+```sh
+python3 Apps/build-cpm-app-disks.py -d src/disks/native
+```
+
+On Windows use `py -3`. The same four native 512 KiB images feed the
+emulator and flash tasks. See [disk media setup](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/disks/README.md#building-application-disks)
+and [interactive emulator](../cpm-dcc/interactive.md).
+
+## macOS console with picocom
+
+```sh
+ls /dev/cu.usbmodem*
+picocom --baud 115200 --databits 8 --parity n --stopbits 1 --flow n /dev/cu.usbmodemXXXX
+```
+
+Replace the example with the Pico's actual port. Exit with Ctrl+A, Ctrl+X.
+See [USB connection](../getting-started/usb.md) and [Wi-Fi setup](../getting-started/wifi.md).

@@ -1,132 +1,77 @@
-# SRAM Loading and Bank Switching
+# SRAM loading and bank switching
 
-The Z80 alone drives SRAM addresses and write strobes. The Pico loads and
-verifies memory by supplying instructions under a slow clock, then releases
-the Z80 to execute from SRAM. BUSREQ/BUSACK pauses the CPU for flash work;
-it does not permit Pico memory mastering.
+The Z80 drives all SRAM addresses and write strobes. The Pico supplies
+instructions during loading and controls SRAM bank selection at runtime.
 
-For breadboard wiring, use the implementation checklists:
-[Phase 3 control/port monitor](../implementation/phase-3-address-generator.md#wiring-control-and-port-monitor),
-[Phase 4 address trunk and bank select](../implementation/phase-4-address-bus.md),
-and [Phase 6 SRAM loading](../implementation/phase-6-sram.md).
+## Loader sequence
+
+1. Isolate both data paths, stop CLK and reset the Z80.
+2. Inhibit SRAM reads and inject `LD HL,nn` and `LD (HL),n` instructions.
+   The Z80 writes each byte.
+3. Inject `LD A,(HL)` to verify every byte, enabling SRAM reads and the receive
+   buffer for the read cycle.
+4. On success, reset to PC zero, isolate both Pico data paths and start normal
+   execution. On failure, hold RESET# LOW and stop CLK.
+
+The slow loader clocks include settling delays. See
+[SRAM loading and tests](../implementation/phase-6-sram.md),
+[sram.c](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/sram.c)
+and [cpu.c](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/cpu.c).
 
 ## Banked 128 KiB SRAM
 
-The AS6C1008 provides two 64 KiB banks. GP8 controls A16 through U4 AHCT244;
-port `0x07` selects the bank. Switching affects all addresses, including code,
-stack, and vectors, so applications must use the
-[BIOS transfer API](../system/cpm-execution.md#banked-memory-bios-extension-abi-10).
+The AS6C1008 exposes two 64 KiB banks. GP8 drives address line A16 through
+U4 (AHCT244), with R24 pulling A16 LOW at startup.
 
-### Physical bank-select path
-
-The breadboard [Phase 4 checklist](../implementation/phase-4-address-bus.md#sram-bank-select)
-owns the GP8–U4–A16 wiring and R24 pull-down. GP8 is dedicated to bank
-selection and is not exposed on J2.
-
-### PIO acceleration
-
-Phases 9 and 10 complete every Z80 I/O cycle in PIO. A PIO0 state machine
-(4 words, beside the status OLED's I2C) generates the Z80 clock. PIO1 is
-claimed exclusively for the I/O engine (29 words) and holds that clock through
-PIO0 IRQ 1 with the RP2350's
-`IRQ PREV`. PIO2 is left to the CYW43 SPI driver, which takes the highest free
-block. PIO1 owns GP6-GP17 while CP/M runs: `SET` drives UP_OE#/DOWN_OE#, `OUT`
-drives A16, IO_RELEASE and D0-D7 (with their pin directions), side-set drives
-IO_RELEASE and `JMP PIN` tests RD#. The board's 10 kOhm IORQ#/RD#/WR#
-pull-ups keep a granted bus inactive, so the engine needs no BUSACK# recheck
-after IORQ#.
-
-Every cycle holds CLK LOW at its next LOW phase, then:
-
-- **OUT:** PIO enables U10, samples after at least eight PIO1 ticks,
-  releases WAIT and lets CLK free-run; U10 only drives the Pico side. `OUT 07h`
-  drives D0 onto A16 while SRAM is deselected. Other ports autopush a 32-bit
-  snapshot (data bits 0-7, A0/A1/A2/A4 bits 8-11, RD# bit 17, WR# bit 18) into
-  the 4-entry RX FIFO; when it is full, PIO stalls before WAIT release.
-- **IN:** PIO pushes a request snapshot and waits on its TX FIFO. Core 0
-  replies with the OUT pin word (A16 unchanged, IO_RELEASE LOW, D0-D7) and the
-  driving and idle pin directions. PIO drives D0-D7, enables U9 and releases
-  WAIT with CLK still LOW for at least eight ticks, then runs exactly two
-  clocks: TW samples WAIT inactive and T3's falling edge samples the data. It
-  clears the hold and sets it again seven PIO1 ticks later. At 20 and
-  26 MHz, this puts the hold at system tick 7 between checks at 6 and 12.
-  At 30 MHz, it lands at tick 14 between checks at 8 and 16. After IORQ#
-  rises, PIO isolates U9, rearms WAIT, returns D0-D7 to inputs and only
-  then resumes CLK. The next opcode fetch therefore never sees the Pico
-  driving the bus at the next T1 edge.
-
-Core 0 services both FIFOs from the PIO1 RX-not-empty IRQ in bus order, so an
-IN always observes every earlier OUT; it also drains them before granting the
-bus or deciding a stop. Snapshots with neither or both strobes fail closed.
-Hardware WAIT uses the SN74HCT32N on the breadboard and the SN74AHCT32DR
-on the SMT PCB.
-
-If either PIO resource cannot be allocated, CP/M start fails closed. Without
-verified bank hardware, PIO1 keeps GP8/A16 on SIO, so other I/O continues but
-banking reports unavailable. The [Z80 and Pico clock pair](../system/firmware-build.md#phase-10-pio-banking)
-is fixed at boot. Stuck transactions trigger fail-closed recovery
-after 500 ms.
-
-### Firmware and port contract
-
-Loading probes bank isolation, initializes/verifies bank-1 metadata and the
-mirrored BIOS page, and restores bank 0. Failed banking checks allow the base
-64 KiB loader to continue. A new image load resets the banked heap; warm boot
-preserves it.
-
-| Operation | Meaning |
+| Port operation | Behavior |
 | --- | --- |
-| `IN A,(07h)` | `B4h`: bank 0 ready; `B5h`: bank 1 ready; `00h`: unavailable |
-| `OUT (07h),A` | PIO selects `A & 1`; ignored without active PIO |
+| `OUT (07h),A` | Select bank using bit 0 of A; requires verified bank hardware and active PIO |
+| `IN A,(07h)` | `B4h` = bank 0 ready, `B5h` = bank 1 ready, `00h` = unavailable |
 
-Status reads use the firmware trap. Port aliases follow `address & 0x17`;
-see the [port reference](../system/io-ports.md). INT#/NMI# remain inactive on
-this board; the transfer API preserves maskable interrupt state but does not
-support NMI or reentrant calls.
+Switching banks changes code, data, stack and interrupt vectors together.
+Use the [BIOS transfer API](../system/cpm-execution.md#banked-memory-bios-extension-abi-10)
+for safe cross-bank access.
 
-### dcc banked heap example
+The loader verifies isolation, initializes bank-1 system memory and returns
+to bank 0. If banking checks fail, the base 64 KiB system can still run.
+A fresh image load initializes banked memory; warm boot preserves it.
 
-[examples/BANKED](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/BANKED)
-provides `bmalloc`/`bfree` handles and `bread`/`bwrite` through base-bank buffers.
-Handles are not C pointers. Capacity is 65,024 bytes in 256-byte allocations;
-the metadata block and top BIOS page are reserved.
+Wiring is covered by [Phase 3 control and port monitoring](../implementation/phase-3-address-generator.md#wiring-control-and-port-monitor)
+and [Phase 4 bank select](../implementation/phase-4-address-bus.md#sram-bank-select).
+GP8 is dedicated to A16 and is absent from J2.
 
-The BIOS copies 16-byte bursts; the C library buffers partial transfers.
-See the [memory map](../system/cpm-execution.md#cpm-memory-map-reference) and [BIOS ABI](../system/cpm-execution.md#banked-memory-bios-extension-abi-10)
-for bounds and register conventions. Deploy matching firmware, boot package,
-and Drive A system records. Changes to `src/common/banked_transfer.asm`
-require regenerating its supervisor header with `scripts/build-banked-transfer.py`.
+## PIO acceleration
 
-## Loader Sequence
+Phases 9–10 use the RP2350's programmable I/O (PIO) peripherals for timing.
 
-1. Isolate both data paths, stop the execution clock, and reset the Z80.
-2. Inhibit SRAM reads while supplying `LD HL,nn` and `LD (HL),n` bytes.
-   The Z80 performs each memory write.
-3. Verify with injected `LD A,(HL)`, enabling SRAM reads and the downward
-   buffer only for the read cycle. Compare every byte.
-4. On success, reset to PC zero, isolate the Pico data paths, enable normal
-   SRAM reads, and start execution. On failure, hold RESET# LOW and stop CLK.
+| Block | Assignment |
+| --- | --- |
+| PIO0 | Z80 clock (4 instructions), shared with OLED I2C |
+| PIO1 | I/O engine (29 instructions), owns GP6–GP17 |
+| PIO2 | CYW43 Wi-Fi SPI |
 
-Slow steps include settling delays; boot duration depends on software and
-buffer turnaround as well as clock pulses. See maintained
-[sram.c](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/sram.c)
-and [cpu.c](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/cpu.c).
-These are loader operations, not runtime DMA.
+PIO1 holds PIO0's CLK LOW through IRQ flag 1 using `IRQ PREV`. The
+SN74HCT32N (breadboard) or SN74AHCT32DR (SMT) asserts WAIT# in fixed logic.
 
-### Board verification and recovery
+- **OUT:** enable U10, settle for eight PIO1 ticks and sample data. Port
+  `07h` drives A16 while SRAM is deselected. Other writes enter the four-word
+  RX FIFO. A full FIFO holds WAIT#.
+- **IN:** queue the request and wait for core 0's reply. Drive D0–D7 through
+  U9, settle for at least eight ticks, release WAIT# and run exactly two
+  clocks. Isolate U9 and return data pins to inputs before resuming CLK.
 
-The board has passed repeated 20 MHz PIO boots and `BANKED.COM`, including
-32 KiB copies, bounds, reuse, exhaustion, and the final heap byte. This
-establishes operation on that board; copy throughput and electrical margins
-have not been measured.
+Core 0 drains FIFO entries in bus order so an IN observes every earlier OUT.
+If PIO cannot start, RESET# remains LOW. When bank 1 is unavailable, GP8
+remains on SIO and PIO still serves ordinary I/O.
 
-Deploy the selected PCB firmware with the matching operation in the
-[task catalog](../agent-skills-and-tasks.md#firmware-and-cpm-system), confirm
-the CP/M prompt, run `BANKED`, then inspect **Ctrl-] s** for
-`[pio] active=1 running=1`.
-Firmware-only updates preserve the matching CP/M package, disks, and ENV.
+See [PIO pin mappings and FIFO format](../system/cpm-execution.md#pio-io-engine-reference)
+and the maintained [PIO program](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/banked_io.pio).
 
-Host regressions cover PIO instruction timing, bus grants, console handoff,
-and an interrupt during clock startup. Clock frequency is published before
-PIO starts so an early BIOS interrupt can resume it correctly. Host models
-complement physical CLK/WAIT#/A16/SRAM-control captures.
+## Board verification and recovery
+
+Repeated 20 MHz PIO boots and `BANKED.COM` have passed on the project board,
+including 32 KiB copies, allocation bounds, reuse and exhaustion. Electrical
+margins and transfer throughput require separate measurements.
+
+After boot, run `BANKED` and use **Ctrl-] s** to check
+`[pio] active=1 running=1`. See [frequency qualification](../implementation/frequency-qualification.md).
