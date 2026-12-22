@@ -78,3 +78,29 @@ python3 scripts/z80_container.py start
 ```
 
 [Davit](https://github.com/maheskrishnan/davit-apple-container) is an optional graphical container manager. Apple Container and Docker use separate session directories.
+
+## Python environments
+
+From the repository root, create separate environments for Pico flash tools and
+the MkDocs website:
+
+=== "macOS or Linux"
+
+    ```sh
+    python3 -m venv .venv-flash
+    .venv-flash/bin/python -m pip install -r scripts/requirements-flash.txt
+    python3 -m venv docs/docs/.venv
+    docs/docs/.venv/bin/python -m pip install -r docs/docs/requirements.txt
+    ```
+
+=== "Windows"
+
+    ```powershell
+    py -3 -m venv .venv-flash
+    .\.venv-flash\Scripts\python.exe -m pip install -r scripts\requirements-flash.txt
+    py -3 -m venv docs\docs\.venv
+    .\docs\docs\.venv\Scripts\python.exe -m pip install -r docs\docs\requirements.txt
+    ```
+
+VS Code flash tasks prepare the flash environment automatically. See
+[building the documentation](development/building-docs.md) for the MkDocs build.
