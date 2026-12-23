@@ -30,6 +30,10 @@ char active_hostname[32];
 // Binary IPv4 behind the published address text; 0 means none is published.
 uint32_t published_ipv4;
 unsigned published_signal_bars;
+// Core 1 measures gaps between CYW43 polls while associated.
+uint64_t last_poll_us;
+bool have_poll_time;
+uint32_t poll_gap_max_us;
 
 void publish_signal_bars(unsigned bars) {
   if (bars != published_signal_bars) {
@@ -40,6 +44,7 @@ void publish_signal_bars(unsigned bars) {
 
 void clear_address() {
   ++network_generation;
+  have_poll_time = false;
   z80_oled_set_wifi_ssid("");
   publish_signal_bars(0);
   z80_io_ports_set_network_address("");
@@ -124,9 +129,15 @@ extern "C" uint32_t z80_network_generation(void) {
   return network_generation;
 }
 
+extern "C" uint32_t z80_network_poll_gap_max_us(void) {
+  return __atomic_load_n(&poll_gap_max_us, __ATOMIC_RELAXED);
+}
+
 extern "C" bool z80_network_poll(bool allow_portal) {
-  if (!z80_wireless_init())
+  if (!z80_wireless_init()) {
+    have_poll_time = false;
     return false;
+  }
   const z80_network_config_t *config = z80_network_config();
   if (config == nullptr) {
     if (wifi_state != WifiState::uninitialized) {
@@ -137,6 +148,18 @@ extern "C" bool z80_network_poll(bool allow_portal) {
     }
   }
   bool portal_active = z80_network_portal_service(allow_portal);
+  if (wifi_state == WifiState::online && !portal_active && config != nullptr) {
+    const uint64_t now = time_us_64();
+    const uint64_t gap = now - last_poll_us;
+    if (have_poll_time && gap > __atomic_load_n(&poll_gap_max_us, __ATOMIC_RELAXED))
+      __atomic_store_n(&poll_gap_max_us,
+                       gap > UINT32_MAX ? UINT32_MAX : (uint32_t)gap,
+                       __ATOMIC_RELAXED);
+    last_poll_us = now;
+    have_poll_time = true;
+  } else {
+    have_poll_time = false;
+  }
   cyw43_arch_poll();
   if (portal_active || config == nullptr)
     return false;

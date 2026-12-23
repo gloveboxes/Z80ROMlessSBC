@@ -63,7 +63,7 @@ clears console queues. The browser acknowledges output after xterm consumes
 it, and input waits for queue space.
 
 See the [terminal port contract](io-ports.md#terminal-ports) and
-[WebSocket protocol](../implementation/phase-10-websocket.md#acknowledged-terminal-protocol-version-5).
+[WebSocket protocol](../implementation/phase-10-websocket.md#acknowledged-terminal-protocol-version-6).
 
 ## Onboard flash CP/M disk storage { #63-onboard-flash-cpm-disk-storage }
 

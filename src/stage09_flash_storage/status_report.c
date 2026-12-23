@@ -15,6 +15,7 @@
 
 #ifdef Z80_STAGE10_NETWORK
 #include "web_terminal.h"
+#include "network_runtime.h"
 #include "oled_display.h"
 #include "speaker_io.h"
 #endif
@@ -99,6 +100,14 @@ static void print_network_status(bool requested) {
          (unsigned long)web.window_frames, Z80_WEB_TERMINAL_OUTPUT_WINDOW,
          (unsigned long)web.window_frames_peak, (unsigned long)web.staged_bytes,
          Z80_WEB_TERMINAL_FRAME_BYTES);
+  printf("[webcompression] raw=%lu wire=%lu frames=%lu attempts=%lu fallbacks=%lu\n",
+         (unsigned long)web.output_raw_bytes, (unsigned long)web.output_wire_bytes,
+         (unsigned long)web.compressed_frames, (unsigned long)web.compression_attempts,
+         (unsigned long)web.compression_fallbacks);
+  printf("[webperf] compression_us=%lu max_us=%lu would_block=%lu poll_gap_max_us=%lu\n",
+         (unsigned long)web.compression_us, (unsigned long)web.compression_max_us,
+         (unsigned long)web.output_would_block,
+         (unsigned long)z80_network_poll_gap_max_us());
   z80_terminal_buffer_stats_t buffers = z80_terminal_get_buffer_stats();
   printf("[consolebuf] rx=%lu/%lu peak=%lu tx=%lu/%lu peak=%lu\n",
          (unsigned long)buffers.rx_used, (unsigned long)buffers.rx_capacity,

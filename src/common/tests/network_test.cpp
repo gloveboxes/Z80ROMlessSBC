@@ -56,6 +56,7 @@ static bool enqueue_fails;
 // Set while a transport callback runs: callbacks must not transmit.
 static bool in_callback;
 static unsigned clock_reads;
+static uint64_t clock_step_us;
 static bool flush_ok = true;
 static std::vector<uint8_t> sent;
 static std::vector<std::vector<uint8_t>> sent_frames;
@@ -164,7 +165,12 @@ int cyw43_wifi_get_rssi(cyw43_t *state, int32_t *rssi) {
 int cyw43_wifi_leave(cyw43_t *, int) { return PICO_OK; }
 absolute_time_t make_timeout_time_ms(uint32_t delay) { return now + delay * 1000ull; }
 absolute_time_t make_timeout_time_us(uint32_t delay) { return now + delay; }
-uint64_t time_us_64() { ++clock_reads; return now; }
+uint64_t time_us_64() {
+  ++clock_reads;
+  uint64_t result = now;
+  now += clock_step_us;
+  return result;
+}
 bool time_reached(absolute_time_t deadline) { return now >= deadline; }
 static void advance(uint32_t ms) { now += ms * 1000ull; }
 
@@ -303,8 +309,10 @@ static void test_signal_strength() {
   fake_rssi = -59;  // Same displayed level, even though raw RSSI changed.
   advance(14999);
   assert(poll_network() && rssi_reads == 1 && signal_publishes == 1);
+  assert(z80_network_poll_gap_max_us() == 0);
   advance(1);
   assert(poll_network() && rssi_reads == 2 && signal_publishes == 1);
+  assert(z80_network_poll_gap_max_us() == 1000);
 
   for (auto sample : {std::pair<int32_t, unsigned>{-50, 4}, {-70, 2}, {-71, 1}, {-60, 3}}) {
     fake_rssi = sample.first;
@@ -324,6 +332,8 @@ static void test_signal_strength() {
   fake_rssi = -55;
   advance(15000);
   assert(poll_network() && oled_signal_bars == 3 && signal_publishes == publishes + 1);
+  assert(z80_network_poll_gap_max_us() == 15000000);
+  assert(poll_network() && z80_network_poll_gap_max_us() == 15000000);
 }
 
 static void poll_terminal() {
@@ -471,6 +481,24 @@ static void test_input_flow_control() {
   received.clear();
 }
 
+static void append_output(std::vector<uint8_t> &output, const std::vector<uint8_t> &frame) {
+  if (frame[0] == OUTPUT) {
+    output.insert(output.end(), frame.begin() + HEADER_BYTES, frame.end());
+    return;
+  }
+  assert(frame[0] == OUTPUT_LZ4 && frame.size() > HEADER_BYTES + 2);
+  unsigned length = frame[HEADER_BYTES] | (frame[HEADER_BYTES + 1] << 8);
+  assert(length >= COMPRESS_MIN_BYTES && length <= FRAME_BYTES);
+  assert(frame.size() <= HEADER_BYTES + length - COMPRESS_MIN_SAVINGS);
+  std::vector<uint8_t> decoded(length);
+  int size = LZ4_decompress_safe(
+      reinterpret_cast<const char *>(frame.data() + HEADER_BYTES + 2),
+      reinterpret_cast<char *>(decoded.data()), (int)(frame.size() - HEADER_BYTES - 2),
+      (int)decoded.size());
+  assert(size == (int)length);
+  output.insert(output.end(), decoded.begin(), decoded.end());
+}
+
 static void test_output_window() {
   // TCP backpressure: the frame stays staged, its sequence is not consumed
   // and later bytes cannot overtake it.
@@ -483,7 +511,7 @@ static void test_output_window() {
   poll_terminal();
   assert(frames_in_flight() == 0 && output_sequence == 1);
   assert(staged_length == FRAME_BYTES && outgoing.size() == FRAME_BYTES);
-  assert(sent[0] == OUTPUT && sent_sequence() == 1);
+  assert(sent[0] == OUTPUT_LZ4 && sent_sequence() == 1);
   std::vector<uint8_t> first = sent;
   unsigned old_sends = sends;
   poll_terminal();
@@ -500,8 +528,15 @@ static void test_output_window() {
   assert(sent_frames.size() == 2 && sent_frames[0] == first);
   std::vector<uint8_t> delivered;
   for (const auto &frame : sent_frames)
-    delivered.insert(delivered.end(), frame.begin() + HEADER_BYTES, frame.end());
+    append_output(delivered, frame);
   assert(delivered == expected);
+  auto compression_stats = z80_web_terminal_get_stats();
+  assert(compression_stats.output_raw_bytes - old_stats.output_raw_bytes == expected.size());
+  assert(compression_stats.output_wire_bytes - old_stats.output_wire_bytes ==
+         sent_frames[0].size() + sent_frames[1].size() - 2 * HEADER_BYTES);
+  assert(compression_stats.compressed_frames - old_stats.compressed_frames == 2);
+  assert(compression_stats.compression_attempts - old_stats.compression_attempts == 2);
+  assert(compression_stats.output_would_block - old_stats.output_would_block == 2);
   flush_ok = true;
   // TCP owns accepted frames: no timer ever sends one again.
   old_sends = sends;
@@ -534,7 +569,7 @@ static void test_output_window() {
   assert(sends == old_sends && frames_in_flight() == OUTPUT_WINDOW - 2);
   poll_terminal();
   assert(sends == old_sends + 1 && flushes == old_flushes + 1);
-  assert(sent.size() == HEADER_BYTES + FRAME_BYTES && sent_sequence() == 3 + OUTPUT_WINDOW);
+  assert(sent[0] == OUTPUT_LZ4 && sent.size() < HEADER_BYTES + FRAME_BYTES && sent_sequence() == 3 + OUTPUT_WINDOW);
   assert(frames_in_flight() == OUTPUT_WINDOW - 1 && staged_length == 10 && outgoing.empty());
   advance(1);
   poll_terminal();
@@ -558,7 +593,7 @@ static void test_output_window() {
 }
 
 static void test_output_coalescing() {
-  static_assert(FRAME_BYTES == 1024 && OUTPUT_WINDOW == 8 && PROTOCOL_VERSION == 5);
+  static_assert(FRAME_BYTES == 1024 && OUTPUT_WINDOW == 8 && PROTOCOL_VERSION == 6);
   advance(1);
   outgoing = {'A'};
   unsigned before = sends;
@@ -597,7 +632,7 @@ static void test_output_coalescing() {
   assert(frames_in_flight() == 4 && sent_frames.size() == 4 && flushes == before + 4);
   std::vector<uint8_t> delivered;
   for (const auto &frame : sent_frames)
-    delivered.insert(delivered.end(), frame.begin() + HEADER_BYTES, frame.end());
+    append_output(delivered, frame);
   assert(delivered.size() == 256 && outgoing.empty() && !staged_length);
   for (unsigned i = 0; i < 256; ++i)
     assert(delivered[i] == i);
@@ -626,15 +661,84 @@ static void test_complete_redraw() {
   advance(1);
   poll_terminal();
   assert(frames_in_flight() == 3 && sends == before + 3 && !staged_length);
-  assert(sent_frames.size() == 3 && sent_frames[0].size() == HEADER_BYTES + FRAME_BYTES &&
-         sent_frames[1].size() == HEADER_BYTES + FRAME_BYTES &&
+  assert(sent_frames.size() == 3 && sent_frames[0][0] == OUTPUT_LZ4 &&
+         sent_frames[1][0] == OUTPUT_LZ4 &&
          sent_frames[2].size() == HEADER_BYTES + 15);
   std::vector<uint8_t> actual;
   for (const auto &frame : sent_frames)
-    actual.insert(actual.end(), frame.begin() + HEADER_BYTES, frame.end());
+    append_output(actual, frame);
   assert(actual == expected && output_sequence == first_sequence + 3);
   message(1, OUTPUT_ACK, output_sequence - 1);
   assert(frames_in_flight() == 0);
+}
+
+static void test_compression_fallback() {
+  advance(1);
+  std::vector<uint8_t> expected(FRAME_BYTES);
+  uint32_t random = 123456789;
+  for (auto &byte : expected) {
+    random ^= random << 13;
+    random ^= random >> 17;
+    random ^= random << 5;
+    byte = (uint8_t)random;
+  }
+  auto before = z80_web_terminal_get_stats();
+  outgoing = expected;
+  clock_step_us = 7;
+  poll_terminal();
+  clock_step_us = 0;
+  assert(sent[0] == OUTPUT && sent.size() == HEADER_BYTES + FRAME_BYTES);
+  assert(std::vector<uint8_t>(sent.begin() + HEADER_BYTES, sent.end()) == expected);
+  auto after = z80_web_terminal_get_stats();
+  assert(after.output_raw_bytes - before.output_raw_bytes == FRAME_BYTES);
+  assert(after.output_wire_bytes - before.output_wire_bytes == FRAME_BYTES);
+  assert(after.compressed_frames == before.compressed_frames);
+  assert(after.compression_attempts - before.compression_attempts == 1);
+  assert(after.compression_fallbacks - before.compression_fallbacks == 1);
+  assert(after.compression_us - before.compression_us == 7);
+  assert(after.compression_max_us == 7);
+  message(1, OUTPUT_ACK, sent_sequence());
+
+  // Commit each attempted partial frame once, whether compressed or fallback.
+  // New output stays queued during TCP backpressure and cannot overtake it.
+  for (bool compressible : {true, false}) {
+    advance(1);
+    send_ok = false;
+    std::vector<uint8_t> prefix(expected.begin(), expected.begin() + 256);
+    if (compressible)
+      prefix.assign(256, 'A');
+    before = z80_web_terminal_get_stats();
+    outgoing = prefix;
+    poll_terminal();
+    assert(sent[0] == (compressible ? OUTPUT_LZ4 : OUTPUT) && staged_length == 256);
+    assert(z80_web_terminal_get_stats().compression_attempts == before.compression_attempts + 1);
+    const auto attempted = sent;
+    for (unsigned i = 0; i < 128; ++i) {
+      outgoing.push_back('B');
+      poll_terminal();
+      assert(staged_length == 256 && outgoing.size() == i + 1 && sent == attempted);
+    }
+    assert(z80_web_terminal_get_stats().compression_attempts == before.compression_attempts + 1);
+    assert(z80_web_terminal_get_stats().output_would_block - before.output_would_block == 129);
+    send_ok = true;
+    sent_frames.clear();
+    poll_terminal();
+    assert(sent_frames.size() == 1 && sent_frames[0] == attempted);
+    assert(staged_length == 128 && outgoing.empty());
+    advance(1);
+    poll_terminal();
+    assert(sent_frames.size() == 2 && sent[0] == OUTPUT);
+    std::vector<uint8_t> decoded;
+    for (const auto &frame : sent_frames)
+      append_output(decoded, frame);
+    prefix.insert(prefix.end(), 128, 'B');
+    assert(decoded == prefix);
+    after = z80_web_terminal_get_stats();
+    assert(after.compression_attempts - before.compression_attempts == 1);
+    assert(after.compression_fallbacks - before.compression_fallbacks == (compressible ? 0u : 1u));
+    assert(after.output_raw_bytes - before.output_raw_bytes == prefix.size());
+    message(1, OUTPUT_ACK, sent_sequence());
+  }
 }
 
 static void test_heartbeat() {
@@ -701,8 +805,15 @@ static void test_handover() {
   outgoing = {'B'};
   poll_terminal();
   assert(staged_length == 1 && frames_in_flight() == 1);
+  outgoing.assign(255, 'B');
+  advance(1);
+  send_ok = false;
+  poll_terminal();
+  assert(compression_attempted && compressed_length && staged_length == 256);
   close_client(10);
+  send_ok = true;
   assert(pending_input_length == 0 && staged_length == 0 && !connected);
+  assert(!compression_attempted && compressed_length == 0);
   assert(z80_web_terminal_get_stats().window_frames == 0);
   assert(z80_web_terminal_get_stats().staged_bytes == 0);
 
@@ -717,7 +828,7 @@ static void test_handover() {
   assert(connected && active_connection == 4);
 }
 
-// Protocol 5 has no retransmission, so any frame out of step is an error.
+// TCP delivers in order; any frame out of step is an error.
 static void test_protocol_errors() {
   uint32_t id = 200;
   auto rejected = [&id](const char *problem) {
@@ -734,7 +845,7 @@ static void test_protocol_errors() {
   connect_client(id);
   deliver(id, {READY, 5, 0, 0});
   rejected("invalid terminal protocol");
-  for (uint32_t version : {1u, 2u, 3u, 4u, 6u}) {
+  for (uint32_t version : {1u, 2u, 3u, 4u, 5u, 7u}) {
     connect_client(id);
     message(id, READY, version);
     rejected("before the handshake");
@@ -979,6 +1090,7 @@ int main() {
   assert(power_mode_calls == 2 &&
          power_mode_setting == CYW43_NO_POWERSAVE_MODE);
   assert(time_client_starts == 1 && std::string(service_address) == "192.0.2.1");
+  assert(z80_network_poll_gap_max_us() == 0);
   test_signal_strength();
   // An unchanged binary address is neither re-formatted nor re-published.
   unsigned formats = address_formats, publishes = address_publishes;
@@ -1019,13 +1131,16 @@ int main() {
   test_output_window();
   test_output_coalescing();
   test_complete_redraw();
+  test_compression_fallback();
   test_heartbeat();
   test_handover();
   fake_link = CYW43_LINK_DOWN;
   assert(!poll_network() && !connected && service_address[0] == '\0');
   assert(oled_ssid.empty() && oled_signal_bars == 0);
   unsigned offline_reads = rssi_reads;
-  advance(RETRY_DELAY_MS);
+  uint32_t online_max_gap = z80_network_poll_gap_max_us();
+  // A long offline interval must not be counted as an online poll gap.
+  advance(online_max_gap / 1000 + RETRY_DELAY_MS + 1);
   assert(!poll_network());
   assert(rssi_reads == offline_reads);
   fake_link = CYW43_LINK_UP;
@@ -1036,6 +1151,7 @@ int main() {
   strcpy(test_config.fs_server, "192.0.2.99");
   assert(poll_network() && z80_network_generation() == before_fs_change);
   assert(wifi_state == WifiState::online);
+  assert(z80_network_poll_gap_max_us() == online_max_gap);
   test_config.fs_server[0] = '\0';
   assert(poll_network() && z80_network_generation() == before_fs_change);
   outgoing = {'U'};
@@ -1139,7 +1255,7 @@ int main() {
   assert(terminal_diagnostics.find("[network] Terminal: http://") ==
          std::string::npos);
   delete server;
-  puts("PASS: protocol 5 handshake, four-frame window, cumulative/wrapping ACKs, "
+  puts("PASS: protocol 6 handshake, eight-frame window, LZ4 output, cumulative/wrapping ACKs, "
        "ordered backpressure without retransmission, batched flush, pending input "
        "and ACK recovery, strict sequencing, network lifecycle, heartbeat and "
        "USB preservation");

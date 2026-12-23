@@ -467,7 +467,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
 ??? info "What host tests establish"
 
     - Console tests cover concurrent 256 KiB transfers, handover and queue bounds.
-    - Terminal tests cover last-connection-wins takeover, stale callbacks, ordering, rejection of repeated or out-of-order frames, sequence wrap, backpressure without retransmission, cumulative ACKs, 1 ms batching and the four-frame window.
+    - Terminal tests cover last-connection-wins takeover, stale callbacks, ordering, rejection of repeated or out-of-order frames, sequence wrap, backpressure without retransmission, cumulative ACKs, 1 ms batching and the eight-frame window.
     - With `PICO_SDK_PATH`, WebSocket tests use the actual server with fake lwIP and real Mbed TLS, including callbacks that send, close or abort and the absence of per-message heap use; weather tests also verify the firmware TLS configuration and bundled CA.
     - Weather tests cover all 15 fields, caching, cancellation, malformed responses and failures.
     - These prove software behavior, not wireless throughput or hardware latency. See [firmware testing](../system/firmware-testing.md).
@@ -511,7 +511,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     retries. IPv4 publication refreshes once per second. Chat never touches
     terminal queues, USB input or Z80 GPIO.
 
-### Acknowledged terminal protocol, version 5
+### Acknowledged terminal protocol, version 6
 
 ??? info "Protocol and buffer limits"
 
@@ -524,9 +524,10 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
 
     | Type | Direction | Sequence / payload |
     | --- | --- | --- |
-    | 5 HELLO | Pico to browser | Version 5 / none |
-    | 6 READY | Browser to Pico | Version 5 / none |
+    | 5 HELLO | Pico to browser | Version 6 / none |
+    | 6 READY | Browser to Pico | Version 6 / none |
     | 1 OUTPUT | Pico to browser | Output sequence / 1-1024 bytes |
+    | 9 OUTPUT_LZ4 | Pico to browser | Output sequence / 2-byte little-endian decoded length and independent LZ4 block |
     | 3 OUTPUT_ACK | Browser to Pico | Last consumed output sequence / none |
     | 2 INPUT | Browser to Pico | Input sequence / 1-64 bytes |
     | 4 INPUT_ACK | Pico to browser | Accepted input sequence / none |
@@ -567,14 +568,15 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     Status codes: 0 idle, 1 requested, 2 flushing, 3 restarting, 4 storage error,
     5 timeout, 6 rejected (busy/stopped/storage failure), 7 CP/M ready.
     Requests during an active reboot are idempotent. Controls require the active
-    connection and completed version-5 handshake. Update firmware and any
+    connection and completed version-6 handshake. Update firmware and any
     separately hosted terminal page together.
 
     - **Output:** at most eight frames (8 KiB) are in flight, within lwIP's 8 × MSS send buffer. The browser ACKs after xterm consumes bytes, with one cumulative ACK for all frames parsed in the same task. TCP owns a frame once it accepts it; the Pico holds only the next frame, which keeps filling to 1024 bytes while the window is full. An ACK frees the window and the same service pass refills it. No ACK progress for 5 minutes releases the browser.
+    - **Compression:** core 1 tries LZ4 on output of at least 256 bytes and sends the block if it saves at least 16 payload bytes including its length field. The browser validates block boundaries and decodes into at most 1024 bytes before passing output to xterm. Each eligible frame is tried once; if TCP blocks, its encoding or raw fallback stays staged while subsequent bytes remain in the console queue.
     - **Batching:** isolated/full frames send immediately. Later partial frames wait up to a fixed 1 ms deadline, then the next service pass. Flash pauses may delay service. A burst is flushed once; a failed flush is retried by the transport without queueing the frames again.
     - **Input:** the browser sends one frame and waits for its ACK. ACK means queued, not executed. A frame that does not fit waits for RX space and is admitted on a later service pass; an ACK that TCP cannot take is offered again each pass. The browser caps pending input at 64 KiB, rejects an overflowing paste entirely and warns when disconnect discards input.
     - **Dispatch:** the server calls the terminal from the lwIP receive callback on core 1. Those callbacks only record state: input is queued for the Z80 at once, and every frame is sent by the service pass that follows `cyw43_arch_poll()` in the same core-1 loop. Sending from the receive path can exhaust the CYW43 driver's transmit credit while received frames are still queued in the chip, and the driver discards frames it reads while waiting for credit. Incoming messages are limited to 69 bytes; a larger one disconnects.
-    - **Memory:** one 517-byte staged frame; the server reuses one frame buffer and one message buffer per connection, with no heap use per message. Four frames use 2,084 of 5,840 TCP send-buffer bytes. Core-1 stack is 8 KiB in main RAM. These are not total memory-use measurements.
+    - **Memory:** one 1029-byte staged frame, one 1029-byte compression buffer and an LZ4 workspace with a 1 KiB hash table; the server reuses one frame buffer and one message buffer per connection, with no heap use per message. Eight uncompressed frames use 8,264 of 11,680 TCP send-buffer bytes. Core-1 stack is 8 KiB in main RAM. These are not total memory-use measurements.
     - **Latency:** every received segment is ACKed immediately (`TF_ACK_NOW`) rather than on lwIP's 250 ms delayed-ACK timer, so a browser that coalesces small writes never holds a keystroke behind an unacknowledged frame. Nagle is disabled for sends. The page uses xterm.js 6.0.0 and renders with its WebGL addon and falls back to the DOM renderer if WebGL is unavailable or its context is lost.
     - **Cleanup:** one-second close grace; callback-safe abort also runs offline. Heartbeat pings every 30 seconds with a 20-second pong timeout; the third consecutive miss without browser activity releases ownership.
 
@@ -589,12 +591,16 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     | `[web] last_disconnect` | Why the terminal last released the browser |
     | `[webclose] reason`, `lwip_error` | The transport's reason for the last socket close, when it gave one |
     | `[webbuf] out_frames`, `peak` | Output frames in flight and their high-water mark |
+    | `[webcompression] raw`, `wire`, `frames` | Accepted original bytes, transmitted payload bytes (including decoded-length fields), compressed frame count |
+    | `[webcompression] attempts`, `fallbacks` | LZ4 attempts and attempts that did not save enough bytes |
+    | `[webperf] compression_us`, `max_us` | Cumulative and maximum elapsed microseconds spent in the compressor, including fallbacks |
+    | `[webperf] would_block`, `poll_gap_max_us` | Output enqueue attempts blocked by TCP and maximum microseconds between online CYW43 polls (includes other core-1 work) |
     | `[webbuf] staged` | Output bytes waiting to be framed |
     | `[consolebuf] rx`, `tx`, `peak` | Console occupancy, capacity and high-water marks |
 
     A full window with a rising `staged` count means the browser or network is
     slower than the Z80's output. Occupancy clears on handover; peaks survive
-    it. Web counters reset on reboot; console peaks reset on initialization.
+    it. Web and poll counters reset on reboot; cumulative 32-bit counters wrap. Console peaks reset on initialization.
     Fields are individual atomic snapshots, not one transaction.
 
 ## Required Integration Order

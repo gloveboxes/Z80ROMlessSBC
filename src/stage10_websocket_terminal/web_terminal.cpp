@@ -8,6 +8,7 @@
 #include "pico/stdlib.h"
 #include "pico_ws_server/web_socket_server.h"
 #include "web_terminal.h"
+#include "lz4.h"
 #include "z80sbc/terminal.h"
 
 // Core 1 owns this module. The WebSocket callbacks run inside
@@ -26,9 +27,12 @@ constexpr uint64_t SERVER_RETRY_US = 5u * 1000000u;
 constexpr size_t FRAME_BYTES = Z80_WEB_TERMINAL_FRAME_BYTES;
 constexpr size_t INPUT_BYTES = 64;
 constexpr size_t HEADER_BYTES = 5;
+constexpr size_t COMPRESS_MIN_BYTES = 256;
+constexpr size_t COMPRESS_MIN_SAVINGS = 16;
+constexpr size_t COMPRESS_LENGTH_BYTES = 2;
 constexpr uint32_t OUTPUT_WINDOW = Z80_WEB_TERMINAL_OUTPUT_WINDOW;
 constexpr uint64_t OUTPUT_COALESCE_US = 1000;
-constexpr uint32_t PROTOCOL_VERSION = 5;
+constexpr uint32_t PROTOCOL_VERSION = 6;
 constexpr uint64_t REBOOT_DEADLINE_US = 35u * 1000000u;
 constexpr uint64_t HEARTBEAT_US = 30u * 1000000u;
 constexpr uint64_t PONG_TIMEOUT_US = 20u * 1000000u;
@@ -40,7 +44,7 @@ constexpr uint8_t MAX_MISSED_PONGS = 2;
 constexpr uint64_t OUTPUT_ACK_TIMEOUT_US = 5u * 60u * 1000000ull;
 enum : uint8_t {
   OUTPUT = 1, INPUT = 2, OUTPUT_ACK = 3, INPUT_ACK = 4,
-  HELLO = 5, READY = 6, REBOOT = 7, REBOOT_STATUS = 8,
+  HELLO = 5, READY = 6, REBOOT = 7, REBOOT_STATUS = 8, OUTPUT_LZ4 = 9,
 };
 
 WebSocketServer *server;
@@ -57,6 +61,11 @@ bool hello_pending;
 // TCP owns each frame once it accepts it, so only the next frame is held.
 uint8_t staged[HEADER_BYTES + FRAME_BYTES];
 size_t staged_length;
+// Core 1 freezes an attempted block until TCP accepts it, even on fallback.
+LZ4_stream_t compression_state;
+uint8_t compressed[HEADER_BYTES + FRAME_BYTES];
+size_t compressed_length;
+bool compression_attempted;
 // Sequences start at 1; output_acked is the last one the browser consumed.
 uint32_t output_sequence = 1;
 uint32_t output_acked;
@@ -128,6 +137,8 @@ void reset_session() {
   input_sequence = output_sequence = 1;
   output_acked = 0;
   staged_length = pending_input_length = 0;
+  compressed_length = 0;
+  compression_attempted = false;
   output_batch_deadline = 0;
   awaiting_pong = activity_since_ping = false;
   missed_pongs = 0;
@@ -225,10 +236,12 @@ void pump_output(uint64_t now) {
   bool sent = false;
   bool changed = false;
   for (;;) {
-    size_t supplied = z80_terminal_supply(staged + HEADER_BYTES + staged_length,
-                                          FRAME_BYTES - staged_length);
-    staged_length += supplied;
-    changed |= supplied != 0;
+    if (!compression_attempted) {
+      size_t supplied = z80_terminal_supply(staged + HEADER_BYTES + staged_length,
+                                            FRAME_BYTES - staged_length);
+      staged_length += supplied;
+      changed |= supplied != 0;
+    }
     if (!staged_length || frames_in_flight() == OUTPUT_WINDOW)
       break;
     // Send a full frame now; let a partial one gather bytes for a moment.
@@ -236,10 +249,39 @@ void pump_output(uint64_t now) {
       break;
     staged[0] = OUTPUT;
     write_sequence(staged + 1, output_sequence);
-    auto result = server->enqueueMessage((uint32_t)active_connection, staged,
-                                         HEADER_BYTES + staged_length);
-    if (result == WebSocketServer::SendResult::would_block)
+    if (!compression_attempted && staged_length >= COMPRESS_MIN_BYTES) {
+      compression_attempted = true;
+      // Limit output to blocks that save at least 16 bytes including length.
+      const uint64_t started = time_us_64();
+      int size = LZ4_compress_fast_extState(
+          &compression_state, reinterpret_cast<const char *>(staged + HEADER_BYTES),
+          reinterpret_cast<char *>(compressed + HEADER_BYTES + COMPRESS_LENGTH_BYTES),
+          (int)staged_length,
+          (int)(staged_length - COMPRESS_LENGTH_BYTES - COMPRESS_MIN_SAVINGS), 1);
+      const uint64_t elapsed = time_us_64() - started;
+      count(terminal_stats.compression_attempts);
+      publish(terminal_stats.compression_us,
+              published(terminal_stats.compression_us) + (uint32_t)elapsed);
+      if (elapsed > published(terminal_stats.compression_max_us))
+        publish(terminal_stats.compression_max_us,
+                elapsed > UINT32_MAX ? UINT32_MAX : (uint32_t)elapsed);
+      if (size > 0) {
+        compressed[0] = OUTPUT_LZ4;
+        write_sequence(compressed + 1, output_sequence);
+        compressed[HEADER_BYTES] = (uint8_t)staged_length;
+        compressed[HEADER_BYTES + 1] = (uint8_t)(staged_length >> 8);
+        compressed_length = HEADER_BYTES + COMPRESS_LENGTH_BYTES + (size_t)size;
+      } else {
+        count(terminal_stats.compression_fallbacks);
+      }
+    }
+    const uint8_t *frame = compressed_length ? compressed : staged;
+    size_t frame_length = compressed_length ? compressed_length : HEADER_BYTES + staged_length;
+    auto result = server->enqueueMessage((uint32_t)active_connection, frame, frame_length);
+    if (result == WebSocketServer::SendResult::would_block) {
+      count(terminal_stats.output_would_block);
       break;
+    }
     if (result != WebSocketServer::SendResult::queued) {
       printf("[network] FAIL: terminal output enqueue (%u); restoring USB.\n",
              (unsigned)result);
@@ -247,8 +289,15 @@ void pump_output(uint64_t now) {
       return;
     }
     output_ack_deadline = now + OUTPUT_ACK_TIMEOUT_US;
+    publish(terminal_stats.output_raw_bytes,
+            published(terminal_stats.output_raw_bytes) + (uint32_t)staged_length);
+    publish(terminal_stats.output_wire_bytes,
+            published(terminal_stats.output_wire_bytes) + (uint32_t)(frame_length - HEADER_BYTES));
+    if (compressed_length)
+      count(terminal_stats.compressed_frames);
     ++output_sequence;
-    staged_length = 0;
+    staged_length = compressed_length = 0;
+    compression_attempted = false;
     output_batch_deadline = now + OUTPUT_COALESCE_US;
     sent = changed = true;
   }
@@ -457,6 +506,14 @@ extern "C" z80_web_terminal_stats_t z80_web_terminal_get_stats(void) {
   stats.window_frames = published(terminal_stats.window_frames);
   stats.window_frames_peak = published(terminal_stats.window_frames_peak);
   stats.staged_bytes = published(terminal_stats.staged_bytes);
+  stats.output_raw_bytes = published(terminal_stats.output_raw_bytes);
+  stats.output_wire_bytes = published(terminal_stats.output_wire_bytes);
+  stats.compressed_frames = published(terminal_stats.compressed_frames);
+  stats.compression_attempts = published(terminal_stats.compression_attempts);
+  stats.compression_fallbacks = published(terminal_stats.compression_fallbacks);
+  stats.compression_us = published(terminal_stats.compression_us);
+  stats.compression_max_us = published(terminal_stats.compression_max_us);
+  stats.output_would_block = published(terminal_stats.output_would_block);
   stats.last_disconnect_reason = published(terminal_stats.last_disconnect_reason);
   stats.last_ws_close_reason = published(terminal_stats.last_ws_close_reason);
   stats.last_ws_transport_error = published(terminal_stats.last_ws_transport_error);

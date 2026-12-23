@@ -357,7 +357,9 @@ add_test(NAME stage09_usb_cpm COMMAND stage09_test)
 add_test(NAME stage09_autoboot_cpm COMMAND stage09_autoboot_test)
 set_tests_properties(stage09_usb_cpm stage09_autoboot_cpm PROPERTIES TIMEOUT 5)
 
+add_subdirectory(../../stage10_websocket_terminal/lib/lz4 lz4)
 add_executable(network_test network_test.cpp)
+target_link_libraries(network_test PRIVATE z80_lz4)
 target_include_directories(network_test PRIVATE fakes ../include
   ../../stage10_websocket_terminal)
 target_compile_features(network_test PRIVATE cxx_std_17)
@@ -366,6 +368,7 @@ add_test(NAME terminal_connections COMMAND network_test)
 set_tests_properties(terminal_connections PROPERTIES TIMEOUT 5)
 
 add_executable(network_no_wifi_test network_test.cpp)
+target_link_libraries(network_no_wifi_test PRIVATE z80_lz4)
 target_include_directories(network_no_wifi_test PRIVATE fakes ../include
   ../../stage10_websocket_terminal)
 target_compile_definitions(network_no_wifi_test PRIVATE TEST_NO_WIFI=1)

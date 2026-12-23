@@ -31,6 +31,14 @@ typedef struct {
   uint32_t window_frames_peak;
   /* Output bytes waiting to be framed. */
   uint32_t staged_bytes;
+  uint32_t output_raw_bytes;
+  uint32_t output_wire_bytes;
+  uint32_t compressed_frames;
+  uint32_t compression_attempts;
+  uint32_t compression_fallbacks;
+  uint32_t compression_us;
+  uint32_t compression_max_us;
+  uint32_t output_would_block;
   uint32_t last_disconnect_reason;
   /* The transport's reason for the last socket close; 0 when it gave none. */
   uint32_t last_ws_close_reason;

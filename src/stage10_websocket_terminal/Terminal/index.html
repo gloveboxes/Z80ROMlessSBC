@@ -402,7 +402,7 @@
         XTERM_COLS: 80,
         INPUT_FRAME_BYTES: 64,
         MAX_PENDING_INPUT: 65536,
-        PROTOCOL_VERSION: 5,
+        PROTOCOL_VERSION: 6,
         OUTPUT_FRAME_BYTES: 1024,
         OUTPUT_WINDOW: 8,
         STORAGE_THEME_KEY: 'altair_theme',
@@ -478,7 +478,7 @@
         }
       }
 
-      const PROTOCOL = { OUTPUT: 1, INPUT: 2, OUTPUT_ACK: 3, INPUT_ACK: 4, HELLO: 5, READY: 6, REBOOT: 7, REBOOT_STATUS: 8 };
+      const PROTOCOL = { OUTPUT: 1, INPUT: 2, OUTPUT_ACK: 3, INPUT_ACK: 4, HELLO: 5, READY: 6, REBOOT: 7, REBOOT_STATUS: 8, OUTPUT_LZ4: 9 };
 
       function protocolFrame(type, sequence, payload = new Uint8Array()) {
         const frame = new Uint8Array(5 + payload.length);
@@ -631,6 +631,57 @@
         }
       }
 
+      // Decode one independent LZ4 block into its bounded original length.
+      function decodeOutput(frame) {
+        if (frame[0] === PROTOCOL.OUTPUT) return frame.subarray(5);
+        const invalid = () => { throw new Error("Invalid compressed terminal output; reconnect."); };
+        if (frame.length < 8) invalid();
+        const length = frame[5] | (frame[6] << 8);
+        if (length < 256 || length > CONFIG.OUTPUT_FRAME_BYTES ||
+            frame.length - 5 > length - 16) invalid();
+        const output = new Uint8Array(length);
+        let source = 7;
+        let target = 0;
+
+        function readLength(value) {
+          if (value !== 15) return value;
+          let extra;
+          do {
+            if (source >= frame.length) invalid();
+            extra = frame[source++];
+            value += extra;
+            if (value > length) invalid();
+          } while (extra === 255);
+          return value;
+        }
+
+        while (source < frame.length) {
+          const token = frame[source++];
+          const literals = readLength(token >> 4);
+          if (source + literals > frame.length || target + literals > length) invalid();
+          output.set(frame.subarray(source, source + literals), target);
+          source += literals;
+          target += literals;
+          if (source === frame.length) {
+            if (target !== length || literals < 5) invalid();
+            return output;
+          }
+          if (source + 2 > frame.length) invalid();
+          const offset = frame[source] | (frame[source + 1] << 8);
+          source += 2;
+          if (!offset || offset > target) invalid();
+          const match = readLength(token & 15) + 4;
+          // LZ4 requires the last match to start at least 12 bytes before the end.
+          if (target + 12 > length || target + match > length - 5) invalid();
+          // Matches may overlap their source, including runs of one byte.
+          for (let i = 0; i < match; ++i) {
+            output[target] = output[target - offset];
+            target++;
+          }
+        }
+        invalid();
+      }
+
       function handleProtocolFrame(data, socket) {
         if (socket !== state.ws) return;
         const frame = new Uint8Array(data);
@@ -652,7 +703,7 @@
           state.inputPending = 0;
           state.inputSequence = (state.inputSequence + 1) >>> 0;
           pumpInput();
-        } else if (frame[0] === PROTOCOL.OUTPUT && state.protocolReady &&
+        } else if ((frame[0] === PROTOCOL.OUTPUT || frame[0] === PROTOCOL.OUTPUT_LZ4) && state.protocolReady &&
                    frame.length > 5 && frame.length <= 5 + CONFIG.OUTPUT_FRAME_BYTES) {
           if (sequence !== state.outputSequence) {
             throw new Error("Out-of-order terminal output; reconnect.");
@@ -660,11 +711,12 @@
           if (state.outputPending >= CONFIG.OUTPUT_WINDOW) {
             throw new Error("Terminal output window exceeded; reconnect.");
           }
+          const output = decodeOutput(frame);
           state.outputSequence = (sequence + 1) >>> 0;
           state.outputPending++;
           const generation = state.protocolGeneration;
           // Keep at most one window of writes queued, and ACK only consumed bytes.
-          state.term.write(frame.subarray(5), () => {
+          state.term.write(output, () => {
             if (socket !== state.ws || generation !== state.protocolGeneration) return;
             state.outputPending--;
             state.outputConsumed = sequence;

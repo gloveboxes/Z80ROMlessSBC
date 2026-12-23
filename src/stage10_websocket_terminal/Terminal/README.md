@@ -22,11 +22,15 @@ the toolbar. Ctrl+C sends byte 3 and Ctrl+O sends byte 15. Tab is available from
 a physical keyboard, not the pad. Ctrl-M sends carriage
 return, and Page Up/Down match Phase 9's CP/M mappings.
 
-The page speaks the version-5 acknowledged binary terminal protocol described
+The page speaks the version-6 acknowledged binary terminal protocol described
 in the [Phase 10 guide](../../../docs/docs/en/implementation/phase-10-websocket.md).
 It is not a raw-byte WebSocket client. Output is acknowledged after xterm
-consumes it: at most four output frames (2,048 bytes) are queued, and frames
-parsed in the same task share one cumulative ACK. Input is sent in 64-byte
+consumes it: at most eight output frames (8 KiB decoded) are queued, and frames
+parsed in the same task share one cumulative ACK. Independent LZ4 blocks
+compress output of at least 256 bytes when they save at least 16 bytes;
+the browser validates and decodes each block before xterm consumes it. The Pico
+tries compression once per eligible frame, retaining its encoding or raw
+fallback across TCP retries. Input is sent in 64-byte
 frames, one at a time, as the Pico acknowledges queue acceptance; a full Pico
 RX queue holds that frame and admits it as soon as space is available. TCP
 delivers each frame once, so nothing is resent and a repeated or out-of-order

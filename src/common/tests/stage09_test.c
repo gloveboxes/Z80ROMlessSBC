@@ -226,10 +226,14 @@ void z80_oled_print_status(void) {
   firmware_printf("[oled] test status\n");
 }
 static uint32_t web_close_reason;
+uint32_t z80_network_poll_gap_max_us(void) { return 876; }
 z80_web_terminal_stats_t z80_web_terminal_get_stats(void) {
   return (z80_web_terminal_stats_t){
       .flush_failures = 3, .ack_timeouts = 6, .pong_timeouts = 2,
       .window_frames = 2, .window_frames_peak = 4, .staged_bytes = 15,
+      .output_raw_bytes = 2000, .output_wire_bytes = 1200, .compressed_frames = 2,
+      .compression_attempts = 3, .compression_fallbacks = 1,
+      .compression_us = 50, .compression_max_us = 30, .output_would_block = 4,
       .last_disconnect_reason = web_close_reason ? 1 : 0,
       .last_ws_close_reason = web_close_reason,
       .last_ws_transport_error = web_close_reason ? -14 : 0,
@@ -941,6 +945,8 @@ static void test_browser_usb_routing(void) {
                         "last_disconnect=none\n"));
   assert(strstr(output, "[webclose]") == NULL);
   assert(strstr(output, "[webbuf] out_frames=2/8 peak=4 staged=15/1024\n"));
+  assert(strstr(output, "[webcompression] raw=2000 wire=1200 frames=2 attempts=3 fallbacks=1\n"));
+  assert(strstr(output, "[webperf] compression_us=50 max_us=30 would_block=4 poll_gap_max_us=876\n"));
   assert(strstr(output, "[consolebuf] rx="));
   assert(strstr(output, "/128 peak=") && strstr(output, "/4096 peak="));
   network_address = "";

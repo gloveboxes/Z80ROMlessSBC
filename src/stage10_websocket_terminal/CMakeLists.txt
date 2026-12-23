@@ -52,6 +52,8 @@ target_compile_definitions(z80_pico_ws_server PRIVATE DEBUG_PRINT=0)
 target_link_libraries(z80_pico_ws_server PUBLIC
   pico_stdlib pico_cyw43_arch_lwip_poll pico_mbedtls lwipopts_provider)
 
+add_subdirectory(lib/lz4)
+
 add_library(z80_terminal STATIC
   ${stage10_generated_dir}/setup_html.h
   network_services.c network_runtime.cpp network_portal.c network_portal_http.c
@@ -77,7 +79,7 @@ set_source_files_properties(
   ../common/weather_http.c weather_network.cpp chat_network.cpp http_network.cpp network_setup.c
   PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 target_link_libraries(z80_terminal PUBLIC
-  z80_terminal_queue z80_io_services z80_pico_ws_server pico_lwip_sntp
+  z80_terminal_queue z80_io_services z80_pico_ws_server z80_lz4 pico_lwip_sntp
   pico_lwip_mbedtls hardware_clocks hardware_pio hardware_dma)
 
 # Compile the tested automatic-loader application, not a parallel implementation.
