@@ -974,7 +974,14 @@ LZ4_FORCE_INLINE int LZ4_compress_generic_validated(
     BYTE* const olimit = op + maxOutputSize;
 
     U32 offset = 0;
-    U32 forwardH;
+    U32 forwardH = 0;
+#if defined(__ARM_ARCH_8M_MAIN__) && defined(__ARMEL__)
+    /* The RP2350's Cortex-M33 can reuse the 4-byte hash input for the match
+     * comparison. This saves reloading the probe word at unaligned positions. */
+    const int reuseSearchWord = (tableType == byU16);
+#else
+    const int reuseSearchWord = 0;
+#endif
 
     DEBUGLOG(5, "LZ4_compress_generic_validated: srcSize=%i, tableType=%u", inputSize, tableType);
     assert(ip != NULL);
@@ -1008,7 +1015,8 @@ LZ4_FORCE_INLINE int LZ4_compress_generic_validated(
         } else {
             LZ4_putIndexOnHash(startIndex, h, cctx->hashTable, tableType);
     }   }
-    ip++; forwardH = LZ4_hashPosition(ip, tableType);
+    ip++;
+    if (!reuseSearchWord) forwardH = LZ4_hashPosition(ip, tableType);
 
     /* Main Loop */
     for ( ; ; ) {
@@ -1043,10 +1051,8 @@ LZ4_FORCE_INLINE int LZ4_compress_generic_validated(
             int step = 1;
             int searchMatchNb = acceleration << LZ4_skipTrigger;
             do {
-                U32 const h = forwardH;
                 U32 const current = (U32)(forwardIp - base);
-                U32 matchIndex = LZ4_getIndexOnHash(h, cctx->hashTable, tableType);
-                assert(matchIndex <= current);
+                U32 sequence, h, matchIndex;
                 assert(forwardIp - base < (ptrdiff_t)(2 GB - 1));
                 ip = forwardIp;
                 forwardIp += step;
@@ -1054,6 +1060,11 @@ LZ4_FORCE_INLINE int LZ4_compress_generic_validated(
 
                 if (unlikely(forwardIp > mflimitPlusOne)) goto _last_literals;
                 assert(ip < mflimitPlusOne);
+
+                sequence = reuseSearchWord ? LZ4_read32(ip) : 0;
+                h = reuseSearchWord ? LZ4_hash4(sequence, tableType) : forwardH;
+                matchIndex = LZ4_getIndexOnHash(h, cctx->hashTable, tableType);
+                assert(matchIndex <= current);
 
                 if (dictDirective == usingDictCtx) {
                     if (matchIndex < startIndex) {
@@ -1081,7 +1092,7 @@ LZ4_FORCE_INLINE int LZ4_compress_generic_validated(
                 } else {   /* single continuous memory segment */
                     match = base + matchIndex;
                 }
-                forwardH = LZ4_hashPosition(forwardIp, tableType);
+                if (!reuseSearchWord) forwardH = LZ4_hashPosition(forwardIp, tableType);
                 LZ4_putIndexOnHash(current, h, cctx->hashTable, tableType);
 
                 DEBUGLOG(7, "candidate at pos=%u  (offset=%u \n", matchIndex, current - matchIndex);
@@ -1093,7 +1104,7 @@ LZ4_FORCE_INLINE int LZ4_compress_generic_validated(
                 } /* too far */
                 assert((current - matchIndex) <= LZ4_DISTANCE_MAX);  /* match now expected within distance */
 
-                if (LZ4_read32(match) == LZ4_read32(ip)) {
+                if (LZ4_read32(match) == (reuseSearchWord ? sequence : LZ4_read32(ip))) {
                     if (maybe_extMem) offset = current - matchIndex;
                     break;   /* match found */
                 }
@@ -1295,7 +1306,8 @@ _next_match:
         }
 
         /* Prepare next loop */
-        forwardH = LZ4_hashPosition(++ip, tableType);
+        ++ip;
+        if (!reuseSearchWord) forwardH = LZ4_hashPosition(ip, tableType);
 
     }
 
