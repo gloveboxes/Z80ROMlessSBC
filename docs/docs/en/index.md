@@ -58,6 +58,11 @@ SRAM during loading and executes CP/M directly from SRAM after verification
 and reset. USB supervisor commands request Z80 actions through a bounded queue;
 USB interrupts and endpoint operations remain on core 1.
 
+The [web terminal](system/operation.md#62-terminal-io-over-pico-websocket)
+uses xterm.js over WebSocket with adaptive LZ4 output compression. A
+4-hour, 24-minute soak test at 30 MHz saved 34.9% of terminal payload bytes,
+with a mean compression time of 54 µs per attempt.
+
 [![Hardware, multicore firmware and ROMless boot architecture](images/system-architecture.svg)](images/system-architecture.svg)
 
 [Open or download the full-size SVG](images/system-architecture.svg).

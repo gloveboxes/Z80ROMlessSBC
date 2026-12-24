@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1324" viewBox="0 0 1280 1324" role="img" aria-labelledby="title description">
   <title id="title">Z80 ROMless SBC: system architecture</title>
-  <desc id="description">Phase 10 architecture. A USB serial terminal, a browser terminal over Wi-Fi and internet services connect to core 1 of a Raspberry Pi Pico 2 W, which owns USB, networking, disk writes and saved settings. Bounded queues and the 4 MiB onboard flash sit between the two cores. Core 0 loads the Z80, generates the 20 MHz breadboard or 30 MHz PCB clock, completes every Z80 I/O cycle with PIO, and services the status OLED and speaker over I2C. Buffers and fixed logic translate between the 3.3 V Pico and the 5 V Z80. The Z80 alone addresses and writes the 128 KiB SRAM, which holds two 64 KiB banks; the Pico never drives the memory bus. Boot has four steps: validate the boot image in flash, feed the Z80 instructions that write its own SRAM, read every byte back for comparison, then reset and run CP/M from SRAM.</desc>
+  <desc id="description">Phase 10 architecture. A USB serial terminal, a browser terminal over Wi-Fi with adaptive LZ4 output compression, and internet services connect to core 1 of a Raspberry Pi Pico 2 W, which owns USB, networking, disk writes and saved settings. Bounded queues and the 4 MiB onboard flash sit between the two cores. Core 0 loads the Z80, generates the 20 MHz breadboard or 30 MHz PCB clock, completes every Z80 I/O cycle with PIO, and services the status OLED and speaker over I2C. Buffers and fixed logic translate between the 3.3 V Pico and the 5 V Z80. The Z80 alone addresses and writes the 128 KiB SRAM, which holds two 64 KiB banks; the Pico never drives the memory bus. Boot has four steps: validate the boot image in flash, feed the Z80 instructions that write its own SRAM, read every byte back for comparison, then reset and run CP/M from SRAM.</desc>
   <defs>
     <style>
       text { font-family: Inter, "Segoe UI", Arial, sans-serif; fill: #162b45; }
@@ -47,7 +47,7 @@
   <rect x="450" y="135" width="380" height="100" rx="14" fill="#ffffff" stroke="#aad8cd" stroke-width="2"/>
   <text x="472" y="163" class="section teal">WI-FI CLIENT</text>
   <text x="472" y="193" class="heading">Browser terminal</text>
-  <text x="472" y="220" class="small">xterm.js over a WebSocket</text>
+  <text x="472" y="220" class="small">xterm.js · WebSocket · LZ4 compression</text>
 
   <rect x="860" y="135" width="380" height="100" rx="14" fill="#ffffff" stroke="#aad8cd" stroke-width="2"/>
   <text x="882" y="163" class="section teal">INTERNET</text>
