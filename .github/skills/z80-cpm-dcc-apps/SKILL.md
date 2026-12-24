@@ -35,6 +35,10 @@ Read [DXSVC.H](../../../Apps/COMMON/DXSVC.H) before service I/O and include
   `svc_timer_active(id)` so waits can remain responsive to `kbhit()`. Timer
   helper errors are fatal.
 - Decode `svc_access_stopwatch()` as an unsigned little-endian 32-bit value.
+- Use `svc_env_get(...)` and `svc_env_set(...)` for small persistent text
+  values, such as a game's best score, when a separate file is unnecessary.
+  Choose an application-specific key, validate retrieved values, and handle
+  missing values and service errors; save only when the value changes.
 - Confirm that the selected firmware/emulator implements the operation.
   Encoding an operation does not guarantee a backend supports it.
 - Do not duplicate the transport or poll status ports when a helper exists.
