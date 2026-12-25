@@ -34,6 +34,8 @@ void z80_terminal_browser_disconnect(void);
 
 uint32_t z80_terminal_rx_drop_count(void);
 uint32_t z80_terminal_tx_drop_count(void);
+/* Core 1 is the sole producer. Concurrent reads can only free more room. */
+size_t z80_terminal_rx_room(void);
 z80_terminal_buffer_stats_t z80_terminal_get_buffer_stats(void);
 bool z80_terminal_client_connected(void);
 bool z80_terminal_browser_connected(void);

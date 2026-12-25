@@ -164,15 +164,16 @@ The fast paths also avoid avoidable work in the handlers:
   port dispatch, then publishes READY after the last byte. Every disk
   command stops the stream before changing the record or status.
 - **IRQ state:** everything the handler touches is one object reached from a
-  single base address. The read and write totals are the only per-cycle
-  counters; the watchdog's progress and the `[iolat]` counts derive from them.
+  single base address. By default the IRQ counts reads and writes for
+  watchdog progress. The `[pio]` line reports these cumulative totals,
+  engine state, program counters, IRQ flags and GPIO levels.
 - **Main loop:** core 0 peeks its command and flash-service queues without
   their locks and takes a lock only to remove an entry, so an idle pass never
   masks the PIO1 IRQ.
 - **Core 1 idle pass:** takes no cross-core lock and does no text formatting
-  or 64-bit division. The log ring count is read atomically, the Escape timer
-  is polled only while a lone Escape is pending, and services compare raw
-  microsecond deadlines.
+  or 64-bit division. Core 1 reads the log and terminal RX counts atomically
+  and checks the Escape timer only while a lone Escape is pending.
+  A full terminal buffer snapshot is taken for status reports.
 - **Disk writes:** the Z80 fills the shared 128-byte record directly. A
   single-slot mailbox publishes it to core 1; BUSY blocks every further disk
   port write, so the record crosses cores without copies or a queue lock.
@@ -230,11 +231,18 @@ No before/after trap-latency result has been recorded for these changes;
 hardware deployment and measurement are still required. Successful builds,
 placement checks and host tests do not establish a measured speedup.
 
-**Ctrl-] s** prints `[iolat]`: core-0 cost per IN (taking the request to
-queuing the reply) and per queued OUT applied, as count, average and maximum
-in ns from the core-0 DWT cycle counter, with the port that set each maximum. The window resets at each **Ctrl-] s**, so press it once, run a
-workload, then press it again. It excludes PIO-to-IRQ entry latency and the
-Z80's own wait states; use Group C captures for the bus-level interval.
+For detailed I/O profiling, configure CMake with `-DZ80_IO_PROFILING=ON`
+and rebuild the Stage 9 or 10 target. This adds the last operation, port and
+value to `[pio]`. **Ctrl-] s** also prints `[iolat]` with the count, average
+and maximum service time in ns and the port that set each maximum. Core 0
+uses the DWT cycle counter to time IN request handling through reply queuing
+and OUT application. The measurement excludes IRQ entry, deferred readiness
+waits and Z80 wait states.
+
+Press **Ctrl-] s** before and after a workload to measure that interval.
+Only the profiling window resets. Keep each interval below 2³² reads and
+2³² writes so the counts fit. Use `-DZ80_IO_PROFILING=OFF` (the default)
+for throughput measurements to avoid profiling overhead.
 
 For a comparison, preserve both firmware builds and use identical clock settings,
 CP/M images, workload, USB/browser ownership and network load. With the safe

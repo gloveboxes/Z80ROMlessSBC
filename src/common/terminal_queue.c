@@ -278,6 +278,10 @@ uint32_t z80_terminal_tx_drop_count(void) {
   return __atomic_load_n(&tx_drops, __ATOMIC_RELAXED);
 }
 
+size_t z80_terminal_rx_room(void) {
+  return TERM_RX_DEPTH - ring_count(&rx_queue);
+}
+
 z80_terminal_buffer_stats_t z80_terminal_get_buffer_stats(void) {
   uint32_t tx = tx_used();
   uint32_t tx_max = __atomic_load_n(&tx_peak, __ATOMIC_RELAXED);

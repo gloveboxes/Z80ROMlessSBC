@@ -60,16 +60,19 @@ static struct {
   const uint8_t *stream_data;
   void (*stream_done)(void);
   uint32_t stream_left;
-  /* The only per-cycle counters: the watchdog's progress and the latency
-   * window's counts both derive from them. */
+  /* The watchdog uses the sum of these totals to detect progress. */
   volatile uint32_t reads, writes;
+  uint8_t gated_port, stream_port, deferred_port;
+  volatile bool deferred_read;
+  bool faulted;
+#ifdef Z80_IO_PROFILING
   uint32_t window_reads, window_writes, in_max_cycles, out_max_cycles;
   uint32_t deferred_cycles;
   uint64_t in_cycles, out_cycles;
-  uint8_t gated_port, stream_port, deferred_port, last_port, last_value;
+  uint8_t last_port, last_value;
   uint8_t in_max_port, out_max_port;
-  volatile bool deferred_read;
-  bool last_read, faulted, cycle_counter;
+  bool last_read, cycle_counter;
+#endif
 } engine = {.gated_port = NO_PORT, .stream_port = NO_PORT};
 
 void z80_banked_pio_set_read_gate(uint8_t port, bool (*ready)(void)) {
@@ -181,7 +184,9 @@ static void __not_in_flash_func(select_bank)(unsigned bank) {
  * is queued before any bookkeeping, which the Z80 does not wait for. */
 static void __not_in_flash_func(service_fifo)(bool reply) {
   for (;;) {
+#ifdef Z80_IO_PROFILING
     uint32_t started = z80_cycle_count();
+#endif
     uint8_t port = engine.deferred_port;
     if (!engine.deferred_read) {
       if (pio_sm_is_rx_fifo_empty(io_engine, IO_SM))
@@ -196,16 +201,18 @@ static void __not_in_flash_func(service_fifo)(bool reply) {
       }
       if (!read) {
         engine.write(port, (uint8_t)snapshot, engine.context);
+#ifdef Z80_IO_PROFILING
         uint32_t cycles = z80_cycle_count() - started;
         engine.last_port = port;
         engine.last_value = (uint8_t)snapshot;
         engine.last_read = false;
-        ++engine.writes;
         engine.out_cycles += cycles;
         if (cycles > engine.out_max_cycles) {
           engine.out_max_cycles = cycles;
           engine.out_max_port = port;
         }
+#endif
+        ++engine.writes;
         continue;
       }
     }
@@ -220,7 +227,9 @@ static void __not_in_flash_func(service_fifo)(bool reply) {
       if (port == engine.gated_port && !engine.read_gate()) {
         if (!engine.deferred_read) {
           engine.deferred_port = port;
+#ifdef Z80_IO_PROFILING
           engine.deferred_cycles = z80_cycle_count() - started;
+#endif
           engine.deferred_read = true;
         }
         return;
@@ -235,20 +244,22 @@ static void __not_in_flash_func(service_fifo)(bool reply) {
       engine.stream_port = NO_PORT;
       engine.stream_done();
     }
+#ifdef Z80_IO_PROFILING
     uint32_t cycles = z80_cycle_count() - started;
-    if (engine.deferred_read) {
+    if (engine.deferred_read)
       cycles += engine.deferred_cycles;
-      engine.deferred_read = false;
-    }
     engine.last_port = port;
     engine.last_value = value;
     engine.last_read = true;
-    ++engine.reads;
     engine.in_cycles += cycles;
     if (cycles > engine.in_max_cycles) {
       engine.in_max_cycles = cycles;
       engine.in_max_port = port;
     }
+#endif
+    if (engine.deferred_read)
+      engine.deferred_read = false;
+    ++engine.reads;
   }
 }
 
@@ -321,7 +332,9 @@ static bool allocate_engine(void) {
     return false;
   pio_sm_claim(io_engine, IO_SM);
   z80_clock_prepare_stepping();
+#ifdef Z80_IO_PROFILING
   engine.cycle_counter = z80_cycle_counter_enable();
+#endif
   clock_offset = pio_add_program(clock_engine, clock_program);
   io_offset = pio_add_program(io_engine, &banked_io_program);
   pio_sm_config clock_config = fast
@@ -430,8 +443,11 @@ z80_banked_pio_status_t z80_banked_pio_status(void) {
   uint32_t interrupts = save_and_disable_interrupts();
   z80_banked_pio_status_t result = {
     .reads = engine.reads, .writes = engine.writes, .pins = gpio_get_all(),
+#ifdef Z80_IO_PROFILING
     .port = engine.last_port, .value = engine.last_value,
-    .active = io_active, .running = clock_running, .read = engine.last_read,
+    .read = engine.last_read,
+#endif
+    .active = io_active, .running = clock_running,
   };
   if (allocated) {
     result.clock_pc = pio_sm_get_pc(clock_engine, (uint)clock_sm) - clock_offset;
@@ -443,6 +459,7 @@ z80_banked_pio_status_t z80_banked_pio_status(void) {
   return result;
 }
 
+#ifdef Z80_IO_PROFILING
 z80_banked_pio_latency_t z80_banked_pio_take_latency(void) {
   uint32_t interrupts = save_and_disable_interrupts();
   z80_banked_pio_latency_t result = {
@@ -461,3 +478,4 @@ z80_banked_pio_latency_t z80_banked_pio_take_latency(void) {
   restore_interrupts(interrupts);
   return result;
 }
+#endif

@@ -29,15 +29,20 @@ if(PIOASM)
       "${CMAKE_CURRENT_SOURCE_DIR}/../banked_io.pio"
       "${banked_pio_generated_dir}/banked_io.pio.h"
     DEPENDS ../banked_io.pio VERBATIM)
-  add_executable(banked_pio_test banked_pio_test.c
-    "${banked_pio_generated_dir}/banked_io.pio.h")
-  target_include_directories(banked_pio_test PRIVATE
-    pio_fakes "${banked_pio_generated_dir}" fakes ../include)
-  target_compile_features(banked_pio_test PRIVATE c_std_11)
-  target_compile_options(banked_pio_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+  foreach(driver IN ITEMS banked_pio_test banked_pio_profile_test)
+    add_executable(${driver} banked_pio_test.c
+      "${banked_pio_generated_dir}/banked_io.pio.h")
+    target_include_directories(${driver} PRIVATE
+      pio_fakes "${banked_pio_generated_dir}" fakes ../include)
+    target_compile_features(${driver} PRIVATE c_std_11)
+    target_compile_options(${driver} PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+  endforeach()
+  target_compile_definitions(banked_pio_profile_test PRIVATE Z80_IO_PROFILING=1)
+  add_test(NAME banked_pio_profile COMMAND banked_pio_profile_test)
+  add_test(NAME banked_pio_profile_30mhz COMMAND banked_pio_profile_test 30)
   add_test(NAME banked_pio_driver COMMAND banked_pio_test)
   add_test(NAME banked_pio_driver_30mhz COMMAND banked_pio_test 30)
-  set_tests_properties(banked_pio_driver
+  set_tests_properties(banked_pio_driver banked_pio_profile banked_pio_profile_30mhz
     banked_pio_driver_30mhz PROPERTIES TIMEOUT 5)
   add_executable(banked_pio_integration_test banked_pio_integration_test.c
     "${banked_pio_generated_dir}/banked_io.pio.h")
@@ -332,7 +337,7 @@ target_compile_options(usb_console_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME usb_core1_console COMMAND usb_console_test)
 set_tests_properties(usb_core1_console PROPERTIES TIMEOUT 5)
 foreach(stage09_test_target IN ITEMS
-    stage09_test stage09_autoboot_test stage10_test
+    stage09_test stage09_profile_test stage09_autoboot_test stage10_test
     stage10_30mhz_test)
   add_executable(${stage09_test_target} stage09_test.c ../terminal_queue.c
     ../../stage09_flash_storage/ansi_input.c "${diagnostic_header}")
@@ -345,6 +350,8 @@ foreach(stage09_test_target IN ITEMS
   target_compile_options(${stage09_test_target} PRIVATE
     -Wall -Wextra -Werror -UNDEBUG)
 endforeach()
+target_compile_definitions(stage09_profile_test PRIVATE Z80_IO_PROFILING=1)
+add_test(NAME stage09_profile_status COMMAND stage09_profile_test)
 target_compile_definitions(stage09_autoboot_test PRIVATE Z80_STAGE09_AUTOBOOT=1)
 target_compile_definitions(stage10_test PRIVATE
   Z80_STAGE09_AUTOBOOT=1 Z80_STAGE10_NETWORK=1)
@@ -355,7 +362,7 @@ add_test(NAME stage10_30mhz_clock_selection COMMAND stage10_30mhz_test)
 add_test(NAME stage10_autoboot_and_routing COMMAND stage10_test)
 add_test(NAME stage09_usb_cpm COMMAND stage09_test)
 add_test(NAME stage09_autoboot_cpm COMMAND stage09_autoboot_test)
-set_tests_properties(stage09_usb_cpm stage09_autoboot_cpm PROPERTIES TIMEOUT 5)
+set_tests_properties(stage09_usb_cpm stage09_profile_status stage09_autoboot_cpm PROPERTIES TIMEOUT 5)
 
 add_subdirectory(../../stage10_websocket_terminal/lib/lz4 lz4)
 foreach(target IN ITEMS network_test network_fixed_test network_no_wifi_test)

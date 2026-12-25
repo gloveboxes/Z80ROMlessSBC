@@ -53,6 +53,10 @@ pico_generate_pio_header(z80_runtime_pio
 target_include_directories(z80_runtime_pio PUBLIC
   ${CMAKE_CURRENT_LIST_DIR}/common/include)
 target_compile_definitions(z80_runtime_pio PUBLIC Z80_BANKED_PIO=1)
+option(Z80_IO_PROFILING "Collect detailed Z80 I/O latency statistics" OFF)
+if(Z80_IO_PROFILING)
+  target_compile_definitions(z80_runtime_pio PUBLIC Z80_IO_PROFILING=1)
+endif()
 target_compile_options(z80_runtime_pio PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(z80_runtime_pio PUBLIC
   z80_bus hardware_pio hardware_irq hardware_sync hardware_clocks

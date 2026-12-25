@@ -42,9 +42,13 @@ bool z80_banked_pio_poll(void);
 typedef struct {
   uint32_t reads, writes, pins;
   unsigned clock_pc, io_pc, irqs;
+  bool active, running;
+#ifdef Z80_IO_PROFILING
   uint8_t port, value;
-  bool active, running, read;
+  bool read;
+#endif
 } z80_banked_pio_status_t;
+#ifdef Z80_IO_PROFILING
 /* Core-0 service cost in clk_sys cycles since the previous call (which
  * resets the window): per IN service work from request to reply,
  * per OUT to apply it. PIO-to-IRQ entry latency and the Z80's own wait
@@ -57,6 +61,7 @@ typedef struct {
   uint64_t in_cycles, out_cycles;
 } z80_banked_pio_latency_t;
 z80_banked_pio_latency_t z80_banked_pio_take_latency(void);
+#endif
 z80_banked_pio_status_t z80_banked_pio_status(void);
 
 #endif

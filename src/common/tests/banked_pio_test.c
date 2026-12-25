@@ -189,11 +189,14 @@ static void test_service_order(void) {
   assert(clock_running && blocks[1].enabled[IO_SM]);
   z80_banked_pio_status_t status = z80_banked_pio_status();
   assert(status.io_pc == banked_io_offset_io_start && status.active && status.running);
+  assert(status.reads == 3 && status.writes == 2);
+#ifdef Z80_IO_PROFILING
   z80_banked_pio_latency_t l = z80_banked_pio_take_latency();
   assert(l.available && l.in_count == 3 && l.out_count == 2);
-  assert(status.reads == 3 && status.writes == 2 && status.read && status.port == 0x07);
+  assert(status.read && status.port == 0x07);
   l = z80_banked_pio_take_latency();
   assert(l.available && l.in_count == 0 && l.out_count == 0 && l.in_cycles == 0);
+#endif
 }
 
 static void test_invalid_strobes_fail_closed(void) {
@@ -333,6 +336,7 @@ static void test_read_stream(void) {
   z80_banked_pio_disable();
 }
 
+#ifdef Z80_IO_PROFILING
 static void test_latency_max_port(void) {
   assert(rearm());
   (void)z80_banked_pio_take_latency();
@@ -356,6 +360,7 @@ static void test_latency_max_port(void) {
   read_count = write_count = 0;
   z80_banked_pio_disable();
 }
+#endif
 
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "30") == 0) {
@@ -377,7 +382,9 @@ int main(int argc, char **argv) {
   test_disable();
   test_deferred_read();
   test_read_stream();
+#ifdef Z80_IO_PROFILING
   test_latency_max_port();
+#endif
   puts("PASS: PIO0 clock/PIO1 engine allocation, ownership, IN/OUT service order, faults, "
        "timeout, read stream and bus-grant rearm");
 }

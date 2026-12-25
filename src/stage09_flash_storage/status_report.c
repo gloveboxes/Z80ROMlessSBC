@@ -45,13 +45,19 @@ static void print_reset_status(const core0_status_t *state) {
 void status_print_pio(void) {
   z80_banked_pio_status_t p = z80_banked_pio_status();
   printf("[pio] active=%u running=%u reads=%lu writes=%lu "
-         "last=%s:%02x:%02x pc=%u/%u irq=%02x gpio=%08lx\n",
+#ifdef Z80_IO_PROFILING
+         "last=%s:%02x:%02x "
+#endif
+         "pc=%u/%u irq=%02x gpio=%08lx\n",
          p.active, p.running,
          (unsigned long)p.reads, (unsigned long)p.writes,
-         p.read ? "IN" : "OUT", p.port, p.value, p.clock_pc, p.io_pc,
-         p.irqs, (unsigned long)p.pins);
+#ifdef Z80_IO_PROFILING
+         p.read ? "IN" : "OUT", p.port, p.value,
+#endif
+         p.clock_pc, p.io_pc, p.irqs, (unsigned long)p.pins);
 }
 
+#ifdef Z80_IO_PROFILING
 static void print_io_latency(void) {
   z80_banked_pio_latency_t l = z80_banked_pio_take_latency();
   if (!l.available) {
@@ -71,6 +77,7 @@ static void print_io_latency(void) {
          (unsigned long)l.out_count, out_avg,
          (unsigned long long)l.out_max_cycles * 1000u / mhz, l.out_max_port);
 }
+#endif
 
 #ifdef Z80_STAGE10_NETWORK
 static void print_network_status(bool requested) {
@@ -146,8 +153,10 @@ void status_print(const core0_status_t *state, bool requested) {
   print_network_status(requested);
 #endif
   status_print_pio();
+#ifdef Z80_IO_PROFILING
   if (requested)
     print_io_latency();
+#endif
   uint32_t readahead_hits, readahead_misses;
   z80_flash_disk_prefetch_counts(&readahead_hits, &readahead_misses);
   printf("[disk] readahead hits=%lu misses=%lu\n",

@@ -308,6 +308,7 @@ bool queue_try_remove(queue_t *queue, void *item) {
 }
 unsigned queue_get_level(queue_t *queue) { return queue->count; }
 unsigned z80_memory_bank_status(void) { return 0xB4; }
+#ifdef Z80_IO_PROFILING
 z80_banked_pio_latency_t z80_banked_pio_take_latency(void) {
   /* Three 10 us INs and four 1 us OUTs at the selected system clock. */
   uint32_t mhz = EXPECTED_SYSTEM_CLOCK_HZ / 1000000u;
@@ -317,6 +318,7 @@ z80_banked_pio_latency_t z80_banked_pio_take_latency(void) {
       .in_max_cycles = 12u * mhz, .out_count = 4,
       .out_cycles = 4u * mhz, .out_max_cycles = 2u * mhz};
 }
+#endif
 z80_banked_pio_status_t z80_banked_pio_status(void) {
   return (z80_banked_pio_status_t){.active = true, .running = true};
 }
@@ -622,9 +624,16 @@ static void test_control_and_terminal(void) {
   command('s');
   assert(strstr(output, "control_errors=3 boot_error="));
   assert(strstr(output, "[disk] readahead hits=7 misses=2"));
+  assert(strstr(output, "[pio] active=1 running=1 reads=0 writes=0 "));
+#ifdef Z80_IO_PROFILING
+  assert(strstr(output, " last=OUT:00:00 pc="));
   assert(strstr(output, "[iolat] since last status: IN count=3 avg=10000ns "
                         "max=12000ns port=14; OUT apply count=4 avg=1000ns "
                         "max=2000ns port=15"));
+#else
+  assert(strstr(output, "writes=0 pc="));
+  assert(!strstr(output, "[iolat]"));
+#endif
   assert(!(virtual_read(1, NULL) & 1u));
   for (uint8_t port = 0x10; port <= 0x14; ++port) {
     assert(virtual_read(port, NULL) == 0x5A && disk_last_port == port);

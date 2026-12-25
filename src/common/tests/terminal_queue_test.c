@@ -73,7 +73,12 @@ int main(void) {
   assert(z80_terminal_peek(NULL, sizeof(data)) == 0);
   assert(z80_terminal_peek(data, sizeof(data)) == 0);
   memset(data, 'X', sizeof(data));
+  assert(z80_terminal_rx_room() == TERM_RX_DEPTH);
   assert(z80_terminal_browser_try_receive(data, 128));
+  assert(z80_terminal_rx_room() == 0);
+  assert(z80_terminal_io_read(0) == 'X');
+  assert(z80_terminal_rx_room() == 1);
+  assert(z80_terminal_browser_try_receive(data, 1));
   for (size_t i = 0; i < TERM_TX_DEPTH; ++i) {
     assert(z80_terminal_io_read(1) & TERM_STATUS_TX_ROOM);
     z80_terminal_io_write(0, pattern(i));
