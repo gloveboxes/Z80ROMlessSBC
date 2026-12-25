@@ -208,7 +208,7 @@ multiplex, sequential COM pins and the internal charge pump. The panel stays
 off until all four initial RAM pages have been acknowledged.
 
 Before SRAM loading and verification, core 0 initializes the OLED and sends a
-centered **BOOTING** heading with **Z80 | CPM | 2 x 64K** beneath it, both in the
+centered **BOOTING** heading with **Z80 | CPM | 128K** beneath it, both in the
 same large font, through the shared PIO/DMA transport. It finishes
 the page transfers before loading starts; the panel holds the message without
 bus traffic throughout the load. The IP/uptime display returns when loading

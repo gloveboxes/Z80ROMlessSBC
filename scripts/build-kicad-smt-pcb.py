@@ -2158,7 +2158,7 @@ def build_board(
     add_plane_zones(board)
     add_antenna_bridge_keepout(board)
     add_text(
-        board, "Z80-Nexus | Z80 | 20 MHz | 2 x 64K Banks",
+        board, "Z80-Nexus | Z80 | 20 MHz | 128K",
         *TITLE_BACK_POSITION, 1.0, 90, layer=pcbnew.B_SilkS,
     )
     for text, x, y, size in assembly_labels():

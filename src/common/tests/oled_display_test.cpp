@@ -549,7 +549,7 @@ static void test_booting_screen() {
   for (unsigned page = 0; page < 4; ++page) assert(page_has_pixels(page));
   uint8_t expected[512] = {};
   reference_text(expected, 43, 3, "BOOTING");
-  reference_text(expected, 7, 20, "Z80 | CPM | 2 x 64K");
+  reference_text(expected, 7, 20, "Z80 | CPM | 128K");
   unsigned page_transfers = 0;
   for (const auto &transaction : machine.transactions) {
     if (transaction.size() != 136 || transaction[1] != 0x80)

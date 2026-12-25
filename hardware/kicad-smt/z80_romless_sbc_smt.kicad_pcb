@@ -17225,7 +17225,7 @@
 			(justify mirror)
 		)
 	)
-	(gr_text "Z80-Nexus | Z80 | 20 MHz | 2 x 64K Banks"
+	(gr_text "Z80-Nexus | Z80 | 20 MHz | 128K"
 		(at 44 43.5 90)
 		(layer "B.SilkS")
 		(uuid "444390d9-8683-41f2-8738-8cc6a329c1ef")

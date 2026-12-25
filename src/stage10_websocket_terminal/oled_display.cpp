@@ -31,7 +31,7 @@ constexpr unsigned MAX_SSID_CHARS = (WIDTH - STATUS_VALUE_X + 1) / (GLYPH_COLUMN
 // Four two-pixel bars separated by one blank column, at the right of uptime.
 constexpr unsigned SIGNAL_X = WIDTH - 11;
 constexpr unsigned UPTIME_TEXT_COLUMNS = SIGNAL_X - 1;
-constexpr char BOOT_CAPTION[] = "Z80 | CPM | 2 x 64K";
+constexpr char BOOT_CAPTION[] = "Z80 | CPM | 128K";
 // 2x2 dot in the top-right corner, above the uptime field.
 constexpr unsigned HEARTBEAT_COLUMN = WIDTH - 2;
 // A second 2x2 dot, two pixels to its left, blinks with it while a browser
