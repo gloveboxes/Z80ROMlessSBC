@@ -596,7 +596,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     | `[webcompression] raw`, `wire`, `frames` | Accepted original bytes, transmitted payload bytes (including decoded-length fields), compressed frame count |
     | `[webcompression] attempts`, `fallbacks` | LZ4 attempts and attempts that did not save enough bytes |
     | `[webframes] total`, `small`, `medium`, `large`, `near`, `full` | Accepted frames and counts by original size in bytes (1–255, 256–511, 512–767, 768–1023, 1024) |
-    | `[webperf] compression_us`, `max_us` | Cumulative and maximum elapsed microseconds spent in the compressor, including fallbacks |
+    | `[webperf] compression_us`, `avg_us`, `max_us` | Cumulative, average per attempt, and maximum elapsed microseconds spent in the compressor, including fallbacks; average is 0.0 before the first attempt |
     | `[webperf] would_block`, `poll_gap_max_us` | Output enqueue attempts blocked by TCP and maximum microseconds between online CYW43 polls (includes other core-1 work) |
     | `[poll] ge5ms`, `ge10ms`, `ge50ms`, `ge100ms` | Online poll gaps at least as long as each threshold. A 100 ms gap increments all four counters. |
     | `[poll] blocks_max` | Maximum dirty disk blocks committed in one completed online poll interval since boot. Expect 1 after a disk commit and never more than 1. |

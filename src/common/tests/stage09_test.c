@@ -229,6 +229,7 @@ void z80_oled_print_status(void) {
   firmware_printf("[oled] test status\n");
 }
 static uint32_t web_close_reason;
+static bool web_no_compression_attempts;
 uint32_t z80_network_poll_gap_max_us(void) { return 876; }
 z80_web_terminal_stats_t z80_web_terminal_get_stats(void) {
   return (z80_web_terminal_stats_t){
@@ -236,7 +237,7 @@ z80_web_terminal_stats_t z80_web_terminal_get_stats(void) {
       .window_frames = 2, .window_frames_peak = 4, .staged_bytes = 15,
       .output_raw_bytes = 2000, .output_wire_bytes = 1200, .compressed_frames = 2,
       .output_frames = 3, .frame_sizes = {1, 0, 0, 1, 1},
-      .compression_attempts = 3, .compression_fallbacks = 1,
+      .compression_attempts = web_no_compression_attempts ? 0 : 3, .compression_fallbacks = 1,
       .compression_us = 50, .compression_max_us = 30, .output_would_block = 4,
       .last_disconnect_reason = web_close_reason ? 1 : 0,
       .last_ws_close_reason = web_close_reason,
@@ -961,7 +962,7 @@ static void test_browser_usb_routing(void) {
   assert(strstr(output, "[webbuf] out_frames=2/8 peak=4 staged=15/1024\n"));
   assert(strstr(output, "[webcompression] raw=2000 wire=1200 frames=2 attempts=3 fallbacks=1\n"));
   assert(strstr(output, "[webframes] total=3 small=1 medium=0 large=0 near=1 full=1\n"));
-  assert(strstr(output, "[webperf] compression_us=50 max_us=30 would_block=4 poll_gap_max_us=876\n"));
+  assert(strstr(output, "[webperf] compression_us=50 avg_us=16.7 max_us=30 would_block=4 poll_gap_max_us=876\n"));
   assert(strstr(output, "[poll] ge5ms=6 ge10ms=5 ge50ms=3 ge100ms=2 blocks_max=1\n"));
   assert(strstr(output, "[consolebuf] rx="));
   assert(strstr(output, "/128 peak=") && strstr(output, "/4096 peak="));
@@ -969,7 +970,10 @@ static void test_browser_usb_routing(void) {
   output_length = 0;
   output[0] = '\0';
   web_close_reason = 7;
+  web_no_compression_attempts = true;
   command('s');
+  assert(strstr(output, "[webperf] compression_us=50 avg_us=0.0 max_us=30"));
+  web_no_compression_attempts = false;
   assert(strstr(output, "last_disconnect=socket-closed\n"));
   assert(strstr(output, "[webclose] reason=tcp-error lwip_error=-14\n"));
   assert(strstr(output, "ip=unavailable"));

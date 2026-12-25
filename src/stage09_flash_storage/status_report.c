@@ -115,8 +115,13 @@ static void print_network_status(bool requested) {
          (unsigned long)web.output_frames, (unsigned long)web.frame_sizes[0],
          (unsigned long)web.frame_sizes[1], (unsigned long)web.frame_sizes[2],
          (unsigned long)web.frame_sizes[3], (unsigned long)web.frame_sizes[4]);
-  printf("[webperf] compression_us=%lu max_us=%lu would_block=%lu poll_gap_max_us=%lu\n",
-         (unsigned long)web.compression_us, (unsigned long)web.compression_max_us,
+  uint64_t avg_tenths = web.compression_attempts
+      ? ((uint64_t)web.compression_us * 10u + web.compression_attempts / 2u) /
+            web.compression_attempts
+      : 0;
+  printf("[webperf] compression_us=%lu avg_us=%lu.%lu max_us=%lu would_block=%lu poll_gap_max_us=%lu\n",
+         (unsigned long)web.compression_us, (unsigned long)(avg_tenths / 10u),
+         (unsigned long)(avg_tenths % 10u), (unsigned long)web.compression_max_us,
          (unsigned long)web.output_would_block,
          (unsigned long)z80_network_poll_gap_max_us());
   if (requested) {
