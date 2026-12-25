@@ -53,6 +53,7 @@ target_link_libraries(z80_pico_ws_server PUBLIC
   pico_stdlib pico_cyw43_arch_lwip_poll pico_mbedtls lwipopts_provider)
 
 add_subdirectory(lib/lz4)
+target_compile_definitions(z80_lz4 PRIVATE Z80_LZ4_RUN_FROM_RAM=1)
 
 add_library(z80_terminal STATIC
   ${stage10_generated_dir}/setup_html.h

@@ -1391,6 +1391,9 @@ LZ4_FORCE_INLINE int LZ4_compress_generic(
 }
 
 
+#if defined(Z80_LZ4_RUN_FROM_RAM)
+__attribute__((section(".time_critical.lz4_compress_fast_extState")))
+#endif
 int LZ4_compress_fast_extState(void* state, const char* source, char* dest, int inputSize, int maxOutputSize, int acceleration)
 {
     LZ4_stream_t_internal* const ctx = & LZ4_initStream(state, sizeof(LZ4_stream_t)) -> internal_donotuse;
