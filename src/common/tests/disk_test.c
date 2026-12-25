@@ -50,7 +50,7 @@ void z80_flash_backend_read_record(unsigned drive, uint16_t lba,
                       ? written[index]
                       : (uint8_t)(drive + lba + index);
 }
-bool z80_flash_backend_write_record(unsigned drive, uint16_t lba,
+z80_flash_result_t z80_flash_backend_write_record(unsigned drive, uint16_t lba,
                                      const uint8_t *data, size_t length,
                                      uint8_t write_type) {
   assert(drive == 0 && write_type <= 2);
@@ -62,9 +62,12 @@ bool z80_flash_backend_write_record(unsigned drive, uint16_t lba,
   has_written = true;
   written_lba = lba;
   memcpy(written, data, length);
-  return backend_success;
+  return backend_success ? Z80_FLASH_DONE : Z80_FLASH_FAILED;
 }
-bool z80_flash_backend_flush(void) { ++flush_calls; return backend_success; }
+z80_flash_result_t z80_flash_backend_flush(void) {
+  ++flush_calls;
+  return backend_success ? Z80_FLASH_DONE : Z80_FLASH_FAILED;
+}
 bool z80_flash_backend_flush_due(void) { return flush_due; }
 bool z80_flash_backend_quiescent(void) { return !flush_due; }
 void z80_flash_backend_arm_fault(z80_flash_fault_point_t point) { (void)point; }

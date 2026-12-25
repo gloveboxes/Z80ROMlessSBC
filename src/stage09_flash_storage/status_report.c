@@ -73,6 +73,33 @@ static void print_io_latency(void) {
 }
 
 #ifdef Z80_STAGE10_NETWORK
+static void print_poll_event(const char *kind, const z80_poll_event_t *event) {
+  if (!event->gap_us)
+    return;
+  printf("[poll_%s] gap_us=%lu phase=%s phase_us=%lu blocks=%lu commit_us=%lu "
+         "erase_us=%lu program_us=%lu end_us=%lu\n",
+         kind, (unsigned long)event->gap_us, event->phase,
+         (unsigned long)event->phase_us, (unsigned long)event->blocks,
+         (unsigned long)event->commit_us, (unsigned long)event->erase_us,
+         (unsigned long)event->program_us, (unsigned long)event->at_us);
+}
+
+static void print_poll_stats(void) {
+  z80_poll_stats_t stats;
+  if (!z80_network_poll_stats(&stats)) {
+    printf("[poll] sample changing, request status again\n");
+    return;
+  }
+  printf("[poll] ge5ms=%lu ge10ms=%lu ge50ms=%lu ge100ms=%lu "
+         "ge100ms_flash=%lu blocks_max=%lu net_max_us=%lu\n",
+         (unsigned long)stats.thresholds[0], (unsigned long)stats.thresholds[1],
+         (unsigned long)stats.thresholds[2], (unsigned long)stats.thresholds[3],
+         (unsigned long)stats.flash_over_100, (unsigned long)stats.blocks_max,
+         (unsigned long)stats.network_max_us);
+  print_poll_event("peak", &stats.peak);
+  print_poll_event("last", &stats.last_slow);
+}
+
 static void print_network_status(bool requested) {
   if (requested) {
     char address[16];
@@ -104,10 +131,18 @@ static void print_network_status(bool requested) {
          (unsigned long)web.output_raw_bytes, (unsigned long)web.output_wire_bytes,
          (unsigned long)web.compressed_frames, (unsigned long)web.compression_attempts,
          (unsigned long)web.compression_fallbacks);
+  printf("[webframes] total=%lu small=%lu medium=%lu large=%lu near=%lu full=%lu "
+         "fallback_us=%lu\n",
+         (unsigned long)web.output_frames, (unsigned long)web.frame_sizes[0],
+         (unsigned long)web.frame_sizes[1], (unsigned long)web.frame_sizes[2],
+         (unsigned long)web.frame_sizes[3], (unsigned long)web.frame_sizes[4],
+         (unsigned long)web.compression_fallback_us);
   printf("[webperf] compression_us=%lu max_us=%lu would_block=%lu poll_gap_max_us=%lu\n",
          (unsigned long)web.compression_us, (unsigned long)web.compression_max_us,
          (unsigned long)web.output_would_block,
          (unsigned long)z80_network_poll_gap_max_us());
+  if (requested)
+    print_poll_stats();
   z80_terminal_buffer_stats_t buffers = z80_terminal_get_buffer_stats();
   printf("[consolebuf] rx=%lu/%lu peak=%lu tx=%lu/%lu peak=%lu\n",
          (unsigned long)buffers.rx_used, (unsigned long)buffers.rx_capacity,

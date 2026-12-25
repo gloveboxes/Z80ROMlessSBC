@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "../io_service.h"
+#include "../flash_backend.h"
 #include "../../stage10_websocket_terminal/lwipopts.h"
 #include "hardware/flash.h"
 #include "pico/unique_id.h"
@@ -37,8 +38,9 @@ io_service_error_t z80_service_led(bool write, bool *state) {
   (void)state;
   return IO_SERVICE_UNAVAILABLE;
 }
-bool z80_flash_backend_flush(void) { return true; }
+z80_flash_result_t z80_flash_backend_flush(void) { return Z80_FLASH_DONE; }
 void z80_flash_core1_service(void) {}
+bool z80_flash_disk_has_fatal_error(void) { return false; }
 bool z80_flash_disk_quiescent(void) { return true; }
 void z80_flash_disk_set_write_enabled(bool enabled) { (void)enabled; }
 bool z80_flash_backend_env_write(unsigned slot, const uint8_t *sector) {

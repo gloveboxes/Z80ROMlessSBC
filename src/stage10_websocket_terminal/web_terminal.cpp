@@ -31,7 +31,14 @@ constexpr size_t COMPRESS_MIN_BYTES = 256;
 constexpr size_t COMPRESS_MIN_SAVINGS = 16;
 constexpr size_t COMPRESS_LENGTH_BYTES = 2;
 constexpr uint32_t OUTPUT_WINDOW = Z80_WEB_TERMINAL_OUTPUT_WINDOW;
+#ifndef Z80_WEB_ADAPTIVE
+#define Z80_WEB_ADAPTIVE 1
+#endif
 constexpr uint64_t OUTPUT_COALESCE_US = 1000;
+constexpr uint64_t BULK_COALESCE_US = 2500;
+constexpr size_t BULK_MIN_BYTES = 128;
+constexpr size_t BULK_TARGET_BYTES = 768;
+static_assert(FRAME_BYTES == 1024, "Update frame size histogram");
 constexpr uint32_t PROTOCOL_VERSION = 6;
 constexpr uint64_t REBOOT_DEADLINE_US = 35u * 1000000u;
 constexpr uint64_t HEARTBEAT_US = 30u * 1000000u;
@@ -66,6 +73,7 @@ LZ4_stream_t compression_state;
 uint8_t compressed[HEADER_BYTES + FRAME_BYTES];
 size_t compressed_length;
 bool compression_attempted;
+bool bulk_pending;
 // Sequences start at 1; output_acked is the last one the browser consumed.
 uint32_t output_sequence = 1;
 uint32_t output_acked;
@@ -140,6 +148,7 @@ void reset_session() {
   compressed_length = 0;
   compression_attempted = false;
   output_batch_deadline = 0;
+  bulk_pending = false;
   awaiting_pong = activity_since_ping = false;
   missed_pongs = 0;
   publish_output_usage();
@@ -240,12 +249,20 @@ void pump_output(uint64_t now) {
       size_t supplied = z80_terminal_supply(staged + HEADER_BYTES + staged_length,
                                             FRAME_BYTES - staged_length);
       staged_length += supplied;
+      // Only extend an active batch. Never delay the first output after idle
+      // or slide the deadline forward as more bytes arrive.
+      if (Z80_WEB_ADAPTIVE && supplied && staged_length > supplied &&
+          now < output_batch_deadline &&
+          staged_length >= BULK_MIN_BYTES)
+        bulk_pending = true;
       changed |= supplied != 0;
     }
     if (!staged_length || frames_in_flight() == OUTPUT_WINDOW)
       break;
-    // Send a full frame now; let a partial one gather bytes for a moment.
-    if (staged_length < FRAME_BYTES && now < output_batch_deadline)
+    const size_t target = bulk_pending ? BULK_TARGET_BYTES : FRAME_BYTES;
+    const uint64_t deadline = output_batch_deadline +
+        (bulk_pending ? BULK_COALESCE_US - OUTPUT_COALESCE_US : 0);
+    if (staged_length < target && now < deadline)
       break;
     staged[0] = OUTPUT;
     write_sequence(staged + 1, output_sequence);
@@ -273,6 +290,8 @@ void pump_output(uint64_t now) {
         compressed_length = HEADER_BYTES + COMPRESS_LENGTH_BYTES + (size_t)size;
       } else {
         count(terminal_stats.compression_fallbacks);
+        publish(terminal_stats.compression_fallback_us,
+                published(terminal_stats.compression_fallback_us) + (uint32_t)elapsed);
       }
     }
     const uint8_t *frame = compressed_length ? compressed : staged;
@@ -295,6 +314,9 @@ void pump_output(uint64_t now) {
             published(terminal_stats.output_wire_bytes) + (uint32_t)(frame_length - HEADER_BYTES));
     if (compressed_length)
       count(terminal_stats.compressed_frames);
+    count(terminal_stats.output_frames);
+    count(terminal_stats.frame_sizes[staged_length / 256]);
+    bulk_pending = false;
     ++output_sequence;
     staged_length = compressed_length = 0;
     compression_attempted = false;
@@ -508,6 +530,10 @@ extern "C" z80_web_terminal_stats_t z80_web_terminal_get_stats(void) {
   stats.staged_bytes = published(terminal_stats.staged_bytes);
   stats.output_raw_bytes = published(terminal_stats.output_raw_bytes);
   stats.output_wire_bytes = published(terminal_stats.output_wire_bytes);
+  stats.output_frames = published(terminal_stats.output_frames);
+  for (size_t i = 0; i < 5; ++i)
+    stats.frame_sizes[i] = published(terminal_stats.frame_sizes[i]);
+  stats.compression_fallback_us = published(terminal_stats.compression_fallback_us);
   stats.compressed_frames = published(terminal_stats.compressed_frames);
   stats.compression_attempts = published(terminal_stats.compression_attempts);
   stats.compression_fallbacks = published(terminal_stats.compression_fallbacks);

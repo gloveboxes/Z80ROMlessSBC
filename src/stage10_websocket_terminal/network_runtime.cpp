@@ -11,6 +11,8 @@
 #include "network_setup.h"
 #include "oled_display.h"
 #include "z80sbc/io_ports.h"
+#include "z80sbc/ram_timer.h"
+#include "../common/flash_backend.h"
 #include "../common/io_service.h"
 
 namespace {
@@ -34,6 +36,100 @@ unsigned published_signal_bars;
 uint64_t last_poll_us;
 bool have_poll_time;
 uint32_t poll_gap_max_us;
+
+// Each service marks its end. Compare adjacent low timer words, keeping the
+// full 64-bit interval for the poll gap itself. Only core 1 touches this state.
+uint32_t phase_start, longest_us;
+const char *longest_phase;
+uint32_t thresholds[4], flash_over_100, blocks_max, network_max_us;
+
+void finish_phase(const char *name, uint32_t now) {
+  uint32_t elapsed = now - phase_start;
+  if (elapsed > longest_us) {
+    longest_us = elapsed;
+    longest_phase = name;
+  }
+  phase_start = now;
+}
+
+// Core 0 can request a report during a publication. Never spin waiting for
+// the other core (it may be waiting for a bus grant).
+struct GapRecord {
+  uint32_t sequence;
+  z80_poll_event_t data;
+
+  void publish(uint32_t gap, uint64_t now) {
+    uint32_t seq = __atomic_load_n(&sequence, __ATOMIC_RELAXED);
+    __atomic_store_n(&sequence, seq + 1, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&data.at_us, (uint32_t)now, __ATOMIC_RELAXED);
+    __atomic_store_n(&data.gap_us, gap, __ATOMIC_RELAXED);
+    __atomic_store_n(&data.phase, longest_phase, __ATOMIC_RELAXED);
+    __atomic_store_n(&data.phase_us, longest_us, __ATOMIC_RELAXED);
+    __atomic_store_n(&data.blocks, z80_flash_timing.blocks, __ATOMIC_RELAXED);
+    __atomic_store_n(&data.commit_us, z80_flash_timing.commit_us, __ATOMIC_RELAXED);
+    __atomic_store_n(&data.erase_us, z80_flash_timing.erase_us, __ATOMIC_RELAXED);
+    __atomic_store_n(&data.program_us, z80_flash_timing.program_us, __ATOMIC_RELAXED);
+    __atomic_store_n(&sequence, seq + 2, __ATOMIC_RELEASE);
+  }
+
+  bool read(z80_poll_event_t *out) const {
+    uint32_t seq = __atomic_load_n(&sequence, __ATOMIC_ACQUIRE);
+    if (seq & 1u)
+      return false;
+    out->at_us = __atomic_load_n(&data.at_us, __ATOMIC_RELAXED);
+    out->gap_us = __atomic_load_n(&data.gap_us, __ATOMIC_RELAXED);
+    out->phase = __atomic_load_n(&data.phase, __ATOMIC_RELAXED);
+    out->phase_us = __atomic_load_n(&data.phase_us, __ATOMIC_RELAXED);
+    out->blocks = __atomic_load_n(&data.blocks, __ATOMIC_RELAXED);
+    out->commit_us = __atomic_load_n(&data.commit_us, __ATOMIC_RELAXED);
+    out->erase_us = __atomic_load_n(&data.erase_us, __ATOMIC_RELAXED);
+    out->program_us = __atomic_load_n(&data.program_us, __ATOMIC_RELAXED);
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    return seq == __atomic_load_n(&sequence, __ATOMIC_RELAXED);
+  }
+};
+GapRecord peak_gap, last_slow_gap;
+
+void increment_gap(uint32_t &value) {
+  __atomic_store_n(&value, __atomic_load_n(&value, __ATOMIC_RELAXED) + 1, __ATOMIC_RELAXED);
+}
+
+void start_poll(uint64_t now) {
+  if (have_poll_time) {
+    finish_phase("wifi-prep", (uint32_t)now);
+    uint64_t elapsed = now - last_poll_us;
+    uint32_t gap = elapsed > UINT32_MAX ? UINT32_MAX : (uint32_t)elapsed;
+    if (gap > __atomic_load_n(&poll_gap_max_us, __ATOMIC_RELAXED)) {
+      peak_gap.publish(gap, now);
+      __atomic_store_n(&poll_gap_max_us, gap, __ATOMIC_RELAXED);
+    }
+    if (z80_flash_timing.blocks &&
+        z80_flash_timing.blocks > __atomic_load_n(&blocks_max, __ATOMIC_RELAXED))
+      __atomic_store_n(&blocks_max, z80_flash_timing.blocks, __ATOMIC_RELAXED);
+    if (gap >= 5000) {
+      increment_gap(thresholds[0]);
+      if (gap >= 10000)
+        increment_gap(thresholds[1]);
+      if (gap >= 50000) {
+        increment_gap(thresholds[2]);
+        last_slow_gap.publish(gap, now);
+      }
+      if (gap >= 100000) {
+        increment_gap(thresholds[3]);
+        if (z80_flash_timing.blocks)
+          increment_gap(flash_over_100);
+      }
+    }
+  }
+  if (z80_flash_timing.blocks)
+    z80_flash_timing = {};
+  last_poll_us = now;
+  phase_start = (uint32_t)now;
+  longest_us = 0;
+  longest_phase = "unresolved";
+  have_poll_time = true;
+}
+
 
 void publish_signal_bars(unsigned bars) {
   if (bars != published_signal_bars) {
@@ -133,8 +229,32 @@ extern "C" uint32_t z80_network_poll_gap_max_us(void) {
   return __atomic_load_n(&poll_gap_max_us, __ATOMIC_RELAXED);
 }
 
+extern "C" void z80_network_phase_done(const char *phase) {
+  if (have_poll_time)
+    finish_phase(phase, z80_time_us_32());
+}
+
+extern "C" void z80_network_pass_done(void) {
+  if (have_poll_time) {
+    uint32_t elapsed = phase_start - (uint32_t)last_poll_us;
+    if (elapsed > __atomic_load_n(&network_max_us, __ATOMIC_RELAXED))
+      __atomic_store_n(&network_max_us, elapsed, __ATOMIC_RELAXED);
+  }
+}
+
+extern "C" bool z80_network_poll_stats(z80_poll_stats_t *stats) {
+  for (unsigned i = 0; i < 4; ++i)
+    stats->thresholds[i] = __atomic_load_n(&thresholds[i], __ATOMIC_RELAXED);
+  stats->flash_over_100 = __atomic_load_n(&flash_over_100, __ATOMIC_RELAXED);
+  stats->blocks_max = __atomic_load_n(&blocks_max, __ATOMIC_RELAXED);
+  stats->network_max_us = __atomic_load_n(&network_max_us, __ATOMIC_RELAXED);
+  return peak_gap.read(&stats->peak) && last_slow_gap.read(&stats->last_slow);
+}
+
 extern "C" bool z80_network_poll(bool allow_portal) {
   if (!z80_wireless_init()) {
+    // The radio cannot poll. Keep storage progressing on USB-only passes.
+    z80_flash_begin_interval();
     have_poll_time = false;
     return false;
   }
@@ -149,18 +269,13 @@ extern "C" bool z80_network_poll(bool allow_portal) {
   }
   bool portal_active = z80_network_portal_service(allow_portal);
   if (wifi_state == WifiState::online && !portal_active && config != nullptr) {
-    const uint64_t now = time_us_64();
-    const uint64_t gap = now - last_poll_us;
-    if (have_poll_time && gap > __atomic_load_n(&poll_gap_max_us, __ATOMIC_RELAXED))
-      __atomic_store_n(&poll_gap_max_us,
-                       gap > UINT32_MAX ? UINT32_MAX : (uint32_t)gap,
-                       __ATOMIC_RELAXED);
-    last_poll_us = now;
-    have_poll_time = true;
+    start_poll(time_us_64());
   } else {
     have_poll_time = false;
   }
   cyw43_arch_poll();
+  z80_flash_begin_interval();
+  z80_network_phase_done("cyw43");
   if (portal_active || config == nullptr)
     return false;
   if (strcmp(active_config.ssid, config->ssid) != 0 ||

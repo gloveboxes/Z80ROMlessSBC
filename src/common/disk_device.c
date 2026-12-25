@@ -261,35 +261,39 @@ void z80_flash_core1_service(void) {
     return;
   uint32_t command = __atomic_load_n(&disk_pending, __ATOMIC_ACQUIRE);
   if (command != 0) {
-    bool success;
+    z80_flash_result_t result;
     if (command == DISK_COMMAND_FLUSH) {
-      success = z80_flash_backend_flush();
+      result = z80_flash_backend_flush();
     } else {
       prefetch_invalidate(disk_write_drive, disk_write_lba);
-      success = z80_flash_backend_write_record(
+      result = z80_flash_backend_write_record(
           disk_write_drive, disk_write_lba, disk_record.bytes,
           sizeof(disk_record.bytes),
           (uint8_t)(command - DISK_COMMAND_WRITE_NORMAL));
     }
-    if (!success)
+    if (result == Z80_FLASH_DEFERRED)
+      return;  /* BUSY protects the mailbox through the next network poll. */
+    if (result == Z80_FLASH_FAILED)
       __atomic_store_n(&disk_fatal_error, 1, __ATOMIC_RELEASE);
     __atomic_store_n(&disk_pending, 0, __ATOMIC_RELAXED);
     disk_status_store(DISK_STATUS_READY |
-                      (success ? 0 : DISK_STATUS_ERROR));
-    if (!success)
+                      (result == Z80_FLASH_FAILED ? DISK_STATUS_ERROR : 0));
+    if (result == Z80_FLASH_FAILED)
       return;
-  } else if (__atomic_load_n(&supervisor_flush, __ATOMIC_ACQUIRE)) {
-    bool success = z80_flash_backend_flush();
-    __atomic_store_n(&supervisor_flush, 0, __ATOMIC_RELEASE);
-    if (!success) {
-      __atomic_store_n(&disk_fatal_error, 1, __ATOMIC_RELEASE);
-      disk_status_store(DISK_STATUS_READY | DISK_STATUS_ERROR);
-      return;
+  } else {
+    bool stopping = __atomic_load_n(&supervisor_flush, __ATOMIC_ACQUIRE);
+    if (stopping || z80_flash_backend_flush_due()) {
+      z80_flash_result_t result = z80_flash_backend_flush();
+      if (result == Z80_FLASH_DEFERRED)
+        return;
+      if (stopping)
+        __atomic_store_n(&supervisor_flush, 0, __ATOMIC_RELEASE);
+      if (result == Z80_FLASH_FAILED) {
+        __atomic_store_n(&disk_fatal_error, 1, __ATOMIC_RELEASE);
+        disk_status_store(DISK_STATUS_READY | DISK_STATUS_ERROR);
+        return;
+      }
     }
-  } else if (z80_flash_backend_flush_due() && !z80_flash_backend_flush()) {
-    __atomic_store_n(&disk_fatal_error, 1, __ATOMIC_RELEASE);
-    disk_status_store(DISK_STATUS_READY | DISK_STATUS_ERROR);
-    return;
   }
   prefetch_service();
 }

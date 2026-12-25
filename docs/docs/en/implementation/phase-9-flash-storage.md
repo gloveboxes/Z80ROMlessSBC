@@ -594,6 +594,14 @@ holding BUSACK# from before the flash operation until dirty state is cleared.
 No erase, program, blocking queue, or flash-safe call runs inside
 `io_trap_handler()`.
 
+Core 1 yields between dirty 4 KiB block commits. Phase 9 services USB
+between commits. Phase 10 shares one commit allowance across all disk
+worker calls between network polls. Each transaction finishes its journal
+update and releases the bus before yielding. A cache eviction can precede
+a directory flush. Core 1 commits file data before the directory block
+and keeps the mailbox BUSY until both are durable. Supervisor flush and reboot requests also
+remain pending while dirty blocks drain.
+
 ### Native CP/M auto-run
 
 The native image builder assembles

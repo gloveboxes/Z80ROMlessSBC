@@ -21,6 +21,7 @@ static int terminal_printf(const char *format, ...) {
 #define printf terminal_printf
 #include "../../stage10_websocket_terminal/web_terminal.cpp"
 #undef printf
+#include "../../stage10_websocket_terminal/network_services.c"
 
 static unsigned lock_depth;
 static bool connected;
@@ -143,7 +144,22 @@ int cyw43_gpio_set(cyw43_t *state, int gpio, bool value) {
 }
 void cyw43_arch_deinit() {}
 void cyw43_arch_enable_sta_mode() {}
-void cyw43_arch_poll() { ++polls; }
+z80_flash_timing_t z80_flash_timing;
+static uint32_t disk_delay, wifi_delay;
+static bool commit_allowed;
+void z80_flash_begin_interval() { commit_allowed = true; }
+void cyw43_arch_poll() { ++polls; now += wifi_delay; }
+void z80_flash_core1_service() {
+  if (disk_delay) {
+    assert(commit_allowed);
+    commit_allowed = false;
+    now += disk_delay;
+    z80_flash_timing = {1, disk_delay, 85000, 20000};
+  }
+}
+void z80_weather_network_poll(bool) {}
+void z80_chat_network_service(bool, uint32_t) {}
+void z80_http_network_service(bool, uint32_t) {}
 int cyw43_arch_wifi_connect_async(const char *ssid, const char *password, unsigned auth) {
   assert(std::string(ssid) == test_config.ssid);
   assert(std::string(password) == test_config.password);
@@ -302,6 +318,50 @@ static bool poll_network(bool allow_portal = false) {
   z80_web_terminal_poll(online, z80_network_generation());
   assert_output_usage();
   return online;
+}
+
+static void test_poll_attribution() {
+  // Start a fresh online interval across a low timer word wrap. Offline
+  // commits must not leak into the first online sample.
+  config_available = true;
+  fake_link = CYW43_LINK_UP;
+  assert(!poll_network());
+  assert(poll_network() && !have_poll_time);
+  poll_gap_max_us = network_max_us = flash_over_100 = 0;
+  for (auto &count : thresholds)
+    count = 0;
+  now = ((now >> 32) + 1) * (1ull << 32) - 10000;
+  z80_flash_timing = {1, 1000, 900, 100};
+  disk_delay = 105000;
+  z80_network_core1_service(false);
+  assert(!commit_allowed);
+  disk_delay = 0;
+  advance(4);
+  z80_network_phase_done("usb");
+  wifi_delay = 100000;
+  z80_network_core1_service(false);
+  assert(commit_allowed);
+  wifi_delay = 0;
+  z80_network_core1_service(false);
+  z80_poll_stats_t stats;
+  assert(z80_network_poll_stats(&stats));
+  assert(stats.blocks_max == 1);
+  assert(stats.peak.gap_us == 109000 && stats.peak.phase_us == 105000);
+  assert(strcmp(stats.peak.phase, "disk") == 0 && stats.peak.blocks == 1);
+  assert(stats.peak.commit_us == 105000 && stats.peak.erase_us == 85000 &&
+         stats.peak.program_us == 20000 && stats.network_max_us == 105000);
+  assert(stats.last_slow.gap_us == 100000 && !stats.last_slow.blocks &&
+         !stats.last_slow.commit_us && strcmp(stats.last_slow.phase, "cyw43") == 0);
+  for (unsigned delay : {4999, 5000, 10000, 50000}) {
+    now += delay;
+    z80_network_phase_done("usb");
+    z80_network_terminal_core1_service();
+  }
+  assert(z80_network_poll_stats(&stats));
+  assert(stats.thresholds[0] == 5 && stats.thresholds[1] == 4 &&
+         stats.thresholds[2] == 3 && stats.thresholds[3] == 2 && stats.flash_over_100 == 1);
+  assert(stats.peak.gap_us == 109000 && stats.last_slow.gap_us == 50000 &&
+         strcmp(stats.last_slow.phase, "usb") == 0);
 }
 
 static void test_signal_strength() {
@@ -696,6 +756,8 @@ static void test_compression_fallback() {
   assert(after.compression_attempts - before.compression_attempts == 1);
   assert(after.compression_fallbacks - before.compression_fallbacks == 1);
   assert(after.compression_us - before.compression_us == 7);
+  assert(after.compression_fallback_us - before.compression_fallback_us == 7);
+  assert(after.frame_sizes[4] - before.frame_sizes[4] == 1);
   assert(after.compression_max_us == 7);
   message(1, OUTPUT_ACK, sent_sequence());
 
@@ -738,6 +800,61 @@ static void test_compression_fallback() {
     assert(after.compression_fallbacks - before.compression_fallbacks == (compressible ? 0u : 1u));
     assert(after.output_raw_bytes - before.output_raw_bytes == prefix.size());
     message(1, OUTPUT_ACK, sent_sequence());
+  }
+  // Every eligible frame gets one attempt, even after consecutive misses.
+  advance(5);
+  before = z80_web_terminal_get_stats();
+  for (unsigned i = 0; i < 5; ++i) {
+    outgoing = expected;
+    poll_terminal();
+    assert(sent[0] == OUTPUT);
+    message(1, OUTPUT_ACK, sent_sequence());
+  }
+  outgoing.assign(FRAME_BYTES, 'X');
+  poll_terminal();
+  assert(sent[0] == OUTPUT_LZ4);
+  message(1, OUTPUT_ACK, sent_sequence());
+  after = z80_web_terminal_get_stats();
+  assert(after.compression_attempts - before.compression_attempts == 6);
+  assert(after.compression_fallbacks - before.compression_fallbacks == 5);
+}
+
+static void test_output_replay() {
+  advance(5);
+  sent_frames.clear();
+  auto before = z80_web_terminal_get_stats();
+  std::vector<uint8_t> expected, actual;
+  for (unsigned i = 0; i < 101; ++i) {
+    for (unsigned j = 0; j < 64; ++j)
+      outgoing.push_back((uint8_t)(j + (i % 3)));
+    expected.insert(expected.end(), outgoing.begin(), outgoing.end());
+    poll_terminal();
+    if (frames_in_flight())
+      message(1, OUTPUT_ACK, sent_sequence());
+    now += 250;
+  }
+  assert(!staged_length && outgoing.empty());
+  for (const auto &frame : sent_frames)
+    append_output(actual, frame);
+  assert(actual == expected);
+  auto after = z80_web_terminal_get_stats();
+  assert(after.output_frames - before.output_frames == (Z80_WEB_ADAPTIVE ? 11u : 26u));
+  assert(after.frame_sizes[0] - before.frame_sizes[0] == 1);
+  assert(after.frame_sizes[Z80_WEB_ADAPTIVE ? 2 : 1] -
+         before.frame_sizes[Z80_WEB_ADAPTIVE ? 2 : 1] == (Z80_WEB_ADAPTIVE ? 10u : 25u));
+  printf("Replay adaptive=%d raw=%u wire=%u frames=%u\n", Z80_WEB_ADAPTIVE,
+         after.output_raw_bytes - before.output_raw_bytes,
+         after.output_wire_bytes - before.output_wire_bytes,
+         after.output_frames - before.output_frames);
+  if (Z80_WEB_ADAPTIVE) {
+    outgoing.assign(128, 'A');
+    poll_terminal();
+    now += 250;
+    outgoing.assign(640, 'B');
+    poll_terminal();
+    assert(!staged_length && frames_in_flight() == 1);
+    message(1, OUTPUT_ACK, sent_sequence());
+    assert(z80_web_terminal_get_stats().frame_sizes[3] - after.frame_sizes[3] == 1);
   }
 }
 
@@ -1067,6 +1184,7 @@ int main() {
 #ifdef TEST_NO_WIFI
   config_available = false;
   assert(!poll_network());
+  assert(commit_allowed);
   assert(physical_led && init_calls == 2 && polls == 1 && rssi_reads == 0);
   puts("PASS: LED control without Wi-Fi credentials");
   return 0;
@@ -1132,6 +1250,7 @@ int main() {
   test_output_coalescing();
   test_complete_redraw();
   test_compression_fallback();
+  test_output_replay();
   test_heartbeat();
   test_handover();
   fake_link = CYW43_LINK_DOWN;
@@ -1254,6 +1373,7 @@ int main() {
   close_client(96);
   assert(terminal_diagnostics.find("[network] Terminal: http://") ==
          std::string::npos);
+  test_poll_attribution();
   delete server;
   puts("PASS: protocol 6 handshake, eight-frame window, LZ4 output, cumulative/wrapping ACKs, "
        "ordered backpressure without retransmission, batched flush, pending input "

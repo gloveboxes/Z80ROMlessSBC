@@ -14,6 +14,7 @@
 #include "z80sbc/flash_layout.h"
 #include "z80sbc/io_trap.h"
 #include "z80sbc/pins.h"
+#include "z80sbc/ram_timer.h"
 #include "z80sbc/sram.h"
 #include "z80sbc/supervisor.h"
 
@@ -208,9 +209,24 @@ static bool flash_page_is(uint32_t offset, uint32_t word) {
   return true;
 }
 
+z80_flash_timing_t z80_flash_timing;
+
+/* Sample outside SDK calls, with XIP restored. No logging during lockout. */
+static void disk_erase(uint32_t offset) {
+  uint32_t start = z80_time_us_32();
+  flash_range_erase(offset, FLASH_SECTOR_SIZE);
+  z80_flash_timing.erase_us += z80_time_us_32() - start;
+}
+
+static void disk_program(uint32_t offset, const uint8_t *data, size_t length) {
+  uint32_t start = z80_time_us_32();
+  flash_range_program(offset, data, length);
+  z80_flash_timing.program_us += z80_time_us_32() - start;
+}
+
 /* Programming zeros needs no erase and invalidates any header state. */
 static bool invalidate_slot(uint32_t slot_offset) {
-  flash_range_program(slot_offset, journal_zero_page, FLASH_PAGE_SIZE);
+  disk_program(slot_offset, journal_zero_page, FLASH_PAGE_SIZE);
   return flash_page_is(slot_offset, 0);
 }
 
@@ -221,15 +237,15 @@ static bool invalidate_slot(uint32_t slot_offset) {
 static void write_callback(void *parameter) {
   write_params_t *params = parameter;
   if (params->erase_slots)
-    flash_range_erase(Z80_FLASH_JOURNAL_OFFSET, FLASH_SECTOR_SIZE);
-  flash_range_erase(params->data_offset, FLASH_SECTOR_SIZE);
-  flash_range_program(params->data_offset, params->data, FLASH_SECTOR_SIZE);
+    disk_erase(Z80_FLASH_JOURNAL_OFFSET);
+  disk_erase(params->data_offset);
+  disk_program(params->data_offset, params->data, FLASH_SECTOR_SIZE);
   inject_power_cut(Z80_FLASH_FAULT_AFTER_JOURNAL_DATA);
   if (memcmp((const void *)(XIP_BASE + params->data_offset), params->data,
              FLASH_SECTOR_SIZE) != 0)
     return;
-  flash_range_program(params->slot_offset,
-                      (const uint8_t *)&params->header, FLASH_PAGE_SIZE);
+  disk_program(params->slot_offset,
+               (const uint8_t *)&params->header, FLASH_PAGE_SIZE);
   params->slot_used = params->journal_live = true;
   inject_power_cut(Z80_FLASH_FAULT_AFTER_JOURNAL_HEADER);
   if (memcmp((const void *)(XIP_BASE + params->slot_offset),
@@ -237,14 +253,14 @@ static void write_callback(void *parameter) {
     params->journal_live = !invalidate_slot(params->slot_offset);
     return;
   }
-  flash_range_erase(params->target_offset, FLASH_SECTOR_SIZE);
+  disk_erase(params->target_offset);
   inject_power_cut(Z80_FLASH_FAULT_AFTER_TARGET_ERASE);
-  flash_range_program(params->target_offset, params->data,
-                      FLASH_SECTOR_SIZE / 2u);
+  disk_program(params->target_offset, params->data,
+               FLASH_SECTOR_SIZE / 2u);
   inject_power_cut(Z80_FLASH_FAULT_AFTER_PARTIAL_TARGET);
-  flash_range_program(params->target_offset + FLASH_SECTOR_SIZE / 2u,
-                      params->data + FLASH_SECTOR_SIZE / 2u,
-                      FLASH_SECTOR_SIZE / 2u);
+  disk_program(params->target_offset + FLASH_SECTOR_SIZE / 2u,
+               params->data + FLASH_SECTOR_SIZE / 2u,
+               FLASH_SECTOR_SIZE / 2u);
   if (memcmp((const void *)(XIP_BASE + params->target_offset), params->data,
              FLASH_SECTOR_SIZE) != 0)
     return;
@@ -434,15 +450,27 @@ void z80_flash_backend_core0_service(void) {
     reboot_after_flash_failure();
 }
 
-static bool flush_disk_cache(disk_cache_t *cache) {
-  if (!cache->dirty)
-    return true;
+/* All disk service sites share this gate, including eviction and reboot.
+ * Yield only between whole transactions, with the Z80 bus released. */
+static bool commit_used;
 
+void z80_flash_begin_interval(void) {
+  commit_used = false;
+}
+
+static z80_flash_result_t flush_disk_cache(disk_cache_t *cache) {
+  if (!cache->dirty)
+    return Z80_FLASH_DONE;
+  if (commit_used)
+    return Z80_FLASH_DEFERRED;
+  commit_used = true;
+
+  const uint32_t started = z80_time_us_32();
   uint32_t flash_offset = Z80_FLASH_DISK_OFFSET +
                           cache->drive * Z80_FLASH_DISK_SLOT_BYTES +
                           cache->block_offset;
   if (!request_core0(FLASH_SERVICE_ACQUIRE_BUS))
-    return false;
+    return Z80_FLASH_FAILED;
 
   write_params_t params;
   memset(&params, 0, sizeof(params));
@@ -476,13 +504,17 @@ static bool flush_disk_cache(disk_cache_t *cache) {
   if (params.committed)
     cache->dirty = false;
   bool released = request_core0(FLASH_SERVICE_RELEASE_BUS);
-  return released && params.committed;
+  ++z80_flash_timing.blocks;
+  z80_flash_timing.commit_us += z80_time_us_32() - started;
+  return released && params.committed ? Z80_FLASH_DONE : Z80_FLASH_FAILED;
 }
 
 /* Older block first, so file data reaches flash before a directory update. */
-static bool flush_all_disk_caches(void) {
-  return flush_disk_cache(&disk_cache[disk_cache_recent ^ 1u]) &&
-         flush_disk_cache(&disk_cache[disk_cache_recent]);
+z80_flash_result_t z80_flash_backend_flush(void) {
+  z80_flash_result_t first = flush_disk_cache(&disk_cache[disk_cache_recent ^ 1u]);
+  if (first != Z80_FLASH_DONE)
+    return first;
+  return flush_disk_cache(&disk_cache[disk_cache_recent]);
 }
 
 typedef struct {
@@ -523,7 +555,7 @@ bool z80_flash_backend_env_write(unsigned slot, const uint8_t *sector) {
   return released && params.committed;
 }
 
-static disk_cache_t *select_disk_cache(unsigned int drive, uint16_t lba) {
+static z80_flash_result_t select_disk_cache(unsigned int drive, uint16_t lba) {
   uint32_t sector_offset = (uint32_t)lba * Z80_FLASH_RECORD_BYTES;
   uint32_t block_offset =
       sector_offset & ~(uint32_t)(FLASH_SECTOR_SIZE - 1u);
@@ -532,7 +564,7 @@ static disk_cache_t *select_disk_cache(unsigned int drive, uint16_t lba) {
     if (cache->valid && cache->drive == drive &&
         cache->block_offset == block_offset) {
       disk_cache_recent = index;
-      return cache;
+      return Z80_FLASH_DONE;
     }
   }
 
@@ -542,8 +574,9 @@ static disk_cache_t *select_disk_cache(unsigned int drive, uint16_t lba) {
   if (disk_cache[victim].dirty && !disk_cache[disk_cache_recent].dirty)
     victim = disk_cache_recent;
   disk_cache_t *cache = &disk_cache[victim];
-  if (!flush_disk_cache(cache))
-    return NULL;
+  z80_flash_result_t evicted = flush_disk_cache(cache);
+  if (evicted != Z80_FLASH_DONE)
+    return evicted;
 
   uint32_t flash_offset = Z80_FLASH_DISK_OFFSET +
                           drive * Z80_FLASH_DISK_SLOT_BYTES + block_offset;
@@ -553,7 +586,7 @@ static disk_cache_t *select_disk_cache(unsigned int drive, uint16_t lba) {
   cache->block_offset = block_offset;
   cache->valid = true;
   disk_cache_recent = victim;
-  return cache;
+  return Z80_FLASH_DONE;
 }
 
 /* Runs in the core-0 trap. newlib memcpy lives in XIP flash, so copy words
@@ -585,16 +618,17 @@ __not_in_flash_func(z80_flash_backend_read_record)(
   }
 }
 
-bool z80_flash_backend_write_record(unsigned int drive, uint16_t lba,
-                                    const uint8_t *data, size_t length,
-                                    uint8_t write_type) {
+z80_flash_result_t z80_flash_backend_write_record(
+    unsigned int drive, uint16_t lba, const uint8_t *data, size_t length,
+    uint8_t write_type) {
   if (drive >= Z80_FLASH_DISK_SLOT_COUNT ||
       lba >= Z80_FLASH_RECORD_COUNT || data == NULL ||
       length != Z80_FLASH_RECORD_BYTES || write_type > 2u)
-    return false;
-  disk_cache_t *cache = select_disk_cache(drive, lba);
-  if (cache == NULL)
-    return false;
+    return Z80_FLASH_FAILED;
+  z80_flash_result_t selected = select_disk_cache(drive, lba);
+  if (selected != Z80_FLASH_DONE)
+    return selected;
+  disk_cache_t *cache = &disk_cache[disk_cache_recent];
 
   uint32_t within_block =
       ((uint32_t)lba * Z80_FLASH_RECORD_BYTES) &
@@ -604,11 +638,9 @@ bool z80_flash_backend_write_record(unsigned int drive, uint16_t lba,
     cache->dirty = true;
     disk_cache_flush_deadline = make_timeout_time_ms(DISK_CACHE_IDLE_FLUSH_MS);
   }
-  return write_type == 1u ? flush_all_disk_caches() : true;
-}
-
-bool z80_flash_backend_flush(void) {
-  return flush_all_disk_caches();
+  /* A retried directory write hits the same cache block. Its unchanged
+   * record does not dirty the block again or extend the idle deadline. */
+  return write_type == 1u ? z80_flash_backend_flush() : Z80_FLASH_DONE;
 }
 
 bool z80_flash_backend_flush_due(void) {
@@ -638,6 +670,8 @@ bool z80_flash_backend_init_observed(z80_boot_observer_t observer,
   if (!load_boot_image(observer, context))
     return false;
   memset(disk_cache, 0, sizeof(disk_cache));
+  z80_flash_timing = (z80_flash_timing_t){0};
+  commit_used = false;
   disk_cache_recent = 0;
   journal_sequence = 0;
   disk_cache_flush_deadline = nil_time;

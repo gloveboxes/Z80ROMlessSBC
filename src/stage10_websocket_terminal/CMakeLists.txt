@@ -66,7 +66,10 @@ add_library(z80_terminal STATIC
   chat_network.cpp
   http_network.cpp
   network_setup.c)
+option(Z80_WEB_ADAPTIVE "Adapt terminal output batching to sustained traffic" ON)
 target_compile_definitions(z80_terminal PRIVATE Z80_ENV_FLASH=1)
+set_property(SOURCE web_terminal.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+  Z80_WEB_ADAPTIVE=$<BOOL:${Z80_WEB_ADAPTIVE}>)
 pico_generate_pio_header(z80_terminal ${CMAKE_CURRENT_LIST_DIR}/display_i2c.pio)
 target_include_directories(z80_terminal PUBLIC
   ${CMAKE_CURRENT_LIST_DIR}

@@ -29,6 +29,8 @@ static unsigned journal_data_erases;
 static unsigned corrupt_program;
 static bool safe_execute_error;
 static uint64_t now;
+static uint32_t erase_delay, program_delay;
+uint64_t time_us_64(void) { return now; }
 static int cancel_phase;
 static uint32_t last_completed;
 static z80_boot_phase_t last_phase;
@@ -133,6 +135,7 @@ int flash_safe_execute(void (*callback)(void *), void *parameter,
   return PICO_OK;
 }
 void flash_range_erase(uint32_t offset, size_t length) {
+  now += erase_delay;
   assert(offset % FLASH_SECTOR_SIZE == 0);
   assert(length % FLASH_SECTOR_SIZE == 0);
   assert(offset <= sizeof(test_flash) - length);
@@ -149,6 +152,7 @@ void flash_range_erase(uint32_t offset, size_t length) {
   memset(test_flash + offset, 0xFF, length);
 }
 void flash_range_program(uint32_t offset, const uint8_t *data, size_t length) {
+  now += program_delay;
   assert(offset % FLASH_PAGE_SIZE == 0 && length % FLASH_PAGE_SIZE == 0);
   assert(offset <= sizeof(test_flash) - length);
   if (offset >= Z80_FLASH_ENV_OFFSET && offset < Z80_FLASH_DISK_OFFSET) {
@@ -291,7 +295,7 @@ static void stage_write(void) {
   assert(z80_flash_backend_init());
   cpu_held = false;
   assert(z80_flash_backend_write_record(0, 0, new_record,
-                                        sizeof(new_record), 0));
+                                        sizeof(new_record), 0) == Z80_FLASH_DONE);
   assert(memcmp(test_flash + Z80_FLASH_DISK_OFFSET, old_block,
                  sizeof(old_block)) == 0);
 }
@@ -331,7 +335,7 @@ static void test_bad_program_and_recovery(void) {
     reset_fixture();
     stage_write();
     corrupt_program = fault;
-    assert(!z80_flash_backend_flush());
+    assert(z80_flash_backend_flush() == Z80_FLASH_FAILED);
     assert(target_erases == 0 && !bus_owned && trap_enabled);
     assert(memcmp(test_flash + Z80_FLASH_DISK_OFFSET, old_block,
                    sizeof(old_block)) == 0);
@@ -374,38 +378,41 @@ static void test_cache_and_bounds(void) {
   assert(!z80_flash_backend_flush_due());
   now = 250000;
   assert(z80_flash_backend_flush_due());
-  assert(z80_flash_backend_flush());
+  assert(z80_flash_backend_flush() == Z80_FLASH_DONE);
   assert(!z80_flash_backend_flush_due() && z80_flash_backend_quiescent());
   assert(target_erases == 1);
   assert(z80_flash_backend_write_record(0, 0, new_record,
-                                        sizeof(new_record), 1));
+                                        sizeof(new_record), 1) == Z80_FLASH_DONE);
   assert(target_erases == 1);
   for (unsigned index = 0; index < 10; ++index) {
+    z80_flash_begin_interval();
     new_record[0] = (uint8_t)index;
     assert(z80_flash_backend_write_record(3, Z80_FLASH_RECORD_COUNT - 1, new_record,
-                                          sizeof(new_record), 1));
+                                          sizeof(new_record), 1) == Z80_FLASH_DONE);
     z80_flash_backend_read_record(3, Z80_FLASH_RECORD_COUNT - 1, record);
     assert(memcmp(record, new_record, sizeof(record)) == 0);
   }
   assert(journal_next_slot == 11 && journal_sequence == 11);
   assert(slot_erases == 0 && journal_data_erases == 11 && target_erases == 11);
   for (unsigned index = 10; index < 21; ++index) {
+    z80_flash_begin_interval();
     new_record[0] = (uint8_t)index;
     assert(z80_flash_backend_write_record(3, Z80_FLASH_RECORD_COUNT - 1, new_record,
-                                          sizeof(new_record), 1));
+                                          sizeof(new_record), 1) == Z80_FLASH_DONE);
   }
   /* Two erases per commit; the slot sector once all 16 slots are used. */
   assert(journal_next_slot == 6 && slot_erases == 1);
   assert(journal_data_erases == 22 && target_erases == 22);
   for (unsigned slot = 0; slot < FLASH_JOURNAL_SLOT_COUNT; ++slot)
     assert(flash_page_is(journal_slot_offset(slot), slot < 6 ? 0 : UINT32_MAX));
-  assert(!z80_flash_backend_write_record(0, 0, record, 127, 0));
-  assert(!z80_flash_backend_write_record(0, 0, record, sizeof(record), 3));
+  assert(z80_flash_backend_write_record(0, 0, record, 127, 0) == Z80_FLASH_FAILED);
+  assert(z80_flash_backend_write_record(0, 0, record, sizeof(record), 3) == Z80_FLASH_FAILED);
   new_record[0] ^= 1;
   assert(z80_flash_backend_write_record(0, 0, new_record,
-                                        sizeof(new_record), 0));
+                                        sizeof(new_record), 0) == Z80_FLASH_DONE);
   release_ok = false;
-  assert(!z80_flash_backend_flush());
+  z80_flash_begin_interval();
+  assert(z80_flash_backend_flush() == Z80_FLASH_FAILED);
   assert(!trap_enabled);
 }
 
@@ -421,7 +428,7 @@ static void test_recovery_clears_slots(void) {
   assert(target_erases == 0);
   cpu_held = false;
   assert(z80_flash_backend_write_record(0, 0, new_record,
-                                        sizeof(new_record), 1));
+                                        sizeof(new_record), 1) == Z80_FLASH_DONE);
   assert(journal_next_slot == 6 && slot_erases == 0);
   assert(memcmp(test_flash + journal_data_offset(5), new_record,
                 sizeof(new_record)) == 0);
@@ -431,7 +438,7 @@ static void test_recovery_clears_slots(void) {
   assert(journal_next_slot == FLASH_JOURNAL_SLOT_COUNT);
   cpu_held = false;
   assert(z80_flash_backend_write_record(0, 0, new_record,
-                                        sizeof(new_record), 1));
+                                        sizeof(new_record), 1) == Z80_FLASH_DONE);
   assert(journal_next_slot == 1 && slot_erases == 1);
   assert(flash_page_is(journal_slot_offset(0), 0) &&
          flash_page_is(journal_slot_offset(1), UINT32_MAX));
@@ -444,10 +451,10 @@ static void test_two_block_cache(void) {
   stage_write();
   memset(new_record, 0x11, sizeof(new_record));
   assert(z80_flash_backend_write_record(0, block, new_record,
-                                        sizeof(new_record), 0));
+                                        sizeof(new_record), 0) == Z80_FLASH_DONE);
   memset(new_record, 0x22, sizeof(new_record));
   assert(z80_flash_backend_write_record(0, 1, new_record,
-                                        sizeof(new_record), 0));
+                                        sizeof(new_record), 0) == Z80_FLASH_DONE);
   assert(target_erases == 0);
   z80_flash_backend_read_record(0, block, record);
   assert(record[0] == 0x11);
@@ -455,32 +462,140 @@ static void test_two_block_cache(void) {
   assert(record[0] == 0x22);
   /* A third block evicts the older dirty block 1. */
   assert(z80_flash_backend_write_record(0, 2 * block, new_record,
-                                        sizeof(new_record), 0));
+                                        sizeof(new_record), 0) == Z80_FLASH_DONE);
   assert(target_erases == 1);
   assert(test_flash[Z80_FLASH_DISK_OFFSET + FLASH_SECTOR_SIZE] == 0x11);
   assert(test_flash[Z80_FLASH_DISK_OFFSET + Z80_FLASH_RECORD_BYTES] == 0xA5);
+  /* Model two 95 ms commits across the low timer word wrapping. */
+  assert(z80_flash_timing.blocks == 1);
+  z80_flash_timing = (z80_flash_timing_t){0};
+  now = UINT32_MAX - 10000u;
+  erase_delay = 40000;
+  program_delay = 3000;
   /* A directory write flushes the older dirty block first. */
+  z80_flash_begin_interval();
   assert(z80_flash_backend_write_record(0, 2 * block + 1, new_record,
-                                        sizeof(new_record), 1));
+                                        sizeof(new_record), 1) == Z80_FLASH_DEFERRED);
+  assert(target_erases == 2 && !z80_flash_backend_quiescent());
+  assert(z80_flash_timing.commit_us == 95000 && !bus_owned);
+  z80_flash_begin_interval();
+  assert(z80_flash_backend_write_record(0, 2 * block + 1, new_record,
+                                        sizeof(new_record), 1) == Z80_FLASH_DONE);
   assert(target_erases == 3 && z80_flash_backend_quiescent());
+  erase_delay = program_delay = 0;
+  assert(z80_flash_timing.blocks == 2 && z80_flash_timing.commit_us == 190000);
+  assert(z80_flash_timing.erase_us == 160000 && z80_flash_timing.program_us == 30000);
   assert(test_flash[Z80_FLASH_DISK_OFFSET + Z80_FLASH_RECORD_BYTES] == 0x22);
   assert(test_flash[Z80_FLASH_DISK_OFFSET + 2 * FLASH_SECTOR_SIZE +
                     Z80_FLASH_RECORD_BYTES] == 0x22);
   /* A clean recent block is replaced before a dirty older one is flushed. */
   assert(z80_flash_backend_write_record(0, 0, new_record,
-                                        sizeof(new_record), 0));
+                                        sizeof(new_record), 0) == Z80_FLASH_DONE);
   z80_flash_backend_read_record(0, 2 * block, record);
   assert(record[0] == 0x22);
   uint8_t clean[Z80_FLASH_RECORD_BYTES];
   memcpy(clean, test_flash + Z80_FLASH_DISK_OFFSET + 2 * FLASH_SECTOR_SIZE,
          sizeof(clean));
   assert(z80_flash_backend_write_record(0, 2 * block, clean,
-                                        sizeof(clean), 0));
+                                        sizeof(clean), 0) == Z80_FLASH_DONE);
   assert(z80_flash_backend_write_record(0, 3 * block, clean,
-                                        sizeof(clean), 0));
+                                        sizeof(clean), 0) == Z80_FLASH_DONE);
   assert(target_erases == 3 && !z80_flash_backend_quiescent());
-  assert(z80_flash_backend_flush());
+  z80_flash_begin_interval();
+  assert(z80_flash_backend_flush() == Z80_FLASH_DEFERRED);
+  z80_flash_begin_interval();
+  assert(z80_flash_backend_flush() == Z80_FLASH_DONE);
   assert(target_erases == 5 && z80_flash_backend_quiescent());
+}
+
+/* Drive the real mailbox and journal. Three disk service sites can run
+ * between two CYW43 polls, but they share a single dirty-block commit. */
+static void submit_write(uint16_t lba, uint8_t command, uint8_t value) {
+  z80_flash_disk_io_write(0x11, 0);
+  z80_flash_disk_io_write(0x12, (uint8_t)lba);
+  z80_flash_disk_io_write(0x13, (uint8_t)(lba >> 8));
+  z80_flash_disk_io_write(0x10, command);
+  for (unsigned i = 0; i < Z80_FLASH_RECORD_BYTES; ++i)
+    z80_flash_disk_io_write(0x14, value);
+  assert(z80_flash_disk_status() == 8);
+}
+
+static void dirty_pair(void) {
+  reset_fixture();
+  assert(z80_flash_storage_init());
+  cpu_held = false;
+  for (unsigned i = 0; i < 2; ++i) {
+    submit_write(i * FLASH_SECTOR_SIZE / Z80_FLASH_RECORD_BYTES, 2, 0x10 + i);
+    z80_flash_core1_service();
+    assert(z80_flash_disk_status() == 1 && !target_erases);
+  }
+}
+
+static void service_interval(unsigned expected) {
+  for (unsigned i = 0; i < 3; ++i) {
+    z80_flash_core1_service();
+    assert(target_erases == expected && !bus_owned && trap_enabled);
+    assert(!z80_flash_disk_has_fatal_error());
+  }
+}
+
+static void test_commit_intervals(void) {
+  dirty_pair();
+  submit_write(2 * FLASH_SECTOR_SIZE / Z80_FLASH_RECORD_BYTES, 3, 0x12);
+  for (unsigned i = 0; i < 3; ++i) {
+    z80_flash_begin_interval();
+    service_interval(i + 1);
+    assert(test_flash[Z80_FLASH_DISK_OFFSET + i * FLASH_SECTOR_SIZE] == 0x10 + i);
+    if (i < 2) {
+      assert(test_flash[Z80_FLASH_DISK_OFFSET + (i + 1) * FLASH_SECTOR_SIZE] == 0xff);
+      assert(z80_flash_disk_status() == 8 && !z80_flash_disk_quiescent());
+      z80_flash_disk_io_write(0x10, 0);  /* Cannot cancel a BUSY write. */
+      assert(z80_flash_disk_status() == 8);
+    }
+  }
+  assert(z80_flash_disk_quiescent() && z80_flash_disk_status() == 1);
+
+  /* A second eviction requested before the poll must leave both dirty
+   * blocks intact. Reboot between transactions and check durable ordering. */
+  dirty_pair();
+  submit_write(2 * FLASH_SECTOR_SIZE / Z80_FLASH_RECORD_BYTES, 2, 0x12);
+  service_interval(1);
+  assert(z80_flash_disk_status() == 1);
+  submit_write(3 * FLASH_SECTOR_SIZE / Z80_FLASH_RECORD_BYTES, 3, 0x13);
+  service_interval(1);
+  assert(z80_flash_disk_status() == 8);
+  z80_flash_begin_interval();
+  service_interval(2);
+  assert(z80_flash_disk_status() == 8);
+  assert(z80_flash_storage_init());
+  assert(test_flash[Z80_FLASH_DISK_OFFSET] == 0x10);
+  assert(test_flash[Z80_FLASH_DISK_OFFSET + FLASH_SECTOR_SIZE] == 0x11);
+  assert(test_flash[Z80_FLASH_DISK_OFFSET + 2 * FLASH_SECTOR_SIZE] == 0xff);
+  assert(test_flash[Z80_FLASH_DISK_OFFSET + 3 * FLASH_SECTOR_SIZE] == 0xff);
+
+  for (unsigned mode = 0; mode < 3; ++mode) {
+    dirty_pair();
+    if (mode == 0)
+      z80_flash_disk_io_write(0x10, 5);
+    else if (mode == 1)
+      z80_flash_disk_request_flush();
+    else
+      now += 250000;
+    service_interval(1);
+    assert(!z80_flash_disk_quiescent());
+    assert(z80_flash_disk_status() == (mode == 0 ? 8u : 1u));
+    z80_flash_begin_interval();
+    service_interval(2);
+    assert(z80_flash_disk_quiescent());
+  }
+
+  dirty_pair();
+  z80_flash_disk_io_write(0x10, 5);
+  service_interval(1);
+  z80_flash_begin_interval();
+  release_ok = false;
+  z80_flash_core1_service();
+  assert(z80_flash_disk_has_fatal_error() && z80_flash_disk_status() == 0x81);
 }
 
 static void test_environment_flash_safety(void) {
@@ -523,6 +638,7 @@ int main(void) {
   test_cache_and_bounds();
   test_recovery_clears_slots();
   test_two_block_cache();
+  test_commit_intervals();
   test_environment_flash_safety();
   free(service_request_queue.data);
   free(service_result_queue.data);

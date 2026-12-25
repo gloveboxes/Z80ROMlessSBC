@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "../io_service.h"
+#include "../flash_backend.h"
 #include "../weather.h"
 #include "../chat.h"
 #include "../http_io.h"
@@ -47,7 +48,14 @@ bool z80_service_clock(uint8_t operation, char *text, size_t capacity) {
   (void)operation; (void)text; (void)capacity;
   return false;
 }
-bool z80_flash_backend_flush(void) { return flush_ok; }
+static bool flush_deferred, disk_fatal;
+bool z80_flash_disk_has_fatal_error(void) { return disk_fatal; }
+z80_flash_result_t z80_flash_backend_flush(void) {
+  assert(!disk_fatal);
+  if (flush_deferred)
+    return Z80_FLASH_DEFERRED;
+  return flush_ok ? Z80_FLASH_DONE : Z80_FLASH_FAILED;
+}
 void z80_flash_core1_service(void) {}
 bool z80_flash_disk_quiescent(void) { return true; }
 void z80_flash_disk_set_write_enabled(bool enabled) {
@@ -865,7 +873,19 @@ int main(void) {
   assert(!z80_io_ports_reboot_requested());
   assert(disk_write_enabled);
   flush_ok = true;
-  call(IO_SERVICE_UTILITY, reboot, 2, IO_SERVICE_COMPLETE);
+  flush_deferred = true;
+  send(IO_SERVICE_UTILITY, reboot, 2);
+  assert(finish() == IO_SERVICE_BUSY);
+  assert(!disk_write_enabled && !z80_io_ports_reboot_requested());
+  assert(!z80_io_ports_quiescent());
+  disk_fatal = true;
+  assert(finish() == IO_SERVICE_ERROR && reply[0] == IO_SERVICE_STORAGE_WRITE);
+  assert(disk_write_enabled && !z80_io_ports_reboot_requested());
+  disk_fatal = false;
+  send(IO_SERVICE_UTILITY, reboot, 2);
+  assert(finish() == IO_SERVICE_BUSY);
+  flush_deferred = false;
+  assert(finish() == IO_SERVICE_COMPLETE);
   assert(!disk_write_enabled);
   assert(z80_io_ports_reboot_requested());
   assert(!z80_io_ports_reboot_requested());

@@ -82,7 +82,7 @@ static io_service_error_t clock_service(void) {
   return IO_SERVICE_OK;
 }
 
-static io_service_error_t utility_service(void) {
+static io_service_error_t utility_service(bool *deferred) {
   uint8_t operation = request.data[0];
   if (operation > 5)
     return IO_SERVICE_UNKNOWN_OPERATION;
@@ -122,7 +122,14 @@ static io_service_error_t utility_service(void) {
     /* Flush on the worker; core 0 keeps servicing the BUSACK handshake. */
     z80_flash_core1_service();
     z80_flash_core1_service();
-    if (!z80_flash_backend_flush() || !z80_flash_disk_quiescent()) {
+    z80_flash_result_t flushed = z80_flash_disk_has_fatal_error()
+                                     ? Z80_FLASH_FAILED
+                                     : z80_flash_backend_flush();
+    if (flushed == Z80_FLASH_DEFERRED) {
+      *deferred = true;
+      return IO_SERVICE_OK;
+    }
+    if (flushed == Z80_FLASH_FAILED || !z80_flash_disk_quiescent()) {
       z80_flash_disk_set_write_enabled(true);
       return IO_SERVICE_STORAGE_WRITE;
     }
@@ -147,9 +154,13 @@ void z80_io_ports_core1_service(void) {
   case IO_SERVICE_CLOCK:
     result.error = clock_service();
     break;
-  case IO_SERVICE_UTILITY:
-    result.error = utility_service();
+  case IO_SERVICE_UTILITY: {
+    bool deferred = false;
+    result.error = utility_service(&deferred);
+    if (deferred)
+      return;  /* Keep WORK_PENDING and the disk write gate closed. */
     break;
+  }
   case IO_SERVICE_ENVIRONMENT:
     result.error = z80_environment_service(request.data, request.length, &result);
     break;

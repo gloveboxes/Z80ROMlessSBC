@@ -467,7 +467,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
 ??? info "What host tests establish"
 
     - Console tests cover concurrent 256 KiB transfers, handover and queue bounds.
-    - Terminal tests cover last-connection-wins takeover, stale callbacks, ordering, rejection of repeated or out-of-order frames, sequence wrap, backpressure without retransmission, cumulative ACKs, 1 ms batching and the eight-frame window.
+    - Terminal tests cover last-connection-wins takeover, stale callbacks, ordering, rejection of repeated or out-of-order frames, sequence wrap, backpressure without retransmission, cumulative ACKs, fixed and adaptive batching, consecutive compression misses and the eight-frame window.
     - With `PICO_SDK_PATH`, WebSocket tests use the actual server with fake lwIP and real Mbed TLS, including callbacks that send, close or abort and the absence of per-message heap use; weather tests also verify the firmware TLS configuration and bundled CA.
     - Weather tests cover all 15 fields, caching, cancellation, malformed responses and failures.
     - These prove software behavior, not wireless throughput or hardware latency. See [firmware testing](../system/firmware-testing.md).
@@ -489,6 +489,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
 
     - **Core 0:** Z80 GPIO/clock/traps, journal recovery, validated SRAM loading, queued supervisor requests, shared OLED/speaker I2C and flash quiescence. No USB endpoint calls.
     - **Core 1:** USB, runtime storage, ENV, services, Wi-Fi and HTTP/WebSocket. Disk work runs before network work; networking uses `pico_cyw43_arch_lwip_poll`.
+    - **Disk commits:** all core-1 disk service calls share one dirty 4 KiB block commit between CYW43 polls. The allowance renews after the poll, including when the terminal alone runs during a stop. If the radio cannot initialize, each network service attempt lets disk work progress.
     - **Queues:** 128-byte console RX, lock-free 4 KiB TX, four supervisor entries and a 4 KiB diagnostic ring (128-byte drain/pass). Short locks and atomic state publication separate cores.
     - **Ownership:** one browser replaces ordinary USB I/O; USB supervisor/setup stays available. Last connection wins: a new WebSocket disconnects the previous browser and starts a fresh protocol session. Switching transports or browsers clears queued input/output; old output and unconfirmed input are not replayed. Wi-Fi changes alone do not clear USB-owned queues.
     - **Disconnected:** output is discarded and TX-ready stays set. Intentional discards are distinct from reported queue overflows.
@@ -572,9 +573,9 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     separately hosted terminal page together.
 
     - **Output:** at most eight frames (8 KiB) are in flight, within lwIP's 8 × MSS send buffer. The browser ACKs after xterm consumes bytes, with one cumulative ACK for all frames parsed in the same task. TCP owns a frame once it accepts it; the Pico holds only the next frame, which keeps filling to 1024 bytes while the window is full. An ACK frees the window and the same service pass refills it. No ACK progress for 5 minutes releases the browser.
-    - **Compression:** core 1 tries LZ4 on output of at least 256 bytes and sends the block if it saves at least 16 payload bytes including its length field. The browser validates block boundaries and decodes into at most 1024 bytes before passing output to xterm. Each eligible frame is tried once; if TCP blocks, its encoding or raw fallback stays staged while subsequent bytes remain in the console queue.
+    - **Compression:** core 1 tries LZ4 on output of at least 256 bytes and sends the block if it saves at least 16 payload bytes including its length field. The browser validates block boundaries and decodes into at most 1024 bytes before passing output to xterm. Each eligible frame gets one attempt. TCP retries reuse the compressed block or raw fallback.
       The Cortex-M33 encoder reuses the 32-bit hash input for the match comparison when searching a block with 16-bit hash-table offsets.
-    - **Batching:** isolated/full frames send immediately. Later partial frames wait up to a fixed 1 ms deadline, then the next service pass. Flash pauses may delay service. A burst is flushed once; a failed flush is retried by the transport without queueing the frames again.
+    - **Batching:** isolated and full frames send immediately. The next partial frame has a 1 ms deadline from the last send. With `Z80_WEB_ADAPTIVE=ON` (default), a frame that grows to at least 128 bytes across multiple polls before that deadline waits for 768 bytes or 2.5 ms from the same send, whichever comes first. The next service pass sends the frame. Flash pauses may delay service. A burst is flushed once; a failed flush is retried by the transport without queueing the frames again.
     - **Input:** the browser sends one frame and waits for its ACK. ACK means queued, not executed. A frame that does not fit waits for RX space and is admitted on a later service pass; an ACK that TCP cannot take is offered again each pass. The browser caps pending input at 64 KiB, rejects an overflowing paste entirely and warns when disconnect discards input.
     - **Dispatch:** the server calls the terminal from the lwIP receive callback on core 1. Those callbacks only record state: input is queued for the Z80 at once, and every frame is sent by the service pass that follows `cyw43_arch_poll()` in the same core-1 loop. Sending from the receive path can exhaust the CYW43 driver's transmit credit while received frames are still queued in the chip, and the driver discards frames it reads while waiting for credit. Incoming messages are limited to 69 bytes; a larger one disconnects.
     - **Memory:** one 1029-byte staged frame, one 1029-byte compression buffer and an LZ4 workspace with a 1 KiB hash table; the server reuses one frame buffer and one message buffer per connection, with no heap use per message. Eight uncompressed frames use 8,264 of 11,680 TCP send-buffer bytes. Core-1 stack is 8 KiB in main RAM. These are not total memory-use measurements.
@@ -594,6 +595,8 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     | `[webbuf] out_frames`, `peak` | Output frames in flight and their high-water mark |
     | `[webcompression] raw`, `wire`, `frames` | Accepted original bytes, transmitted payload bytes (including decoded-length fields), compressed frame count |
     | `[webcompression] attempts`, `fallbacks` | LZ4 attempts and attempts that did not save enough bytes |
+    | `[webframes] total`, `small`, `medium`, `large`, `near`, `full` | Accepted frames and counts by original size in bytes (1–255, 256–511, 512–767, 768–1023, 1024) |
+    | `[webframes] fallback_us` | Compressor time spent on unsuccessful attempts, in microseconds |
     | `[webperf] compression_us`, `max_us` | Cumulative and maximum elapsed microseconds spent in the compressor, including fallbacks |
     | `[webperf] would_block`, `poll_gap_max_us` | Output enqueue attempts blocked by TCP and maximum microseconds between online CYW43 polls (includes other core-1 work) |
     | `[webbuf] staged` | Output bytes waiting to be framed |
@@ -603,6 +606,43 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     slower than the Z80's output. Occupancy clears on handover; peaks survive
     it. Web and poll counters reset on reboot; cumulative 32-bit counters wrap. Console peaks reset on initialization.
     Fields are individual atomic snapshots, not one transaction.
+
+??? example "Locate long core 1 polling gaps"
+
+    Capture USB **Ctrl-] s** before and after one activity. Compare idle,
+    gameplay without saving, then an EDIT save followed by a second at the
+    prompt. Use the same boot and keep the browser connected.
+
+    | Report | Interpretation |
+    | --- | --- |
+    | `[poll]` | Cumulative online gaps of at least 5, 10, 50 and 100 ms. A 100 ms gap increments all four. `ge100ms_flash` counts the subset containing a disk cache commit. |
+    | `blocks_max` | Most dirty disk blocks committed in any completed online poll interval since boot. Expect 1 after a save and never more than 1. |
+    | `net_max_us` | Longest pass from the CYW43 poll start through the final network worker, including the intervening disk check. |
+    | `[poll_peak]` | Longest online interval between consecutive CYW43 poll starts since boot. |
+    | `[poll_last]` | Most recent interval of at least 50 ms. Absent until one occurs. |
+
+    `phase` names the longest single timed section in that interval.
+    `phase_us` includes interruptions. `cyw43` includes receive callbacks,
+    `wifi` includes link and signal checks, and `wifi-prep` includes portal
+    service before the next poll. `end_us` is the low 32 bits of the timer at
+    the end of the gap and wraps about every 72 minutes.
+
+    Compare `commit_us` with `gap_us` in the **same row**. Commit time
+    covers all dirty 4 KiB disk blocks in that gap, including bus handshakes,
+    journal and target writes, and verification. `erase_us` and `program_us`
+    are parts of that time. A save can span several intervals. A single
+    block can still take over 100 ms, especially when the journal header
+    sector also needs erasing.
+    If `blocks=0`, inspect the named phase. If `phase_us` is much shorter
+    than the gap, several sections may have contributed. A gap measures
+    scheduling delay, not the browser's key-to-echo latency.
+
+??? example "Measure terminal batching and LZ4"
+
+    1. Build the same Stage 10 target twice with `-DZ80_WEB_ADAPTIVE=OFF` and `-DZ80_WEB_ADAPTIVE=ON`. OFF uses a fixed 1 ms deadline. Save each UF2 separately. Use the same board, clock, browser and Wi-Fi conditions.
+    2. With the browser connected and output drained (`out_frames=0`, `staged=0`, console `tx=0`), record a USB **Ctrl-] s** report. Time a repeatable workload such as `TYPE` on a large text file from command submission until the prompt renders. Record another drained report in the same boot.
+    3. Save just the two reports in one text file. Run `python3 scripts/measure-web-terminal.py run.txt --seconds 12.34` with the measured duration. The script subtracts cumulative counters modulo 2³². Payload excludes protocol and network headers. Poll gap peaks cover the whole boot.
+    4. Compare medians of at least five runs with identical raw byte counts. Repeat for an ANSI redraw workload. Check typing separately with a high-frame-rate recording of keypress to visible echo. Check console drops, ACK timeouts, poll gaps and disk responsiveness during concurrent I/O.
 
 ## Required Integration Order
 
