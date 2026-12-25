@@ -144,7 +144,7 @@ int cyw43_gpio_set(cyw43_t *state, int gpio, bool value) {
 }
 void cyw43_arch_deinit() {}
 void cyw43_arch_enable_sta_mode() {}
-z80_flash_timing_t z80_flash_timing;
+uint32_t z80_flash_interval_blocks;
 static uint32_t disk_delay, wifi_delay;
 static bool commit_allowed;
 void z80_flash_begin_interval() { commit_allowed = true; }
@@ -154,7 +154,7 @@ void z80_flash_core1_service() {
     assert(commit_allowed);
     commit_allowed = false;
     now += disk_delay;
-    z80_flash_timing = {1, disk_delay, 85000, 20000};
+    ++z80_flash_interval_blocks;
   }
 }
 void z80_weather_network_poll(bool) {}
@@ -320,48 +320,39 @@ static bool poll_network(bool allow_portal = false) {
   return online;
 }
 
-static void test_poll_attribution() {
+static void test_poll_counters() {
   // Start a fresh online interval across a low timer word wrap. Offline
   // commits must not leak into the first online sample.
   config_available = true;
   fake_link = CYW43_LINK_UP;
   assert(!poll_network());
   assert(poll_network() && !have_poll_time);
-  poll_gap_max_us = network_max_us = flash_over_100 = 0;
+  poll_gap_max_us = blocks_max = 0;
   for (auto &count : thresholds)
     count = 0;
   now = ((now >> 32) + 1) * (1ull << 32) - 10000;
-  z80_flash_timing = {1, 1000, 900, 100};
+  z80_flash_interval_blocks = 3;
   disk_delay = 105000;
   z80_network_core1_service(false);
   assert(!commit_allowed);
   disk_delay = 0;
   advance(4);
-  z80_network_phase_done("usb");
   wifi_delay = 100000;
   z80_network_core1_service(false);
   assert(commit_allowed);
   wifi_delay = 0;
   z80_network_core1_service(false);
   z80_poll_stats_t stats;
-  assert(z80_network_poll_stats(&stats));
-  assert(stats.blocks_max == 1);
-  assert(stats.peak.gap_us == 109000 && stats.peak.phase_us == 105000);
-  assert(strcmp(stats.peak.phase, "disk") == 0 && stats.peak.blocks == 1);
-  assert(stats.peak.commit_us == 105000 && stats.peak.erase_us == 85000 &&
-         stats.peak.program_us == 20000 && stats.network_max_us == 105000);
-  assert(stats.last_slow.gap_us == 100000 && !stats.last_slow.blocks &&
-         !stats.last_slow.commit_us && strcmp(stats.last_slow.phase, "cyw43") == 0);
+  z80_network_poll_stats(&stats);
+  assert(stats.blocks_max == 1 && z80_network_poll_gap_max_us() == 109000);
   for (unsigned delay : {4999, 5000, 10000, 50000}) {
     now += delay;
-    z80_network_phase_done("usb");
     z80_network_terminal_core1_service();
   }
-  assert(z80_network_poll_stats(&stats));
+  z80_network_poll_stats(&stats);
   assert(stats.thresholds[0] == 5 && stats.thresholds[1] == 4 &&
-         stats.thresholds[2] == 3 && stats.thresholds[3] == 2 && stats.flash_over_100 == 1);
-  assert(stats.peak.gap_us == 109000 && stats.last_slow.gap_us == 50000 &&
-         strcmp(stats.last_slow.phase, "usb") == 0);
+         stats.thresholds[2] == 3 && stats.thresholds[3] == 2);
+  assert(stats.blocks_max == 1 && z80_network_poll_gap_max_us() == 109000);
 }
 
 static void test_signal_strength() {
@@ -756,7 +747,6 @@ static void test_compression_fallback() {
   assert(after.compression_attempts - before.compression_attempts == 1);
   assert(after.compression_fallbacks - before.compression_fallbacks == 1);
   assert(after.compression_us - before.compression_us == 7);
-  assert(after.compression_fallback_us - before.compression_fallback_us == 7);
   assert(after.frame_sizes[4] - before.frame_sizes[4] == 1);
   assert(after.compression_max_us == 7);
   message(1, OUTPUT_ACK, sent_sequence());
@@ -1373,7 +1363,7 @@ int main() {
   close_client(96);
   assert(terminal_diagnostics.find("[network] Terminal: http://") ==
          std::string::npos);
-  test_poll_attribution();
+  test_poll_counters();
   delete server;
   puts("PASS: protocol 6 handshake, eight-frame window, LZ4 output, cumulative/wrapping ACKs, "
        "ordered backpressure without retransmission, batched flush, pending input "

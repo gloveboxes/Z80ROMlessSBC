@@ -208,14 +208,9 @@ static void service_usb(void) {
 
 static void run_workers(void) {
   z80_flash_core1_service();
-#ifdef Z80_STAGE10_NETWORK
-  z80_network_phase_done("disk");
-#endif
   z80_io_ports_core1_service();
 #ifdef Z80_STAGE10_NETWORK
-  z80_network_phase_done("io");
   z80_network_setup_core1_service();
-  z80_network_phase_done("setup");
 #endif
 }
 
@@ -232,9 +227,7 @@ static bool workers_quiescent(void) {
  * command never waits behind both USB and CYW43 work. A pause request lets
  * the workers drain, then holds them until core 0 withdraws it. */
 static void core1_service(void) {
-#ifdef Z80_STAGE10_NETWORK
-  z80_network_phase_done("loop");
-#else
+#ifndef Z80_STAGE10_NETWORK
   // Stage 9 has no radio. Give USB a service pass between commits.
   z80_flash_begin_interval();
 #endif
@@ -254,12 +247,10 @@ static void core1_service(void) {
   z80_usb_console_service();
   service_usb();
 #ifdef Z80_STAGE10_NETWORK
-  z80_network_phase_done("usb");
   if (pausing)
     z80_network_terminal_core1_service();
   else if (active) {
     z80_flash_core1_service();
-    z80_network_phase_done("disk");
     uint32_t state = __atomic_load_n(&cpu_state, __ATOMIC_ACQUIRE);
     z80_network_core1_service(!usb_was_connected &&
                              (state & (CPU_RUNNING | CPU_STOPPING)) == CPU_RUNNING);

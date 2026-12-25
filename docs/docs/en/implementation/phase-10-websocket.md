@@ -596,9 +596,10 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     | `[webcompression] raw`, `wire`, `frames` | Accepted original bytes, transmitted payload bytes (including decoded-length fields), compressed frame count |
     | `[webcompression] attempts`, `fallbacks` | LZ4 attempts and attempts that did not save enough bytes |
     | `[webframes] total`, `small`, `medium`, `large`, `near`, `full` | Accepted frames and counts by original size in bytes (1–255, 256–511, 512–767, 768–1023, 1024) |
-    | `[webframes] fallback_us` | Compressor time spent on unsuccessful attempts, in microseconds |
     | `[webperf] compression_us`, `max_us` | Cumulative and maximum elapsed microseconds spent in the compressor, including fallbacks |
     | `[webperf] would_block`, `poll_gap_max_us` | Output enqueue attempts blocked by TCP and maximum microseconds between online CYW43 polls (includes other core-1 work) |
+    | `[poll] ge5ms`, `ge10ms`, `ge50ms`, `ge100ms` | Online poll gaps at least as long as each threshold. A 100 ms gap increments all four counters. |
+    | `[poll] blocks_max` | Maximum dirty disk blocks committed in one completed online poll interval since boot. Expect 1 after a disk commit and never more than 1. |
     | `[webbuf] staged` | Output bytes waiting to be framed |
     | `[consolebuf] rx`, `tx`, `peak` | Console occupancy, capacity and high-water marks |
 
@@ -607,35 +608,10 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     it. Web and poll counters reset on reboot; cumulative 32-bit counters wrap. Console peaks reset on initialization.
     Fields are individual atomic snapshots, not one transaction.
 
-??? example "Locate long core 1 polling gaps"
-
-    Capture USB **Ctrl-] s** before and after one activity. Compare idle,
-    gameplay without saving, then an EDIT save followed by a second at the
-    prompt. Use the same boot and keep the browser connected.
-
-    | Report | Interpretation |
-    | --- | --- |
-    | `[poll]` | Cumulative online gaps of at least 5, 10, 50 and 100 ms. A 100 ms gap increments all four. `ge100ms_flash` counts the subset containing a disk cache commit. |
-    | `blocks_max` | Most dirty disk blocks committed in any completed online poll interval since boot. Expect 1 after a save and never more than 1. |
-    | `net_max_us` | Longest pass from the CYW43 poll start through the final network worker, including the intervening disk check. |
-    | `[poll_peak]` | Longest online interval between consecutive CYW43 poll starts since boot. |
-    | `[poll_last]` | Most recent interval of at least 50 ms. Absent until one occurs. |
-
-    `phase` names the longest single timed section in that interval.
-    `phase_us` includes interruptions. `cyw43` includes receive callbacks,
-    `wifi` includes link and signal checks, and `wifi-prep` includes portal
-    service before the next poll. `end_us` is the low 32 bits of the timer at
-    the end of the gap and wraps about every 72 minutes.
-
-    Compare `commit_us` with `gap_us` in the **same row**. Commit time
-    covers all dirty 4 KiB disk blocks in that gap, including bus handshakes,
-    journal and target writes, and verification. `erase_us` and `program_us`
-    are parts of that time. A save can span several intervals. A single
-    block can still take over 100 ms, especially when the journal header
-    sector also needs erasing.
-    If `blocks=0`, inspect the named phase. If `phase_us` is much shorter
-    than the gap, several sections may have contributed. A gap measures
-    scheduling delay, not the browser's key-to-echo latency.
+    To check disk scheduling, compare **Ctrl-] s** reports before and after
+    saving a changed file in EDIT with the browser connected. Check
+    `blocks_max`, the changes in the gap counters and `poll_gap_max_us`.
+    A single block can take over 100 ms to commit.
 
 ??? example "Measure terminal batching and LZ4"
 

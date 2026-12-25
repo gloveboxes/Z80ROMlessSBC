@@ -36,7 +36,6 @@ typedef struct {
   uint32_t output_frames;
   /* Accepted frames by original size: <256, 256-511, 512-767, 768-1023, full. */
   uint32_t frame_sizes[5];
-  uint32_t compression_fallback_us;
   uint32_t compressed_frames;
   uint32_t compression_attempts;
   uint32_t compression_fallbacks;

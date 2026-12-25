@@ -36,8 +36,7 @@ def summary(log, seconds):
     bins = ("small", "medium", "large", "near", "full")
     if (sum(delta(key) for key in bins) != total or not 0 < delta("wire") <= raw or
             delta("frames") + delta("fallbacks") != attempts or
-            attempts + delta("small") != total or
-            delta("fallback_us") > delta("compression_us")):
+            attempts + delta("small") != total):
         raise ValueError("Inconsistent counters. Take both reports with output drained")
     yield f"Output {raw} bytes in {total} frames, {raw / total:.1f} bytes/frame"
     if seconds is not None:
@@ -45,7 +44,7 @@ def summary(log, seconds):
     yield f"Full frames {delta('full') / total:.1%}, under 256 bytes {delta('small') / total:.1%}"
     yield f"Payload saved {1 - delta('wire') / raw:.1%}, compressor {delta('compression_us') * 1024 / raw:.1f} us/KiB"
     yield f"Attempts {attempts}, fallbacks {delta('fallbacks')}, TCP blocks {delta('would_block')}"
-    yield f"Compression time {delta('compression_us')} us including {delta('fallback_us')} us on fallbacks"
+    yield f"Compression time {delta('compression_us')} us"
     yield f"Poll gap peak since boot {start['poll_gap_max_us']} -> {end['poll_gap_max_us']} us"
 
 

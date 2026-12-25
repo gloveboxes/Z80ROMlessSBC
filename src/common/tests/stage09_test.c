@@ -193,16 +193,8 @@ void z80_network_setup_reboot_queued(void) {
 }
 bool z80_network_setup_quiescent(void) { return true; }
 void z80_network_setup_core1_service(void) {}
-void z80_network_phase_done(const char *phase) {
-  assert(fake_core == 1 && phase);
-}
-bool z80_network_poll_stats(z80_poll_stats_t *stats) {
-  *stats = (z80_poll_stats_t){
-    .thresholds = {6, 5, 3, 2}, .flash_over_100 = 1, .blocks_max = 1, .network_max_us = 105000,
-    .peak = {"disk", 800000, 109000, 105000, 1, 105000, 85000, 20000},
-    .last_slow = {"usb", 850000, 50000, 49900, 0, 0, 0, 0},
-  };
-  return true;
+void z80_network_poll_stats(z80_poll_stats_t *stats) {
+  *stats = (z80_poll_stats_t){.thresholds = {6, 5, 3, 2}, .blocks_max = 1};
 }
 void z80_network_terminal_core1_service(void) {
   assert(fake_core == 1 && workers_ready && flash_pause_request);
@@ -244,7 +236,6 @@ z80_web_terminal_stats_t z80_web_terminal_get_stats(void) {
       .window_frames = 2, .window_frames_peak = 4, .staged_bytes = 15,
       .output_raw_bytes = 2000, .output_wire_bytes = 1200, .compressed_frames = 2,
       .output_frames = 3, .frame_sizes = {1, 0, 0, 1, 1},
-      .compression_fallback_us = 12,
       .compression_attempts = 3, .compression_fallbacks = 1,
       .compression_us = 50, .compression_max_us = 30, .output_would_block = 4,
       .last_disconnect_reason = web_close_reason ? 1 : 0,
@@ -960,13 +951,9 @@ static void test_browser_usb_routing(void) {
   assert(strstr(output, "[webclose]") == NULL);
   assert(strstr(output, "[webbuf] out_frames=2/8 peak=4 staged=15/1024\n"));
   assert(strstr(output, "[webcompression] raw=2000 wire=1200 frames=2 attempts=3 fallbacks=1\n"));
-  assert(strstr(output, "[webframes] total=3 small=1 medium=0 large=0 near=1 full=1 "
-                        "fallback_us=12\n"));
+  assert(strstr(output, "[webframes] total=3 small=1 medium=0 large=0 near=1 full=1\n"));
   assert(strstr(output, "[webperf] compression_us=50 max_us=30 would_block=4 poll_gap_max_us=876\n"));
-  assert(strstr(output, "[poll] ge5ms=6 ge10ms=5 ge50ms=3 ge100ms=2 ge100ms_flash=1 blocks_max=1 net_max_us=105000\n"));
-  assert(strstr(output, "[poll_peak] gap_us=109000 phase=disk phase_us=105000 blocks=1 "
-                        "commit_us=105000 erase_us=85000 program_us=20000 end_us=800000\n"));
-  assert(strstr(output, "[poll_last] gap_us=50000 phase=usb phase_us=49900 blocks=0 "));
+  assert(strstr(output, "[poll] ge5ms=6 ge10ms=5 ge50ms=3 ge100ms=2 blocks_max=1\n"));
   assert(strstr(output, "[consolebuf] rx="));
   assert(strstr(output, "/128 peak=") && strstr(output, "/4096 peak="));
   network_address = "";

@@ -8,11 +8,11 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name("measure-web-terminal.py")
 
 START = """[webcompression] raw=4294967290 wire=100 frames=1 attempts=1 fallbacks=0
-[webframes] total=1 small=0 medium=0 large=0 near=0 full=1 fallback_us=0
+[webframes] total=1 small=0 medium=0 large=0 near=0 full=1
 [webperf] compression_us=4294967290 max_us=100 would_block=0 poll_gap_max_us=876
 """
 END = """[webcompression] raw=2042 wire=1636 frames=2 attempts=3 fallbacks=1
-[webframes] total=3 small=0 medium=0 large=0 near=0 full=3 fallback_us=10
+[webframes] total=3 small=0 medium=0 large=0 near=0 full=3
 [webperf] compression_us=34 max_us=100 would_block=1 poll_gap_max_us=900
 """
 
@@ -28,6 +28,7 @@ class TerminalMeasurement(unittest.TestCase):
     def test_counter_wrap(self):
         result = self.run_log(START + END)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Compression time 40 us\n", result.stdout)
         self.assertIn("Throughput 4.00 KiB/s", result.stdout)
         self.assertIn("Payload saved 25.0%, compressor 20.0 us/KiB", result.stdout)
         self.assertIn("Attempts 2, fallbacks 1, TCP blocks 1", result.stdout)

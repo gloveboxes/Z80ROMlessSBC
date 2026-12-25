@@ -290,8 +290,6 @@ void pump_output(uint64_t now) {
         compressed_length = HEADER_BYTES + COMPRESS_LENGTH_BYTES + (size_t)size;
       } else {
         count(terminal_stats.compression_fallbacks);
-        publish(terminal_stats.compression_fallback_us,
-                published(terminal_stats.compression_fallback_us) + (uint32_t)elapsed);
       }
     }
     const uint8_t *frame = compressed_length ? compressed : staged;
@@ -533,7 +531,6 @@ extern "C" z80_web_terminal_stats_t z80_web_terminal_get_stats(void) {
   stats.output_frames = published(terminal_stats.output_frames);
   for (size_t i = 0; i < 5; ++i)
     stats.frame_sizes[i] = published(terminal_stats.frame_sizes[i]);
-  stats.compression_fallback_us = published(terminal_stats.compression_fallback_us);
   stats.compressed_frames = published(terminal_stats.compressed_frames);
   stats.compression_attempts = published(terminal_stats.compression_attempts);
   stats.compression_fallbacks = published(terminal_stats.compression_fallbacks);

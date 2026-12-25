@@ -29,8 +29,6 @@ static unsigned journal_data_erases;
 static unsigned corrupt_program;
 static bool safe_execute_error;
 static uint64_t now;
-static uint32_t erase_delay, program_delay;
-uint64_t time_us_64(void) { return now; }
 static int cancel_phase;
 static uint32_t last_completed;
 static z80_boot_phase_t last_phase;
@@ -135,7 +133,6 @@ int flash_safe_execute(void (*callback)(void *), void *parameter,
   return PICO_OK;
 }
 void flash_range_erase(uint32_t offset, size_t length) {
-  now += erase_delay;
   assert(offset % FLASH_SECTOR_SIZE == 0);
   assert(length % FLASH_SECTOR_SIZE == 0);
   assert(offset <= sizeof(test_flash) - length);
@@ -152,7 +149,6 @@ void flash_range_erase(uint32_t offset, size_t length) {
   memset(test_flash + offset, 0xFF, length);
 }
 void flash_range_program(uint32_t offset, const uint8_t *data, size_t length) {
-  now += program_delay;
   assert(offset % FLASH_PAGE_SIZE == 0 && length % FLASH_PAGE_SIZE == 0);
   assert(offset <= sizeof(test_flash) - length);
   if (offset >= Z80_FLASH_ENV_OFFSET && offset < Z80_FLASH_DISK_OFFSET) {
@@ -466,25 +462,18 @@ static void test_two_block_cache(void) {
   assert(target_erases == 1);
   assert(test_flash[Z80_FLASH_DISK_OFFSET + FLASH_SECTOR_SIZE] == 0x11);
   assert(test_flash[Z80_FLASH_DISK_OFFSET + Z80_FLASH_RECORD_BYTES] == 0xA5);
-  /* Model two 95 ms commits across the low timer word wrapping. */
-  assert(z80_flash_timing.blocks == 1);
-  z80_flash_timing = (z80_flash_timing_t){0};
-  now = UINT32_MAX - 10000u;
-  erase_delay = 40000;
-  program_delay = 3000;
+  assert(z80_flash_interval_blocks == 1);
   /* A directory write flushes the older dirty block first. */
   z80_flash_begin_interval();
   assert(z80_flash_backend_write_record(0, 2 * block + 1, new_record,
                                         sizeof(new_record), 1) == Z80_FLASH_DEFERRED);
   assert(target_erases == 2 && !z80_flash_backend_quiescent());
-  assert(z80_flash_timing.commit_us == 95000 && !bus_owned);
+  assert(z80_flash_interval_blocks == 2 && !bus_owned);
   z80_flash_begin_interval();
   assert(z80_flash_backend_write_record(0, 2 * block + 1, new_record,
                                         sizeof(new_record), 1) == Z80_FLASH_DONE);
   assert(target_erases == 3 && z80_flash_backend_quiescent());
-  erase_delay = program_delay = 0;
-  assert(z80_flash_timing.blocks == 2 && z80_flash_timing.commit_us == 190000);
-  assert(z80_flash_timing.erase_us == 160000 && z80_flash_timing.program_us == 30000);
+  assert(z80_flash_interval_blocks == 3);
   assert(test_flash[Z80_FLASH_DISK_OFFSET + Z80_FLASH_RECORD_BYTES] == 0x22);
   assert(test_flash[Z80_FLASH_DISK_OFFSET + 2 * FLASH_SECTOR_SIZE +
                     Z80_FLASH_RECORD_BYTES] == 0x22);

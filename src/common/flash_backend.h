@@ -7,14 +7,11 @@
 
 #include "z80sbc/flash_disk.h"
 
-/* Core 1 only. The online poll boundary consumes these disk commit totals. */
-typedef struct {
-  uint32_t blocks, commit_us, erase_us, program_us;
-} z80_flash_timing_t;
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern z80_flash_timing_t z80_flash_timing;
+/* Core 1 counts actual disk commits independently of the scheduling gate. */
+extern uint32_t z80_flash_interval_blocks;
 /* Core 1 grants one dirty-block commit after each network poll. */
 void z80_flash_begin_interval(void);
 #ifdef __cplusplus
