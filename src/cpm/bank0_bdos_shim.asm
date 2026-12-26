@@ -13,15 +13,13 @@ EXTENT_PAGES: equ 0fb48h    ; mirrored helper in bank_trampoline.asm
 bdos_entry:
         ld (caller_sp),sp
         ld sp,0f800h
-        push ix
-        push iy
         ld a,c
-        ld (function_number),a
-        ld (original_arg),de
-        or a
-        jp z,bdos_warm_boot
         cp 13
         jp c,console_dispatch
+        push ix
+        push iy
+        ld (function_number),a
+        ld (original_arg),de
         cp 26
         jr z,set_dma
         call forward_request
@@ -56,8 +54,6 @@ forward_error:
         ld sp,(caller_sp)
         or a
         ret
-bdos_warm_boot:
-        jp 0000h
 set_dma:
         ld (base_dma),de
         xor a
@@ -96,11 +92,20 @@ forward_call:
 fcb_copy_in_if_needed:
         ld hl,(original_arg)
         call is_fcb_function
-        ret nc
+        sbc a,a
+        ld (fcb_forwarded),a
+        ret z
+        ld a,h
+        or a
+        jr z,fcb_stage
+        cp 0feh
+        jr c,fcb_send
+fcb_stage:
         ld de,fcb_buffer
         ld bc,36
         ldir
         ld hl,fcb_buffer
+fcb_send:
         ld de,0e480h
         ld bc,48
         call 0ff03h
@@ -109,8 +114,9 @@ fcb_copy_in_if_needed:
         or a
         ret
 fcb_copy_back_if_needed:
-        call is_fcb_function
-        ret nc
+        ld a,(fcb_forwarded)
+        or a
+        ret z
         ld hl,fcb_buffer
         ld de,0e480h
         ld bc,48
@@ -169,7 +175,8 @@ is_record_function:
         or a
         ret
 
-; Search first/next leave the matching directory record at bank-1 E400h.
+; Search first/next leave the matching record in the bank-1 directory buffer.
+; Copy it straight to the caller's DMA when the gateway can reach it.
 search_copy_back_if_needed:
         ld a,(function_number)
         cp 17
@@ -177,9 +184,16 @@ search_copy_back_if_needed:
         cp 18
         jr nz,no_search_out
 copy_search_out:
-        ld hl,dma_buffer
-        ld de,0e400h
+        ld de,0fb80h
         ld bc,128
+        ld hl,(base_dma)
+        ld a,h
+        or a
+        jr z,search_stage
+        cp 0feh
+        jp c,0ff00h
+search_stage:
+        ld hl,dma_buffer
         call 0ff00h
         ret c
         ld hl,dma_buffer
@@ -219,85 +233,100 @@ return_disk_params:
         ld sp,(caller_sp)
         ret
 
+; Functions 0-12: A=function, DE=argument. These stay in bank 0, never touch
+; IX or IY, and rely on BIOS console calls preserving BC, DE and HL. Output
+; and polling are tested first.
 console_dispatch:
-        ld a,(function_number)
-        cp 1
-        jr z,console_read
         cp 2
         jr z,console_write
-        cp 3
-        jr z,reader_input
         cp 6
         jr z,console_direct
+        cp 9
+        jr z,print_string
+        cp 11
+        jr z,console_poll
+        cp 1
+        jr z,console_read
+        cp 10
+        jr z,read_line
+        or a
+        jp z,0000h
+        cp 3
+        jr z,reader_input
         cp 7
         jr z,read_io_byte
         cp 8
         jr z,write_io_byte
-        cp 9
-        jr z,print_string
-        cp 10
-        jr z,read_line
-        cp 11
-        jp z,console_poll
         cp 12
-        jp z,version
+        ld a,022h
+        jr z,console_return
         xor a
-        jp console_return
+        jr console_return
+console_direct:
+        ld a,e
+        inc a
+        jr nz,console_write
+        call 0fc06h
+        or a
+        jr z,console_return
+        call 0fc09h
+        jr console_return
+console_poll:
+        call 0fc06h
+        jr console_return
+print_next:
+        ld c,a
+        call 0fc0ch
+        inc hl
+        ld a,(hl)
+        cp '$'
+        jr nz,print_next
+        xor a
+        jr console_return
+print_string:
+        ld h,d
+        ld l,e
+        ld a,(hl)
+        cp '$'
+        jr nz,print_next
+        xor a
+        jr console_return
 console_read:
         call 0fc09h
         ld c,a
         call 0fc0ch
         ld a,c
-        jp console_return
+        jr console_return
 console_write:
         ld c,e
         call 0fc0ch
         ld a,e
-        jp console_return
+console_return:
+        ld l,a
+        ld h,0
+        ld b,h
+        ld sp,(caller_sp)
+        or a
+        ret
 reader_input:
         call 0fc15h
-        jp console_return
-console_direct:
-        ld a,e
-        cp 0ffh
-        jr z,console_direct_read
-        jr console_write
-console_direct_read:
-        call 0fc06h
-        or a
-        jp z,console_return
-        call 0fc09h
-        jp console_return
+        jr console_return
 read_io_byte:
         ld a,(0003h)
-        jp console_return
+        jr console_return
 write_io_byte:
         ld a,e
         ld (0003h),a
         xor a
-        jp console_return
-print_string:
-        ld hl,(original_arg)
-print_next:
-        ld a,(hl)
-        cp '$'
-        jr z,print_done
-        ld c,a
-        push hl
-        call 0fc0ch
-        pop hl
-        inc hl
-        jr print_next
-print_done:
-        xor a
-        jp console_return
+        jr console_return
+; HL=next free byte, B=maximum, C=count, DE=address of the count byte.
 read_line:
-        ld hl,(original_arg)
-        ld b,(hl)             ; maximum characters
+        ex de,hl
+        ld b,(hl)
         inc hl
-        ld (line_count_address),hl
+        ld d,h
+        ld e,l
         inc hl
-        ld (line_cursor),hl
         ld c,0
 read_line_next:
         call 0fc09h
@@ -307,28 +336,28 @@ read_line_next:
         jr z,read_line_backspace
         cp 07fh
         jr z,read_line_backspace
-        ld d,a
+        push af
         ld a,c
         cp b
-        jr nc,read_line_next
-        ld hl,(line_cursor)
-        ld (hl),d
-        inc hl
-        ld (line_cursor),hl
-        inc c
+        jr c,read_line_store
+        pop af
+        jr read_line_next
+read_line_store:
+        pop af
+        ld (hl),a
         push bc
-        ld c,d
+        ld c,(hl)
         call 0fc0ch
         pop bc
+        inc hl
+        inc c
         jr read_line_next
 read_line_backspace:
         ld a,c
         or a
         jr z,read_line_next
         dec c
-        ld hl,(line_cursor)
         dec hl
-        ld (line_cursor),hl
         push bc
         ld c,08h
         call 0fc0ch
@@ -339,32 +368,17 @@ read_line_backspace:
         pop bc
         jr read_line_next
 read_line_done:
-        ld hl,(line_count_address)
-        ld (hl),c
+        ld a,c
+        ld (de),a
         ld c,0dh
         call 0fc0ch
         xor a
-        jp console_return
-console_poll:
-        call 0fc06h
-        jp console_return
-version:
-        ld a,022h
-console_return:
-        ld l,a
-        ld h,0
-        ld b,0
-        pop iy
-        pop ix
-        ld sp,(caller_sp)
-        or a
-        ret
+        jr console_return
 
 function_number: db 0
+fcb_forwarded: db 0
 original_arg: dw 0
 base_dma: dw 0080h
-line_count_address: dw 0
-line_cursor: dw 0
 caller_sp: dw 0
 result: dw 0
         defs 0f400h-$,0

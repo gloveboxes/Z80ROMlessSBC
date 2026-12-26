@@ -471,7 +471,13 @@ class BuildImagesTest(unittest.TestCase):
             if address == disassemble_cpm64.BDOS_BASE:
                 section_ends["ccp"] = output_address
                 output_address = disassemble_cpm64.ACTIVE_BDOS_BASE
+            if address == 0xF8AC:
+                output_address = 0xFAEC  # fixed for bank-1 resident code
             relocated[address] = output_address
+            if address in disassemble_cpm64.NATIVE_BLOCKS:
+                address, size, _ = disassemble_cpm64.NATIVE_BLOCKS[address]
+                output_address += size
+                continue
             instruction = instructions.get(address)
             if address in {0xEC59, 0xED37}:
                 # Removed printer echo and Ctrl+P toggle; retain label aliases.
@@ -494,17 +500,6 @@ class BuildImagesTest(unittest.TestCase):
             elif address == 0xE742:
                 size = 6
                 address = 0xE74B
-                output_address += size
-                continue
-            elif address == 0xEEEF:
-                # or a; ex de,hl; sbc hl,de; ex de,hl replaces the six
-                # single-byte 8080 opcodes (MOV/SUB/MOV/MOV/SBB/MOV) that
-                # computed DE = DE - HL by hand.
-                size = 5
-                sequence_address = address
-                for _ in range(6):
-                    sequence_address += instructions[sequence_address].size
-                address = sequence_address
                 output_address += size
                 continue
             elif address == 0xEF3E:
@@ -536,14 +531,6 @@ class BuildImagesTest(unittest.TestCase):
                 following_dcr = instructions[address + instruction.size]
                 size = 2
                 address += instruction.size + following_dcr.size
-                output_address += size
-                continue
-            elif address == 0xF113:
-                # jr c,L_F0FE inverts and fuses the branch-over-jump pair
-                # at F113/F116 into a single 2-byte relative branch.
-                following_jump = instructions[0xF116]
-                size = 2
-                address += instruction.size + following_jump.size
                 output_address += size
                 continue
             elif address in disassemble_cpm64.THREADED_CONDITIONAL_JUMPS:
@@ -620,11 +607,6 @@ class BuildImagesTest(unittest.TestCase):
             )
             self.assertEqual(source + 2 + displacement, relocated[target])
 
-        subtraction = relocated[0xEEEF] - disassemble_cpm64.ACTIVE_ORIGIN
-        self.assertEqual(
-            self.z80_system[subtraction : subtraction + 5],
-            bytes((0xB7, 0xEB, 0xED, 0x52, 0xEB)),
-        )
         counter_relocation = relocated[0xEF3E] - disassemble_cpm64.ACTIVE_ORIGIN
         block = self.z80_system[counter_relocation : counter_relocation + 11]
         self.assertEqual(block[0], 0x21)  # ld hl,nn
@@ -638,16 +620,6 @@ class BuildImagesTest(unittest.TestCase):
         for address in disassemble_cpm64.SUB_TWO_SITES:
             offset = relocated[address] - disassemble_cpm64.ACTIVE_ORIGIN
             self.assertEqual(self.z80_system[offset : offset + 2], bytes((0xD6, 0x02)))
-        branch_inversion = relocated[0xF113] - disassemble_cpm64.ACTIVE_ORIGIN
-        self.assertEqual(self.z80_system[branch_inversion], 0x38)
-        displacement = int.from_bytes(
-            self.z80_system[branch_inversion + 1 : branch_inversion + 2], byteorder="little", signed=True
-        )
-        self.assertEqual(
-            relocated[0xF113] + 2 + displacement,
-            relocated[0xF0FE],
-        )
-
         copy = relocated[0xE742] - disassemble_cpm64.ACTIVE_ORIGIN
         self.assertEqual(
             self.z80_system[copy : copy + 6],
@@ -666,7 +638,13 @@ class BuildImagesTest(unittest.TestCase):
             offset = relocated[address] - disassemble_cpm64.ACTIVE_ORIGIN
             self.assertEqual(self.z80_system[offset : offset + 2], bytes((0xC0, 0xC3)))
 
+        block_copy = relocated[0xEE4F] - disassemble_cpm64.ACTIVE_ORIGIN
+        self.assertEqual(self.z80_system[block_copy : block_copy + 7],
+                         bytes((0xEB, 0x06, 0x00, 0xED, 0xB0, 0xEB, 0xC9)))
         for instruction in instructions.values():
+            if any(start <= instruction.address < end for start, (end, _, _)
+                   in disassemble_cpm64.NATIVE_BLOCKS.items()):
+                continue
             if (0xEC59 <= instruction.address < 0xEC62 or
                     0xED37 <= instruction.address < 0xED48):
                 continue  # Removed printer echo and toggle.

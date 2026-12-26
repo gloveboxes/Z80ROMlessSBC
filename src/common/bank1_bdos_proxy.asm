@@ -1,7 +1,7 @@
 ; E=6 service at DE00h, entered from the bank-0 shim through the gateway with
 ; C=function, HL=argument and IY=DMA. B is nonzero when IY is the caller's
 ; bank-0 DMA: the BIOS then moves data records directly to or from bank 0.
-; Otherwise IY is E400h, where a search returns its directory record. FCB
+; Otherwise IY is E400h; a search leaves its record in the directory buffer. FCB
 ; arguments are staged at E480h. HL returns the BDOS result (A=L, B=H).
 ; BDOS and allocation vectors live only in bank 1. This proxy preserves the
 ; bank-1 DMA setting across each request.

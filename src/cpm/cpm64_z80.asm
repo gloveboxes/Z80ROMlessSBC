@@ -1340,9 +1340,7 @@ A_EB0D:
 A_EB0F:
         dw BDOS_ERROR_3
 L_EB11:
-        ex de,hl
-        ld (A_EE43),hl
-        ex de,hl
+        ld (A_EE43),de
         ld a,e
         ld (A_F8D6),a
         ld hl,0x0000
@@ -1861,15 +1859,11 @@ L_EE4A:
         ex de,hl
         jp (hl)
 L_EE4F:
-        inc c
-L_EE50:
-        dec c
-        ret z
-        ld a,(de)
-        ld (hl),a
-        inc de
-        inc hl
-        jr L_EE50
+        ex de,hl
+        ld b,0
+        ldir
+        ex de,hl
+        ret
 L_EE59:
         ld a,(A_EE42)
         ld c,a
@@ -1940,78 +1934,52 @@ L_EEC3:
         ld (A_F8E5),hl
         ld (A_F8EC),hl
 L_EED1:
-        ld hl,A_F8E5
-        ld c,(hl)
-        inc hl
-        ld b,(hl)
         ld hl,(A_F8B7)
         ld e,(hl)
         inc hl
         ld d,(hl)
         ld hl,(A_F8B5)
-        ld a,(hl)
+        ld c,(hl)
         inc hl
-        ld h,(hl)
-        ld l,a
-L_EEE4:
-        ld a,c
-        sub e
-        ld a,b
-        sbc a,d
-        jr nc,L_EEFA
-        push hl
-        ld hl,(A_F8C1)
+        ld b,(hl)
+        ld hl,(A_F8E5)
         or a
+        sbc hl,de
+        ld de,(A_F8C1)
+        jr nc,SEEK_FORWARD
+SEEK_BACK:
+        dec bc
+        add hl,de
+        jr nc,SEEK_BACK
+        jr SEEK_FOUND
+SEEK_NEXT:
+        inc bc
+SEEK_FORWARD:
+        sbc hl,de
+        jr nc,SEEK_NEXT
+        add hl,de
+SEEK_FOUND:
+        push hl
         ex de,hl
+        ld hl,(A_F8E5)
+        or a
         sbc hl,de
         ex de,hl
-        pop hl
-        dec hl
-        jr L_EEE4
-L_EEFA:
-        push hl
-        ld hl,(A_F8C1)
-        add hl,de
-        jr c,L_EF0F
-        ld a,c
-        sub l
-        ld a,b
-        sbc a,h
-        jr c,L_EF0F
-        ex de,hl
-        pop hl
-        inc hl
-        jr L_EEFA
-L_EF0F:
-        pop hl
-        push bc
-        push de
-        push hl
-        ex de,hl
-        ld hl,(A_F8CE)
-        add hl,de
-        ld b,h
-        ld c,l
-        call BIOS_BASE+0x1e
-        pop de
-        ld hl,(A_F8B5)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        pop de
         ld hl,(A_F8B7)
         ld (hl),e
         inc hl
         ld (hl),d
+        ld hl,(A_F8B5)
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        ld hl,(A_F8CE)
+        add hl,bc
+        ld b,h
+        ld c,l
+        call BIOS_BASE+0x1e
         pop bc
-        ld a,c
-        sub e
-        ld c,a
-        ld a,b
-        sbc a,d
-        ld b,a
-        ld hl,(A_F8D0)
-        ex de,hl
+        ld de,(A_F8D0)
         call BIOS_BASE+0x30
         ld c,l
         ld b,h
@@ -2129,23 +2097,17 @@ L_EFEA:
 L_EFEB:
         dec c
         ret z
-        ld a,h
-        or a
-        rra
-        ld h,a
-        ld a,l
-        rra
-        ld l,a
+        srl h
+        rr l
         jr L_EFEB
 L_EFF7:
-        ld c,0x80
+        ld b,128
         ld hl,(A_F8B9)
         xor a
 L_EFFD:
         add a,(hl)
         inc hl
-        dec c
-        jr nz,L_EFFD
+        djnz L_EFFD
         ret
 L_F004:
         inc c
@@ -2249,20 +2211,13 @@ L_F08C:
         ld (hl),e
         ret
 L_F095:
-        ld a,e
-        sub l
-        ld l,a
-        ld a,d
-        sbc a,h
-        ld h,a
-        ret
 L_F09C:
         ld c,0xff
 L_F09E:
+        ld de,(A_F8CC)
         ld hl,(A_F8EC)
-        ex de,hl
-        ld hl,(A_F8CC)
-        call L_F095
+        or a
+        sbc hl,de
         ret nc
         push bc
         call L_EFF7
@@ -2301,17 +2256,15 @@ L_F0E3:
         ld b,(hl)
         jp BIOS_BASE+0x24
 L_F0E9:
-        ld hl,(A_F8B9)
-        ex de,hl
         ld hl,(A_F8B1)
-        ld c,0x80
+        ld a,h
+        cp 0xe4
+        ret z
+        ld de,(A_F8B9)
+        ld c,128
         jp L_EE4F
 L_F0F5:
-        ld hl,A_F8EA
-        ld a,(hl)
-        inc hl
-        cp (hl)
-        ret nz
+        ld a,(A_F8EB)
         inc a
         ret
 L_F0FE:
@@ -2319,20 +2272,19 @@ L_F0FE:
         ld (A_F8EA),hl
         ret
 L_F105:
-        ld hl,(A_F8C8)
-        ex de,hl
         ld hl,(A_F8EA)
         inc hl
         ld (A_F8EA),hl
-        call L_F095
+        ex de,hl
+        ld hl,(A_F8C8)
+        or a
+        sbc hl,de
         jr c,L_F0FE
-L_F119:
-        ld a,(A_F8EA)
-        and 0x03
-        ld b,0x05
-L_F120:
-        add a,a
-        djnz L_F120
+        ld a,e
+        and 3
+        rrca
+        rrca
+        rrca
         ld (A_F8E9),a
         or a
         ret nz
@@ -2343,30 +2295,16 @@ L_F120:
         jp L_F09E
 L_F135:
         ld a,c
-        and 0x07
+        and 7
         inc a
         ld e,a
         ld d,a
-        ld a,c
-        rrca
-        rrca
-        rrca
-        and 0x1f
-        ld c,a
-        ld a,b
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        or c
-        ld c,a
-        ld a,b
-        rrca
-        rrca
-        rrca
-        and 0x1f
-        ld b,a
+        srl b
+        rr c
+        srl b
+        rr c
+        srl b
+        rr c
         ld hl,(A_F8BF)
         add hl,bc
         ld a,(hl)
@@ -2376,11 +2314,37 @@ L_F156:
         jr nz,L_F156
         ret
 L_F15C:
-        push de
-        call L_F135
-        and 0xfe
-        pop bc
-        or c
+        ld hl,(A_F8C6)
+        or a
+        sbc hl,bc
+        ret c
+        ld a,c
+        and 7
+        ld d,a
+        srl b
+        rr c
+        srl b
+        rr c
+        srl b
+        rr c
+        ld hl,(A_F8BF)
+        add hl,bc
+        ld b,d
+        inc b
+        ld a,1
+MARK_MASK:
+        rrca
+        djnz MARK_MASK
+        dec e
+        jr nz,MARK_CLEAR
+        or (hl)
+        ld (hl),a
+        ret
+MARK_CLEAR:
+        cpl
+        and (hl)
+        ld (hl),a
+        ret
 L_F164:
         rrca
         dec d
@@ -2389,45 +2353,50 @@ L_F164:
         ret
 L_F16B:
         call L_F05E
-        ld de,0x0010
+        ld de,16
         add hl,de
-        push bc
-        ld c,0x11
-L_F175:
-        pop de
-        dec c
-        ret z
-        push de
         ld a,(A_F8DD)
         or a
-        jr z,L_F188
-        push bc
-        push hl
-        ld c,(hl)
-        ld b,0x00
-        jr L_F18E
-L_F188:
-        dec c
-        push bc
-        ld c,(hl)
+        jr z,SCAN_WORDS
+        ld b,16
+SCAN_BYTE:
+        ld a,(hl)
         inc hl
-        ld b,(hl)
+        or a
+        jr z,SCAN_BYTE_DONE
+        push bc
         push hl
-L_F18E:
-        ld a,c
-        or b
-        jr z,L_F19D
-        ld hl,(A_F8C6)
-        ld a,l
-        sub c
-        ld a,h
-        sbc a,b
-        call nc,L_F15C
-L_F19D:
+        ld e,c
+        ld c,a
+        ld b,0
+        call L_F15C
         pop hl
-        inc hl
         pop bc
-        jr L_F175
+SCAN_BYTE_DONE:
+        djnz SCAN_BYTE
+        ret
+SCAN_WORDS:
+        ld b,8
+SCAN_WORD:
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        jr z,SCAN_WORD_DONE
+        push bc
+        push hl
+        ld a,c
+        ld c,e
+        ld b,d
+        ld e,a
+        call L_F15C
+        pop hl
+        pop bc
+SCAN_WORD_DONE:
+        djnz SCAN_WORD
+        ret
 L_F1A3:
         ld hl,(A_F8C6)
         ld c,0x03
@@ -2482,19 +2451,12 @@ L_F201:
         ld a,(A_F8D4)
         jp L_EE01
 L_F207:
-        push bc
-        push af
+        xor c
+        ld c,a
         ld a,(A_F8C5)
         cpl
-        ld b,a
-        ld a,c
-        and b
-        ld c,a
-        pop af
-        and b
-        sub c
+        and c
         and 0x1f
-        pop bc
         ret
 L_F218:
         ld a,0xff
@@ -2506,53 +2468,62 @@ L_F218:
         call L_F0FE
         call L_EEA1
 L_F22D:
-        ld c,0x00
+        ld c,0
         call L_F105
-        call L_F0F5
+        ld a,(A_F8EB)
+        inc a
         jr z,L_F294
-        ld hl,(A_F8D9)
-        ex de,hl
+        ld de,(A_F8D9)
         ld a,(de)
         cp 0xe5
-        jr z,L_F24A
-        push de
-        call L_F07F
-        pop de
+        jr z,SEARCH_ENTRY
+        ld hl,(A_F8B3)
+        ld a,(A_F8EA)
+        sub (hl)
+        inc hl
+        ld a,(A_F8EB)
+        sbc a,(hl)
         jr nc,L_F294
-L_F24A:
+SEARCH_ENTRY:
         call L_F05E
         ld a,(A_F8D8)
-        ld c,a
-        ld b,0x00
-L_F253:
-        ld a,c
         or a
         jr z,L_F283
+        ld b,a
+        cp 15
+        jr nz,SEARCH_BYTE
+        ld b,12
+SEARCH_BYTE:
         ld a,(de)
         cp 0x3f
-        jr z,L_F27C
-        ld a,b
-        cp 0x0d
-        jr z,L_F27C
-        cp 0x0c
-        ld a,(de)
-        jr z,L_F273
-        sub (hl)
+        jr z,SEARCH_SAME
+        xor (hl)
         and 0x7f
         jr nz,L_F22D
-        jr L_F27C
-L_F273:
-        push bc
-        ld c,(hl)
-        call L_F207
-        pop bc
-        jr nz,L_F22D
-L_F27C:
+SEARCH_SAME:
         inc de
         inc hl
-        inc b
-        dec c
-        jr L_F253
+        djnz SEARCH_BYTE
+        ld a,(A_F8D8)
+        cp 15
+        jr nz,L_F283
+        ld a,(de)
+        cp 0x3f
+        jr z,SEARCH_MODULE
+        ld c,(hl)
+        call L_F207
+        jr nz,L_F22D
+SEARCH_MODULE:
+        inc de
+        inc de
+        inc hl
+        inc hl
+        ld a,(de)
+        cp 0x3f
+        jr z,L_F283
+        xor (hl)
+        and 0x7f
+        jr nz,L_F22D
 L_F283:
         ld a,(A_F8EA)
         and 0x03
@@ -3026,8 +2997,6 @@ L_F5BB:
         inc (hl)
         ld c,0x02
 L_F5D2:
-        nop
-        nop
         ld hl,0x0000
         push af
         call L_F069

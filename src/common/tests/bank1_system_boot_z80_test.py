@@ -17,6 +17,16 @@ def generated_array(name: str) -> bytes:
     return bytes(int(value, 16) for value in re.findall(r"0x([0-9A-F]{2})", payload))
 
 
+def bdos_labels() -> dict[str, int]:
+    source = cpm_boot_z80_test.build_images.CPM_Z80_SOURCE_PATH
+    with tempfile.TemporaryDirectory(prefix="z80sbc-labels-") as directory:
+        listing = Path(directory) / "labels"
+        subprocess.run(["z80asm", "-o", str(Path(directory) / "out.bin"),
+                        f"--label={listing}", str(source)], check=True)
+        return {name: int(value, 16) for name, value in re.findall(
+            r"(\w+):?\s+equ\s+\$?([0-9a-fA-F]+)", listing.read_text())}
+
+
 class BankOneSystemBoot(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -167,10 +177,55 @@ class BankOneSystemBoot(unittest.TestCase):
             self.assertEqual(self.bdos_call(33, self.FCB), 0)
             self.assertEqual(bytes(base[0x80:0x100]), expected)
 
-    def test_search_results_return_through_bank_one_staging(self) -> None:
+    def test_search_records_land_directly_in_the_callers_dma(self) -> None:
         case, (base, extra) = self.case, self.banks
         case.until_prompt()
-        extra[0x4000:0x4080] = b"\xA5" * 128
+        for dma in (0x4000, 0x0080, 0x00FF, 0xDD80):
+            # An FCB in page zero is staged; one above it is sent directly.
+            for fcb in (self.FCB, 0x3000):
+                with self.subTest(dma=f"{dma:04x}", fcb=f"{fcb:04x}"):
+                    extra[0x00FF:0x0100] = extra[0x0180:0x0181] = b"\xA5"
+                    if dma >= 0x4000:
+                        extra[dma:dma + 128] = b"\xA5" * 128
+                    extra[0xE400:0xE480] = b"\x5A" * 128
+                    base[dma + 128:dma + 130] = b"\xC3\x3C"
+                    base[fcb:fcb + 36] = b"\0AUTORUN COM" + bytes(24)
+                    saved = bytes(base[fcb + 36:fcb + 48])
+                    self.bdos_call(26, dma)
+                    index = self.bdos_call(17, fcb)
+                    self.assertLess(index, 4)
+                    record = bytes(base[dma:dma + 128])
+                    self.assertEqual(record[index * 32:index * 32 + 12],
+                                     b"\0AUTORUN COM")
+                    self.assertEqual(record, bytes(extra[0xFB80:0xFC00]))
+                    self.assertEqual(bytes(base[dma + 128:dma + 130]), b"\xC3\x3C")
+                    if fcb != self.FCB or dma != 0x0080:  # those overlap
+                        self.assertEqual(bytes(base[fcb + 36:fcb + 48]), saved)
+                    self.assertEqual(bytes(extra[0xE400:0xE480]), b"\x5A" * 128)
+                    if dma >= 0x4000:
+                        self.assertEqual(bytes(extra[dma:dma + 128]), b"\xA5" * 128)
+
+    def test_search_compares_names_extents_and_wildcards(self) -> None:
+        self.case.until_prompt()
+        base = self.banks[0]
+        fcb = 0x3000
+        self.bdos_call(26, 0x4000)
+
+        def found(name: bytes, extent: int = 0) -> bool:
+            base[fcb:fcb + 36] = b"\0" + name + bytes([extent]) + bytes(23)
+            return self.bdos_call(17, fcb) != 0xFF
+
+        for name, extent, expected in (
+                (b"AUTORUN COM", 0, True), (b"AUTORUN CO?", 0, True),
+                (b"???????????", 0, True), (b"AUTORUN COX", 0, False),
+                (b"BUTORUN COM", 0, False), (b"AUTORUN COM", ord("?"), True),
+                (b"AUTORUN COM", 31, False)):
+            with self.subTest(name=name, extent=extent):
+                self.assertEqual(found(name, extent), expected)
+
+    def test_a_search_leaves_no_record_flag_behind(self) -> None:
+        case, extra = self.case, self.banks[1]
+        case.until_prompt()
         # A BDOS error exit can leave the record flag set; every proxy call
         # states it again and the next application start clears it.
         extra[0xFC37] = 1
@@ -178,9 +233,6 @@ class BankOneSystemBoot(unittest.TestCase):
         self.bdos_call(26, 0x4000)
         index = self.bdos_call(17, self.FCB)
         self.assertLess(index, 4)
-        self.assertEqual(bytes(base[0x4000 + index * 32:0x400C + index * 32]),
-                         b"\0AUTORUN COM")
-        self.assertEqual(bytes(extra[0x4000:0x4080]), b"\xA5" * 128)
         self.assertEqual(self.bdos_call(18), 0xFF)
         self.assertEqual(extra[0xFC37], 0)
         extra[0xFC37] = 1
@@ -198,16 +250,114 @@ class BankOneSystemBoot(unittest.TestCase):
         measured["sequential read"] = self.ticks
         self.bdos_call(25)
         measured["current disk"] = self.ticks
+        self.bdos_call(2, ord("A"))
+        measured["console output"] = self.ticks
+        self.case.machine.memory[0x3000:0x3041] = b"x" * 64 + b"$"
+        self.bdos_call(9, 0x3000)
+        measured["64-character string"] = self.ticks
         self.name_file(b"BUDGET  DAT")
         self.bdos_call(19, self.FCB)
         self.bdos_call(22, self.FCB)
         self.bdos_call(21, self.FCB)
         self.bdos_call(21, self.FCB)
         measured["sequential write"] = self.ticks
-        for name, limit in (("sequential read", 12500), ("sequential write", 13100),
-                            ("current disk", 2400)):
+        self.name_file(b"AUTORUN COM")
+        self.bdos_call(17, self.FCB)
+        self.bdos_call(17, self.FCB)
+        measured["search first"] = self.ticks
+        for name, limit in (("sequential read", 12400), ("sequential write", 12900),
+                            ("console output", 240), ("64-character string", 7950),
+                            ("current disk", 2250), ("search first", 17400)):
             with self.subTest(call=name):
                 self.assertLessEqual(measured[name], limit, measured)
+
+    def test_line_input_stops_at_the_callers_limit(self) -> None:
+        self.case.until_prompt()
+        memory = self.case.machine.memory
+        for typed, expected in ((b"abcdefg\r", b"abcd"), (b"abcdeX\x08\x7Fz\r", b"abz"),
+                                (b"\x08a\r", b"a"), (b"\r", b"")):
+            with self.subTest(typed=typed):
+                memory[0x3000:0x3010] = b"\x04" + b"\xEE" * 15
+                self.case.input.extend(typed)
+                self.bdos_call(10, 0x3000)
+                self.assertEqual(memory[0x3001], len(expected))
+                self.assertEqual(bytes(memory[0x3002:0x3002 + len(expected)]), expected)
+                self.assertEqual(bytes(memory[0x3006:0x3010]), b"\xEE" * 10)
+
+    def bank_one_routine(self, address: int, **registers: int) -> None:
+        machine = self.case.machine
+        self.banks[1][0xDD00:0xDD04] = bytes((0xCD, address & 255, address >> 8, 0x76))
+        machine.select_bank(1)
+        machine.halted = False
+        machine.pc, machine.sp = 0xDD00, 0xDCF0
+        for name, value in registers.items():
+            setattr(machine, name, value)
+        machine.ticks_to_stop = 1_000_000
+        machine.run()
+        self.assertEqual((machine.halted, machine.sp), (True, 0xDCF0))
+        machine.select_bank(0)
+
+    def test_directory_scan_marks_byte_and_word_block_maps(self) -> None:
+        self.case.until_prompt()
+        labels = bdos_labels()
+        base = self.banks[1]
+
+        def word(name: str) -> int:
+            return int.from_bytes(base[labels[name]:labels[name] + 2], "little")
+
+        def put(name: str, value: int) -> None:
+            base[labels[name]:labels[name] + 2] = value.to_bytes(2, "little")
+
+        directory, vector = word("A_F8B9"), 0x5000
+        put("A_F8BF", vector)
+        base[labels["A_F8E9"]] = 32
+        entry = directory + 32 + 16
+        for wide, limit, blocks in ((False, 200, (1, 0, 7, 8, 200, 201, 255, 0, 63)),
+                                    (True, 600, (1, 0, 256, 599, 600, 601, 0x4000, 15))):
+            size = 2 if wide else 1
+            slots = b"".join(value.to_bytes(size, "little") for value in blocks)
+            base[entry:entry + 16] = slots.ljust(16, b"\0")
+            base[labels["A_F8DD"]] = 0 if wide else 0xFF
+            put("A_F8C6", limit)
+            marked = {value for value in blocks if 0 < value <= limit}
+            for flag, start in ((1, 0x00), (0, 0xFF)):
+                with self.subTest(wide=wide, flag=flag):
+                    base[vector:vector + 128] = bytes([start]) * 128
+                    self.bank_one_routine(labels["L_F16B"], c=flag)
+                    expected = bytearray([start]) * 128
+                    for value in marked:
+                        expected[value // 8] ^= 0x80 >> value % 8
+                    self.assertEqual(bytes(base[vector:vector + 128]), bytes(expected))
+
+    def test_seek_reaches_any_record_from_any_track(self) -> None:
+        self.case.until_prompt()
+        labels = bdos_labels()
+        base = self.banks[1]
+
+        def pointer(name: str) -> int:
+            return int.from_bytes(base[labels[name]:labels[name] + 2], "little")
+
+        offset = pointer("A_F8CE")
+        for record in (0, 31, 32, 4000, 3999, 33, 32, 0, 4095, 64, 95, 96, 63):
+            with self.subTest(record=record):
+                base[labels["A_F8E5"]:labels["A_F8E5"] + 2] = record.to_bytes(2, "little")
+                self.bank_one_routine(labels["L_EED1"])
+                track, start = pointer("A_F8B5"), pointer("A_F8B7")
+                self.assertEqual(int.from_bytes(base[track:track + 2], "little"), record // 32)
+                self.assertEqual(int.from_bytes(base[start:start + 2], "little"),
+                                 record // 32 * 32)
+                bios = self.bios_position()
+                self.assertEqual(bios, (record // 32 + offset, record % 32))
+
+    def bios_position(self) -> tuple[int, int]:
+        """Track and sector stored by the bank-1 BIOS SETTRK and SETSEC."""
+        base, values = self.banks[1], []
+        for entry in (0xFC1E, 0xFC21):
+            routine = int.from_bytes(base[entry + 1:entry + 3], "little")
+            self.assertEqual(bytes(base[routine:routine + 2]), b"\xED\x43")  # ld (nn),bc
+            address = int.from_bytes(base[routine + 2:routine + 4], "little")
+            values.append(int.from_bytes(base[address:address + 2], "little"))
+        return values[0], values[1]
 
     def test_directory_file_read_and_warm_boot(self) -> None:
         case = self.case

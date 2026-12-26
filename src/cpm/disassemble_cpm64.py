@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,12 +36,301 @@ SELF_MODIFYING_SITES = {0xE6D2: ("SHLD", "E300H"),
                         0xEBEE: ("STA", "EBC6H")}
 DJNZ_SITES = {
     0xE504, 0xE5AB, 0xE5BC, 0xE5DB, 0xE5EC,
-    0xE5F5, 0xE643, 0xE650, 0xE78B, 0xF121,
+    0xE5F5, 0xE643, 0xE650, 0xE78B,
 }
 CONDITIONAL_TAIL_CALLS = {0xF698: "NZ", 0xF6A1: "NZ", 0xF8A8: "NZ"}
 THREADED_CONDITIONAL_JUMPS = {0xF4D5: 0xEE05, 0xF4E3: 0xEE05,
                               0xF4EC: 0xEE05}
 SUB_TWO_SITES = {0xF57A, 0xF582}
+# Whole BDOS sequences rewritten for the Z80: start -> (end, bytes, source).
+# Names such as F8E5 stand for the label at that original address.
+NATIVE_BLOCKS: dict[int, tuple[int, int, str]] = {
+    # Save the argument without exchanging it through HL.
+    0xEB11: (0xEB16, 4, "ld ({EE43}),de"),
+    # Characters go straight to CONOUT; typed input stays queued.
+    0xEC50: (0xEC55, 0, ""),
+    # Copy C bytes (never zero) from DE to HL, advancing both.
+    0xEE4F: (0xEE59, 7, """
+        ex de,hl
+        ld b,0
+        ldir
+        ex de,hl
+        ret"""),
+    # Seek to record F8E5. Step from the current track in one direction,
+    # keeping record - track base in HL and the track in BC.
+    0xEED1: (0xEF3E, 79, """
+        ld hl,({F8B7})
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,({F8B5})
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        ld hl,({F8E5})
+        or a
+        sbc hl,de
+        ld de,({F8C1})
+        jr nc,SEEK_FORWARD
+SEEK_BACK:
+        dec bc
+        add hl,de
+        jr nc,SEEK_BACK
+        jr SEEK_FOUND
+SEEK_NEXT:
+        inc bc
+SEEK_FORWARD:
+        sbc hl,de
+        jr nc,SEEK_NEXT
+        add hl,de
+SEEK_FOUND:
+        push hl
+        ex de,hl
+        ld hl,({F8E5})
+        or a
+        sbc hl,de
+        ex de,hl
+        ld hl,({F8B7})
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld hl,({F8B5})
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        ld hl,({F8CE})
+        add hl,bc
+        ld b,h
+        ld c,l
+        call {F91E}
+        pop bc
+        ld de,({F8D0})
+        call {F930}
+        ld c,l
+        ld b,h
+        jp {F921}"""),
+    # HL >>= C.
+    0xEFEA: (0xEFF7, 9, """
+        inc c
+{EFEB}:
+        dec c
+        ret z
+        srl h
+        rr l
+        jr {EFEB}"""),
+    # Sum the 128-byte directory record.
+    0xEFF7: (0xF004, 11, """
+        ld b,128
+        ld hl,({F8B9})
+        xor a
+{EFFD}:
+        add a,(hl)
+        inc hl
+        djnz {EFFD}
+        ret"""),
+    0xF095: (0xF09C, 0, ""),
+    0xF09E: (0xF0A9, 11, """
+        ld de,({F8CC})
+        ld hl,({F8EC})
+        or a
+        sbc hl,de
+        ret nc"""),
+    # Give a search its directory record. The bank-0 shim reads a record for
+    # its E400h staging DMA straight from the directory buffer instead.
+    0xF0E9: (0xF0F5, 16, """
+        ld hl,({F8B1})
+        ld a,h
+        cp 0xe4
+        ret z
+        ld de,({F8B9})
+        ld c,128
+        jp {EE4F}"""),
+    # Z at the end of the directory, where the entry number is FFFFh.
+    0xF0F5: (0xF0FE, 5, """
+        ld a,({F8EB})
+        inc a
+        ret"""),
+    # Step to the next directory entry; A = its offset in the record.
+    0xF105: (0xF125, 22, """
+        ld hl,({F8EA})
+        inc hl
+        ld ({F8EA}),hl
+        ex de,hl
+        ld hl,({F8C8})
+        or a
+        sbc hl,de
+        jr c,{F0FE}
+        ld a,e
+        and 3
+        rrca
+        rrca
+        rrca"""),
+    # BC >>= 3, then index the allocation vector.
+    0xF135: (0xF156, 23, """
+        ld a,c
+        and 7
+        inc a
+        ld e,a
+        ld d,a
+        srl b
+        rr c
+        srl b
+        rr c
+        srl b
+        rr c
+        ld hl,({F8BF})
+        add hl,bc
+        ld a,(hl)"""),
+    # Set (E=1) or clear (E=0) allocation bit BC unless it is out of range.
+    0xF15C: (0xF164, 44, """
+        ld hl,({F8C6})
+        or a
+        sbc hl,bc
+        ret c
+        ld a,c
+        and 7
+        ld d,a
+        srl b
+        rr c
+        srl b
+        rr c
+        srl b
+        rr c
+        ld hl,({F8BF})
+        add hl,bc
+        ld b,d
+        inc b
+        ld a,1
+MARK_MASK:
+        rrca
+        djnz MARK_MASK
+        dec e
+        jr nz,MARK_CLEAR
+        or (hl)
+        ld (hl),a
+        ret
+MARK_CLEAR:
+        cpl
+        and (hl)
+        ld (hl),a
+        ret"""),
+    # Mark a directory entry's blocks with bit C; skip unused slots quickly.
+    0xF16B: (0xF1A3, 58, """
+        call {F05E}
+        ld de,16
+        add hl,de
+        ld a,({F8DD})
+        or a
+        jr z,SCAN_WORDS
+        ld b,16
+SCAN_BYTE:
+        ld a,(hl)
+        inc hl
+        or a
+        jr z,SCAN_BYTE_DONE
+        push bc
+        push hl
+        ld e,c
+        ld c,a
+        ld b,0
+        call {F15C}
+        pop hl
+        pop bc
+SCAN_BYTE_DONE:
+        djnz SCAN_BYTE
+        ret
+SCAN_WORDS:
+        ld b,8
+SCAN_WORD:
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        jr z,SCAN_WORD_DONE
+        push bc
+        push hl
+        ld a,c
+        ld c,e
+        ld b,d
+        ld e,a
+        call {F15C}
+        pop hl
+        pop bc
+SCAN_WORD_DONE:
+        djnz SCAN_WORD
+        ret"""),
+    # NZ when extents A and C differ outside the extent mask. Clobbers C.
+    0xF207: (0xF218, 10, """
+        xor c
+        ld c,a
+        ld a,({F8C5})
+        cpl
+        and c
+        and 0x1f
+        ret"""),
+    # Find the next entry matching F8D8 bytes (0, 1, 12 or 15) of the FCB.
+    # Byte 12 is the extent and byte 13 is ignored.
+    0xF22D: (0xF283, 96, """
+        ld c,0
+        call {F105}
+        ld a,({F8EB})
+        inc a
+        jr z,{F294}
+        ld de,({F8D9})
+        ld a,(de)
+        cp 0xe5
+        jr z,SEARCH_ENTRY
+        ld hl,({F8B3})
+        ld a,({F8EA})
+        sub (hl)
+        inc hl
+        ld a,({F8EB})
+        sbc a,(hl)
+        jr nc,{F294}
+SEARCH_ENTRY:
+        call {F05E}
+        ld a,({F8D8})
+        or a
+        jr z,{F283}
+        ld b,a
+        cp 15
+        jr nz,SEARCH_BYTE
+        ld b,12
+SEARCH_BYTE:
+        ld a,(de)
+        cp 0x3f
+        jr z,SEARCH_SAME
+        xor (hl)
+        and 0x7f
+        jr nz,{F22D}
+SEARCH_SAME:
+        inc de
+        inc hl
+        djnz SEARCH_BYTE
+        ld a,({F8D8})
+        cp 15
+        jr nz,{F283}
+        ld a,(de)
+        cp 0x3f
+        jr z,SEARCH_MODULE
+        ld c,(hl)
+        call {F207}
+        jr nz,{F22D}
+SEARCH_MODULE:
+        inc de
+        inc de
+        inc hl
+        inc hl
+        ld a,(de)
+        cp 0x3f
+        jr z,{F283}
+        xor (hl)
+        and 0x7f
+        jr nz,{F22D}"""),
+    0xF5D2: (0xF5D4, 0, ""),
+}
 
 
 @dataclass(frozen=True)
@@ -453,8 +743,21 @@ def emit_z80_port(image: bytes, instructions: dict[int, Instruction],
             ))
         if optimize and relocate and deep_optimize and address == 0xF8EE:
             break
+        if optimize and relocate and deep_optimize and address == 0xF8AC:
+            lines.extend((
+                "; Bank-1 resident code addresses BDOS data directly (A_F8B1 at FAF1h).",
+                "        defs 0xfaec-$,0",
+            ))
+        native = NATIVE_BLOCKS.get(address) if optimize and deep_optimize else None
         if address in labels:
             lines.append(f"{labels[address]}:")
+        if native is not None:
+            address, _, source = native
+            for line in source.strip().splitlines():
+                line = re.sub(r"\{([0-9A-F]{4})\}",
+                              lambda match: labels[int(match[1], 16)], line.strip())
+                lines.append(line if line.endswith(":") else f"        {line}")
+            continue
         if address in pointer_tables:
             table_address = address
             for target in table_targets(image, address, pointer_tables[address]):
@@ -506,23 +809,6 @@ def emit_z80_port(image: bytes, instructions: dict[int, Instruction],
                 "        ret",
             ))
             address = 0xE74B
-            continue
-        if optimize and deep_optimize and address == 0xEEEF:
-            expected = ("MOV", "SUB", "MOV", "MOV", "SBB", "MOV")
-            sequence = []
-            sequence_address = address
-            for _ in expected:
-                sequence.append(instructions[sequence_address])
-                sequence_address += sequence[-1].size
-            if tuple(item.mnemonic for item in sequence) != expected:
-                raise ValueError("native DE subtraction pattern changed at EEEF")
-            lines.extend((
-                "        or a",
-                "        ex de,hl",
-                "        sbc hl,de",
-                "        ex de,hl",
-            ))
-            address = sequence_address
             continue
         if optimize and deep_optimize and address == 0xEF3E:
             # This loop's counter is C, so its DCR/JNZ tail cannot use DJNZ
@@ -577,13 +863,6 @@ def emit_z80_port(image: bytes, instructions: dict[int, Instruction],
                     next_instruction.operand != "A"):
                 raise ValueError(f"SUB 2 pattern changed at {address:04X}")
             text = "sub 2"
-            address += next_instruction.size
-        elif optimize and deep_optimize and address == 0xF113:
-            if (next_instruction is None or next_instruction.address != 0xF116 or
-                    next_instruction.mnemonic != "JMP" or
-                    next_instruction.target != 0xF0FE):
-                raise ValueError("branch inversion pattern changed at F113")
-            text = f"jr c,{labels[0xF0FE]}"
             address += next_instruction.size
         elif optimize and deep_optimize and address in THREADED_CONDITIONAL_JUMPS:
             condition = instruction.mnemonic[1:].lower()
@@ -760,8 +1039,7 @@ def audit(image: bytes, instructions: dict[int, Instruction]) -> list[str]:
         "",
         "The active port additionally applies guarded whole-program transformations:",
         "",
-        "- Ten flag-dead `DEC B; JR NZ` loop tails become `DJNZ` (nine in CCP, one in",
-        "  BDOS). Each site was proven flag-dead: the loop body's own comparison",
+        "- Nine flag-dead `DEC B; JR NZ` loop tails in CCP become `DJNZ`. Each site was proven flag-dead: the loop body's own comparison",
         "  branch is the only flag consumer, and every caller either discards the",
         "  return flags or re-establishes them (for example with `LDA`/`ld a,(nn)`)",
         "  before testing them. An earlier rejection of this transform was traced to",
@@ -771,15 +1049,14 @@ def audit(image: bytes, instructions: dict[int, Instruction]) -> list[str]:
         "  and exit flags.",
         "- CCP command normalization keeps the pointer in `HL`, uses `DJNZ`, and removes",
         "  one redundant loop test while preserving the zero-length path.",
-        "- An inline `DE = DE - HL` computed by hand with `MOV/SUB/MOV/MOV/SBB/MOV`",
-        "  becomes native `OR A; EX DE,HL; SBC HL,DE; EX DE,HL`, after proving the",
-        "  accumulator and non-carry flags it changes are dead at the call site.",
+        "- `NATIVE_BLOCKS` replaces whole BDOS routines: byte copies use `LDIR`, the",
+        "  directory search compares names in one `DJNZ` loop, 16-bit shifts and compares",
+        "  use `SRL`/`RR` and `SBC HL`, the seek loop keeps its state in registers, and",
+        "  the allocation scan skips unused block slots without saving registers.",
         "- Three BDOS error branches target their final handler directly instead of the",
         "  `F4FB` trampoline.",
         "- Three conditional-call/return tails become inverse conditional returns followed",
         "  by direct jumps. This is size-neutral but shortens both paths.",
-        "- `F113` inverts a branch-over-jump pair into a single `JR C` past the `F0FE`",
-        "  handler.",
         "- Two `DEC A; DEC A` pairs become `SUB 2`, where only the zero/non-zero result",
         "  is consumed by the caller.",
         "- The `EF3E` right-shift-normalize loop moves its counter from `C` to `B`",
@@ -787,30 +1064,16 @@ def audit(image: bytes, instructions: dict[int, Instruction]) -> list[str]:
         "  `C` is never read again after the loop, and the routine itself overwrites",
         "  `B` two instructions later, so no caller can rely on either register.",
         "",
-        "Together with the first pass, the active source reclaims 263 bytes: 109 bytes in",
-        "CCP and 154 bytes in BDOS. Tests independently reconstruct the relocated layout,",
+        "The active source leaves 3 bytes free before the BDOS data at `0xFAEC`.",
+        "Tests independently reconstruct the relocated layout,",
         "verify every generated `JR` and `DJNZ` destination, check the native instruction",
         "encodings, and retain the byte-identical unoptimized round trip.",
         "The active port uses 55 reclaimed CCP bytes for the built-in `CLEAR` command,",
         "leaving 54 bytes of CCP padding. It prints `ESC[2J` and `ESC[H` through BDOS",
         "function 9 without changing the fixed memory map or image size.",
         "",
-        "An earlier working-tree revision rejected the `DJNZ`, native `SBC HL,DE`,",
-        "`SUB 2`, and `F113` transforms after \"relocated runtime testing\" reported",
-        "failures. Root-causing those failures found the actual defect in the test",
-        "harness, not the generated code: the Z80 debug host's DCC-derived `FullCpmHost` model",
-        "reports `exited-normally` whenever the emulated PC coincidentally equals",
-        "0x0000 or a bootstrap-captured address, even mid-instruction-stream during",
-        "completely ordinary execution. That produced intermittent false failures",
-        "unrelated to any of the four transforms (repeated runs of the *same*",
-        "generated bytes both passed and failed). `test_z80_debug_host.py` now",
-        "resumes past that spurious checkpoint and all four transforms pass",
-        "repeated boot, `DIR`, `LS.COM`, and `SAVE` (disk-write) runs under",
-        "`z80-debug-host`.",
-        "",
         "Rejected transformations include alternate-register allocation across public BDOS",
-        "entries, block operations without closed count/register contracts, rotate rewrites",
-        "that alter carry, and zeroing substitutions at `E444`, `F384`, and `F6B4` where",
+        "entries and zeroing substitutions at `E444`, `F384`, and `F6B4` where",
         "the original flags are live.",
         "",
         "Rejected substitutions:",

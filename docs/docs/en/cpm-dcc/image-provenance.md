@@ -30,8 +30,8 @@ relocated entry vectors.
 ## Changes for this board
 
 - **Z80 CP/M port:** `src/cpm/cpm64_z80.asm` replaces the original CCP/BDOS
-  at build time. Optimisations and removed features leave 251 bytes of padding
-  (54 in CCP, 197 in BDOS) after adding `CLEAR`. Section sizes are unchanged;
+  at build time. Optimisations and removed features leave 54 bytes free in the CCP
+  after adding `CLEAR`, and 3 in the BDOS. Section sizes are unchanged;
   CCP and BDOS move upward by `0x0300`. BDOS data stays at `FAECh` because
   bank-1 resident code addresses the DMA pointer at `FAF1h` directly.
   See the [memory map](../system/cpm-execution.md#cpm-memory-map-reference) for the running system's layout.

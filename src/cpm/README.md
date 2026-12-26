@@ -40,10 +40,10 @@ tables, and workspace as byte data. See `cpm64_i8080_audit.md` for the
 correctness and optimization review. The boot-proven `cpm64_system.bin` remains
 immutable. The builder instead assembles the generated `cpm64_z80.asm` port.
 Its unoptimized generation mode reproduces the immutable image byte-for-byte.
-The active port combines relative branches, ten guarded `DJNZ` sites, `LDIR`,
-native `SBC HL,DE` subtraction, `SUB 2` fusion, a branch inversion, branch
-threading, tail transfers, and register-use rewrites to reclaim 263 bytes while
-preserving the fixed section sizes. Discovery includes
+The active port combines relative branches, `DJNZ`, `SUB 2` fusion, branch
+threading, tail transfers and register-use rewrites. `NATIVE_BLOCKS` in the
+generator holds whole BDOS routines rewritten for the Z80. Section sizes stay
+fixed. Discovery includes
 the BDOS cleanup block reached through a synthetic stack return. Host tests
 independently verify relocation and native encodings; `test_z80_debug_host.py`
 boots the optimized image, runs `DIR`, loads a real transient program to its
