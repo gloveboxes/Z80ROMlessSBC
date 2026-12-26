@@ -141,6 +141,8 @@ Follow maintained sources rather than creating parallel transport abstractions:
 - `src/stage10_websocket_terminal/network_runtime.cpp` owns connectivity,
   retry/SNTP state and address/generation publication. It must not depend on
   terminal session state or consume console bytes.
+- `src/common/wireless.c` owns CYW43 start, restart and the LED. After
+  `z80_wireless_reset()`, make no radio call until `z80_wireless_init()` succeeds.
 - `src/stage10_websocket_terminal/network_portal.c` serves setup on the AP
   interface only. It yields to USB serial and queues credential writes for
   the ENV worker; it does not publish the AP address as a station address.

@@ -21,7 +21,7 @@ foreach(stage09_target IN ITEMS
     pico_cyw43_arch_none)
   target_sources(${stage09_target} PRIVATE core0.c core1.c core_coordination.c
     status_report.c ansi_input.c usb_console.c "${diagnostic_header}"
-    ../common/onboard_led.c)
+    ../common/wireless.c)
   target_include_directories(${stage09_target} PRIVATE
     "${CMAKE_CURRENT_BINARY_DIR}")
   target_compile_definitions(${stage09_target} PRIVATE

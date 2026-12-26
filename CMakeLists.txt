@@ -21,6 +21,15 @@ add_compile_definitions(
   PLL_SYS_POSTDIV2=2
 )
 
+set(Z80_WIFI_COUNTRY "XX" CACHE STRING
+  "Two-letter Wi-Fi regulatory country code; XX is worldwide")
+if(NOT Z80_WIFI_COUNTRY MATCHES "^[A-Z][A-Z]$")
+  message(FATAL_ERROR "Z80_WIFI_COUNTRY must be two capital letters")
+endif()
+string(REGEX REPLACE "(.)(.)" "CYW43_COUNTRY('\\1','\\2',0)"
+  wifi_country "${Z80_WIFI_COUNTRY}")
+add_compile_definitions(PICO_CYW43_ARCH_DEFAULT_COUNTRY_CODE=${wifi_country})
+
 pico_sdk_init()
 
 # Keep every firmware image below the journal/storage partition. This changes

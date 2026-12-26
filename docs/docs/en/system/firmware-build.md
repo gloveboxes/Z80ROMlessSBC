@@ -14,6 +14,10 @@ cmake -S . -B build -G Ninja -DPICO_BOARD=pico2_w
 cmake --build build --target z80_cpm_images -j
 ```
 
+Wi-Fi uses the worldwide regulatory domain. To use your own country's channels
+and power limits, add its two-letter code when configuring, for example
+`-DZ80_WIFI_COUNTRY=AU`.
+
 The Pico SDK builds firmware on the host; the shared container assembles
 CP/M and prepares disk images. Outputs in `build/cpm/` include:
 

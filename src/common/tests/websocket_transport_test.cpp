@@ -550,6 +550,37 @@ static void test_http() {
   assert(f.messages == std::vector<std::vector<uint8_t>>({{'e', 'a', 'r', 'l', 'y'}}));
 }
 
+static void test_http_idle() {
+  Fixture f;
+  f.start();
+  // Silent peers fill every slot, then expire so a real client can connect.
+  f.accept(f.first);
+  f.upgrade(f.second);
+  test_now = 9999;
+  f.server.poll();
+  assert(!f.first.aborted);
+  test_now = 10000;
+  f.server.poll();
+  assert(f.first.aborted && f.closed.empty());
+  // An upgraded connection has no HTTP deadline.
+  test_now = 60000;
+  f.server.poll();
+  assert(!f.second.aborted);
+  // A slow page download survives while the peer keeps acknowledging it.
+  f.accept(f.replacement);
+  f.replacement.available = 150;
+  const std::string request = "GET / HTTP/1.1\r\n\r\n";
+  assert(f.feed(f.replacement, {request.begin(), request.end()}) == ERR_OK);
+  test_now += 9000;
+  assert(Fixture::sent(f.replacement, 88) == ERR_OK);
+  test_now += 9000;
+  f.server.poll();
+  assert(!f.replacement.aborted);
+  test_now += 1000;
+  f.server.poll();
+  assert(f.replacement.aborted);
+}
+
 static void test_disconnects() {
   Fixture f;
   f.start();
@@ -665,7 +696,7 @@ int main(int argc, char** argv) {
   struct Test { const char* name; void (*run)(); };
   const Test tests[] = {{"send", test_send}, {"flush", test_flush}, {"receive", test_receive},
                         {"limits", test_limits}, {"invalid", test_invalid},
-                        {"lifecycle", test_lifecycle}, {"http", test_http},
+                        {"lifecycle", test_lifecycle}, {"http", test_http}, {"http_idle", test_http_idle},
                         {"disconnects", test_disconnects}, {"diagnostics", test_diagnostics},
                         {"allocations", test_allocations}};
   unsigned ran = 0;

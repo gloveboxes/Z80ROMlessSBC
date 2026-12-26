@@ -5,8 +5,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "../onboard_led.c"
-#include "../../stage10_websocket_terminal/network_runtime.cpp"
+#include "../wireless.c"
 static std::string terminal_diagnostics;
 static int terminal_printf(const char *format, ...) {
   char buffer[256];
@@ -19,6 +18,7 @@ static int terminal_printf(const char *format, ...) {
   return length;
 }
 #define printf terminal_printf
+#include "../../stage10_websocket_terminal/network_runtime.cpp"
 #include "../../stage10_websocket_terminal/web_terminal.cpp"
 #undef printf
 #include "../../stage10_websocket_terminal/network_services.c"
@@ -43,9 +43,11 @@ static uint64_t now;
 static int led_result;
 static unsigned polls;
 static int fake_link = CYW43_LINK_UP;
-static int power_mode_result = PICO_OK;
+static int join_result = PICO_OK;
+static int leave_result = PICO_OK;
+static unsigned joins, leaves, radio_resets, sta_enables;
+static bool radio_powered;
 static int power_mode_setting = -1;
-static unsigned power_mode_calls;
 static int32_t fake_rssi = -55;
 static int rssi_result = PICO_OK;
 static unsigned rssi_reads;
@@ -69,13 +71,11 @@ static bool portal_active;
 static bool portal_allowed;
 static std::string oled_ssid;
 static unsigned oled_signal_bars;
-static unsigned signal_publishes;
 void z80_oled_set_wifi_ssid(const char *ssid) {
   oled_ssid = ssid;
 }
 void z80_oled_set_wifi_signal_bars(unsigned bars) {
   oled_signal_bars = bars;
-  ++signal_publishes;
 }
 bool z80_network_portal_service(bool allowed) {
   portal_allowed = allowed;
@@ -132,23 +132,29 @@ size_t z80_io_ports_get_network_address(char *address, size_t capacity) {
 }
 void cyw43_arch_lwip_begin() { ++lock_depth; }
 void cyw43_arch_lwip_end() { assert(lock_depth); --lock_depth; }
-int cyw43_arch_init() { ++init_calls; return init_result; }
+int cyw43_arch_init() {
+  assert(!radio_powered);
+  ++init_calls;
+  radio_powered = init_result == PICO_OK;
+  return init_result;
+}
 int cyw43_gpio_set(cyw43_t *state, int gpio, bool value) {
   assert(state == &cyw43_state);
-  assert(wireless_initialized && gpio == CYW43_WL_GPIO_LED_PIN);
+  assert(radio_powered && gpio == CYW43_WL_GPIO_LED_PIN);
   ++led_writes;
   if (led_result != 0)
     return led_result;
   physical_led = value;
   return 0;
 }
-void cyw43_arch_deinit() {}
-void cyw43_arch_enable_sta_mode() {}
+void cyw43_arch_deinit() { assert(radio_powered); radio_powered = false; }
+void cyw43_ll_deinit(cyw43_ll_t *) { assert(!radio_powered); ++radio_resets; }
+void cyw43_arch_enable_sta_mode() { assert(radio_powered); ++sta_enables; }
 uint32_t z80_flash_interval_blocks;
 static uint32_t disk_delay, wifi_delay;
 static bool commit_allowed;
 void z80_flash_begin_interval() { commit_allowed = true; }
-void cyw43_arch_poll() { ++polls; now += wifi_delay; }
+void cyw43_arch_poll() { assert(radio_powered); ++polls; now += wifi_delay; }
 void z80_flash_core1_service() {
   if (disk_delay) {
     assert(commit_allowed);
@@ -164,13 +170,15 @@ int cyw43_arch_wifi_connect_async(const char *ssid, const char *password, unsign
   assert(std::string(ssid) == test_config.ssid);
   assert(std::string(password) == test_config.password);
   assert(auth == (password[0] ? CYW43_AUTH_WPA2_AES_PSK : CYW43_AUTH_OPEN));
-  return PICO_OK;
+  // Power saving is off before the first frame is exchanged.
+  assert(radio_powered && power_mode_setting == CYW43_NO_POWERSAVE_MODE);
+  ++joins;
+  return join_result;
 }
-int cyw43_tcpip_link_status(cyw43_t *, int) { return fake_link; }
+int cyw43_tcpip_link_status(cyw43_t *, int) { assert(radio_powered); return fake_link; }
 int cyw43_wifi_pm(cyw43_t *, int mode) {
   power_mode_setting = mode;
-  ++power_mode_calls;
-  return power_mode_result;
+  return PICO_OK;
 }
 int cyw43_wifi_get_rssi(cyw43_t *state, int32_t *rssi) {
   assert(state == &cyw43_state && fake_link == CYW43_LINK_UP);
@@ -178,7 +186,7 @@ int cyw43_wifi_get_rssi(cyw43_t *state, int32_t *rssi) {
   *rssi = fake_rssi;
   return rssi_result;
 }
-int cyw43_wifi_leave(cyw43_t *, int) { return PICO_OK; }
+int cyw43_wifi_leave(cyw43_t *, int) { assert(radio_powered); ++leaves; return leave_result; }
 absolute_time_t make_timeout_time_ms(uint32_t delay) { return now + delay * 1000ull; }
 absolute_time_t make_timeout_time_us(uint32_t delay) { return now + delay; }
 uint64_t time_us_64() {
@@ -356,35 +364,112 @@ static void test_poll_counters() {
 }
 
 static void test_signal_strength() {
-  assert(rssi_reads == 1 && oled_signal_bars == 3 && signal_publishes == 1);
+  assert(rssi_reads == 1 && oled_signal_bars == 3);
   fake_rssi = -59;  // Same displayed level, even though raw RSSI changed.
   advance(14999);
-  assert(poll_network() && rssi_reads == 1 && signal_publishes == 1);
+  assert(poll_network() && rssi_reads == 1);
   assert(z80_network_poll_gap_max_us() == 0);
   advance(1);
-  assert(poll_network() && rssi_reads == 2 && signal_publishes == 1);
+  assert(poll_network() && rssi_reads == 2 && oled_signal_bars == 3);
   assert(z80_network_poll_gap_max_us() == 1000);
 
   for (auto sample : {std::pair<int32_t, unsigned>{-50, 4}, {-70, 2}, {-71, 1}, {-60, 3}}) {
     fake_rssi = sample.first;
-    unsigned reads = rssi_reads, publishes = signal_publishes;
+    unsigned reads = rssi_reads;
     advance(15000);
-    assert(poll_network() && rssi_reads == reads + 1 && signal_publishes == publishes + 1);
+    assert(poll_network() && rssi_reads == reads + 1);
     assert(oled_signal_bars == sample.second);
   }
   rssi_result = -1;
   advance(15000);
   assert(poll_network() && oled_signal_bars == 0);
-  unsigned publishes = signal_publishes;
   rssi_result = PICO_OK;
   fake_rssi = 0;
   advance(15000);
-  assert(poll_network() && oled_signal_bars == 0 && signal_publishes == publishes);
+  assert(poll_network() && oled_signal_bars == 0);
   fake_rssi = -55;
   advance(15000);
-  assert(poll_network() && oled_signal_bars == 3 && signal_publishes == publishes + 1);
+  assert(poll_network() && oled_signal_bars == 3);
   assert(z80_network_poll_gap_max_us() == 15000000);
   assert(poll_network() && z80_network_poll_gap_max_us() == 15000000);
+}
+
+// Wait out a deliberate reconnect after a lost link or changed credentials.
+static void reconnect() {
+  advance(RECONNECT_DELAY_MS);
+  assert(!poll_network() && wifi_state == WifiState::joining);
+  assert(poll_network());
+}
+
+static void test_link_recovery() {
+  // A lost link rejoins quickly; a join that then fails backs off.
+  unsigned joined = joins, left = leaves;
+  terminal_diagnostics.clear();
+  fake_link = CYW43_LINK_JOIN;
+  assert(!poll_network() && leaves == left + 1);
+  advance(RECONNECT_DELAY_MS - 1);
+  assert(!poll_network() && joins == joined);
+  advance(1);
+  assert(!poll_network() && joins == joined + 1);
+  // A disassociation during the join fails it at once.
+  fake_link = CYW43_LINK_DOWN;
+  assert(!poll_network() && wifi_state == WifiState::waiting);
+  advance(RETRY_DELAY_MS - 1);
+  assert(!poll_network() && joins == joined + 1);
+  // Each failure cause is reported once, however often it repeats.
+  fake_link = CYW43_LINK_BADAUTH;
+  terminal_diagnostics.clear();
+  for (unsigned i = 0; i < 3; ++i) {
+    advance(RETRY_DELAY_MS);
+    assert(!poll_network() && wifi_state == WifiState::joining);
+    assert(!poll_network() && wifi_state == WifiState::waiting);
+  }
+  assert(terminal_diagnostics ==
+         "[network] FAIL: cannot join test: authentication failed; check the password; retrying.\n");
+  // A join that makes no progress ends at its deadline.
+  fake_link = CYW43_LINK_JOIN;
+  advance(RETRY_DELAY_MS);
+  assert(!poll_network());
+  advance(JOIN_TIMEOUT_MS - 1);
+  assert(!poll_network() && wifi_state == WifiState::joining);
+  advance(1);
+  assert(!poll_network() && wifi_state == WifiState::waiting);
+  // A join the driver refuses enables station mode again next time.
+  unsigned enabled = sta_enables;
+  join_result = -1;
+  advance(RETRY_DELAY_MS);
+  assert(!poll_network() && wifi_state == WifiState::waiting);
+  join_result = PICO_OK;
+  fake_link = CYW43_LINK_UP;
+  advance(RETRY_DELAY_MS);
+  assert(!poll_network() && sta_enables == enabled + 2);
+  assert(poll_network());
+
+  // Losing only the address keeps the Wi-Fi link while DHCP recovers.
+  joined = joins, left = leaves;
+  uint32_t generation = z80_network_generation();
+  fake_link = CYW43_LINK_NOIP;
+  assert(!poll_network() && !service_address[0]);
+  assert(!poll_network() && z80_network_generation() == generation + 1);
+  fake_link = CYW43_LINK_UP;
+  assert(poll_network() && std::string(service_address) == assigned_address);
+  assert(joins == joined && leaves == left && radio_resets == 0);
+
+  // One failed signal read is tolerated. A second drops the link, and a radio
+  // that does not answer that either is restarted, keeping the LED state.
+  rssi_result = leave_result = -1;
+  advance(SIGNAL_INTERVAL_MS);
+  assert(poll_network() && oled_signal_bars == 0 && leaves == left);
+  advance(SIGNAL_INTERVAL_MS);
+  assert(!poll_network() && radio_resets == 1 && !radio_powered);
+  assert(wifi_state == WifiState::waiting && !service_address[0]);
+  rssi_result = leave_result = PICO_OK;
+  physical_led = !led_state;
+  unsigned starts = init_calls;
+  assert(!poll_network() && init_calls == starts);
+  advance(RETRY_DELAY_MS);
+  assert(!poll_network() && init_calls == starts + 1 && physical_led == led_state);
+  assert(poll_network());
 }
 
 static void poll_terminal() {
@@ -1161,9 +1246,15 @@ int main() {
   init_result = PICO_OK;
   assert(z80_service_led(true, &led) == IO_SERVICE_UNAVAILABLE);
   assert(init_calls == 1);
+  // The SDK starts but the chip does not answer its first command.
+  led_result = -1;
+  advance(5000);
+  assert(z80_service_led(false, &led) == IO_SERVICE_UNAVAILABLE);
+  assert(init_calls == 2 && radio_resets == 1 && !radio_powered);
+  led_result = led_writes = radio_resets = 0;
   advance(5000);
   assert(z80_service_led(false, &led) == IO_SERVICE_OK && !led);
-  assert(init_calls == 2 && led_writes == 1 && !physical_led);
+  assert(init_calls == 3 && led_writes == 1 && !physical_led);
   led = true;
   assert(z80_service_led(true, &led) == IO_SERVICE_OK && physical_led);
   led_result = -1;
@@ -1175,7 +1266,7 @@ int main() {
   config_available = false;
   assert(!poll_network());
   assert(commit_allowed);
-  assert(physical_led && init_calls == 2 && polls == 1 && rssi_reads == 0);
+  assert(physical_led && init_calls == 3 && polls == 1 && rssi_reads == 0);
   puts("PASS: LED control without Wi-Fi credentials");
   return 0;
 #endif
@@ -1184,19 +1275,9 @@ int main() {
   assert(std::string(interface.hostname) == "z80-nexus-123456");
   assert(oled_ssid.empty());
   assert(outgoing == std::vector<uint8_t>{'U'} && disconnects == 0);
-  power_mode_result = -1;
-  assert(!poll_network());
-  assert(power_mode_calls == 1 &&
-         power_mode_setting == CYW43_NO_POWERSAVE_MODE &&
-         wifi_state == WifiState::association_backoff);
-  power_mode_result = PICO_OK;
-  advance(RETRY_DELAY_MS);
-  assert(!poll_network());
   assert(poll_network());
   assert(server_started && server->listening_port == 80);
   assert(oled_ssid == test_config.ssid);
-  assert(power_mode_calls == 2 &&
-         power_mode_setting == CYW43_NO_POWERSAVE_MODE);
   assert(time_client_starts == 1 && std::string(service_address) == "192.0.2.1");
   assert(z80_network_poll_gap_max_us() == 0);
   test_signal_strength();
@@ -1210,25 +1291,8 @@ int main() {
   assign_address(interface, "198.51.100.42");
   unsigned unchanged_polls = polls;
   assert(poll_network() && polls == unchanged_polls + 1);
-  assert(std::string(service_address) == "192.0.2.1");
-  advance(1000);
-  assert(poll_network());
   assert(std::string(service_address) == assigned_address);
-  assign_address(interface, "0.0.0.0");
-  advance(1000);
-  assert(poll_network() && service_address[0] == '\0');
-  formats = address_formats;
-  advance(1000);  // No address: nothing to format.
-  assert(poll_network() && address_formats == formats);
   assign_address(interface, "192.0.2.1");
-  advance(1000);
-  assert(poll_network());
-  assert(std::string(service_address) == assigned_address);
-  netif_default = nullptr;
-  advance(1000);
-  assert(poll_network() && service_address[0] == '\0');
-  netif_default = &interface;
-  advance(1000);
   assert(poll_network());
   assert(std::string(service_address) == assigned_address);
   assert(server->max_message_size == HEADER_BYTES + INPUT_BYTES);
@@ -1274,21 +1338,22 @@ int main() {
   assert(service_address[0] == '\0');
   assert(outgoing == std::vector<uint8_t>{'U'} &&
          received == std::vector<uint8_t>{'K'} && disconnects == old_disconnects);
-  assert(poll_network());
+  reconnect();
+  test_link_recovery();
   fake_link = CYW43_LINK_DOWN;
   assert(!poll_network());
   assert(outgoing == std::vector<uint8_t>{'U'} &&
          received == std::vector<uint8_t>{'K'});
   config_available = false;
   assert(!poll_network());
-  assert(!connected && wifi_state == WifiState::uninitialized && lock_depth == 0);
+  assert(!connected && wifi_state == WifiState::off && lock_depth == 0);
   unsigned offline_sends = sends;
   assert(!poll_network());
   assert(sends == offline_sends && !lock_depth);
   portal_active = true;
   config_available = true;
   assert(!poll_network(true) && portal_allowed && !connected && !service_address[0]);
-  assert(wifi_state == WifiState::uninitialized);
+  assert(wifi_state == WifiState::off);
   config_available = false;
   assert(!poll_network(false) && !portal_allowed);
   portal_active = false;

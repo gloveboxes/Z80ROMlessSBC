@@ -103,7 +103,7 @@ foreach(stage10_target IN ITEMS
     ../stage09_flash_storage/core_coordination.c
     ../stage09_flash_storage/status_report.c
     ../stage09_flash_storage/ansi_input.c ../stage09_flash_storage/usb_console.c
-    ../common/onboard_led.c
+    ../common/wireless.c
     "${diagnostic_header}")
   target_include_directories(${stage10_target} PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR})

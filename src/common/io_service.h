@@ -30,8 +30,10 @@ size_t z80_service_info(uint8_t selector, char *text, size_t capacity);
 bool z80_service_clock(uint8_t operation, char *text, size_t capacity);
 /* Core 1 only. Reads/writes the LED, or reports an unavailable backend. */
 io_service_error_t z80_service_led(bool write, bool *state);
-/* Core 1 only. Shared initialization for LED-only and network builds. */
+/* Core 1 only. Starts the radio if needed; false until its firmware runs. */
 bool z80_wireless_init(void);
+/* Core 1 only. Powers the radio off; z80_wireless_init() restarts it. */
+void z80_wireless_reset(void);
 
 #ifdef __cplusplus
 }

@@ -130,12 +130,12 @@ Passwords and API keys are hidden during entry and masked on display.
 
 | Symptom | Check or action |
 | --- | --- |
-| No Pico address | **Ctrl-] s** shows `ip=unavailable`; check Wi-Fi settings. Association times out after 30 seconds and retries after 5 seconds. |
+| No Pico address | **Ctrl-] s** shows `ip=unavailable`; check Wi-Fi settings. USB prints why a join failed, such as a rejected password or missing network. A join times out after 30 seconds and retries after 5 seconds. |
 | Page opens, but no prompt | Press **Enter**. Old output is not replayed to a new browser. |
 | CP/M still does not respond | Use **Ctrl-] s** to inspect boot evidence, disk errors, queue drops and browser ownership. A working web page does not prove Z80 operation. |
 | USB ignores normal typing | A browser owns CP/M. Close it to return to USB; USB supervisor commands still work. |
 | Previous browser disconnects when another connects | Last connection wins: the new browser owns the terminal and the previous socket is disconnected. |
-| Browser disappears | USB ownership returns on disconnect/Wi-Fi loss, or after five missed pongs; pings are sent every five minutes. The Z80 keeps running. |
+| Browser disappears | USB ownership returns on disconnect/Wi-Fi loss, or after three consecutive missed pongs; pings are sent every 30 seconds. The Z80 keeps running. |
 | Wrong address | Use the Pico's address, not `FS_SERVER`. HTTP/WebSocket use default port 80; `?altair=<pico-ip>` changes the host only. |
 | Configuration save fails | Reopen **Ctrl-] c**, inspect saved values and retry affected fields. |
 
@@ -501,6 +501,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
 
     | Module | Responsibility |
     | --- | --- |
+    | `wireless.c` | CYW43 start, restart and onboard LED |
     | `network_runtime.cpp` | Wi-Fi lifecycle, CYW43 polling, IPv4 publication and SNTP; no terminal queues |
     | `web_terminal.cpp` | HTTP/WebSocket sessions, heartbeat and flow control; no Wi-Fi configuration |
     | `network_services.c` | Schedules network, weather and chat services |
@@ -508,8 +509,10 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     | `terminal_queue.c` | Transport-neutral queues and ownership |
     | `usb_console.c` | Core-1 USB/alarm initialization and bounded stdout routing |
 
-    Wi-Fi disables power saving after association; failure drops the link and
-    retries. IPv4 publication refreshes once per second. Chat never touches
+    Wi-Fi power saving is off from the first join. A lost link rejoins after
+    250 ms; a failed join retries every 5 seconds. Losing only the IPv4 address
+    keeps the link while DHCP recovers. A radio that stops answering commands is
+    power cycled by `wireless.c`, which restores the LED. Chat never touches
     terminal queues, USB input or Z80 GPIO.
 
 ### Acknowledged terminal protocol, version 6
