@@ -128,7 +128,7 @@ The board implements the CP/M 2.2 17-entry BIOS jump table.
     | Operations | Behavior |
     | --- | --- |
     | BOOT / WBOOT | Initialize or reload CP/M |
-    | CONST / CONIN / CONOUT | Poll console, read 7-bit input, write output byte |
+    | CONST / CONIN / CONOUT | Poll console, read 7-bit input, write output byte (checks for room once per 64 characters) |
     | HOME / SELDSK / SETTRK / SETSEC / SETDMA | Select drive, track, record and software buffer |
     | READ / WRITE / SECTRAN | 128-byte record transfer, linear sector order |
     | READER / LIST / PUNCH / LISTST | EOF, discard output, list not ready |

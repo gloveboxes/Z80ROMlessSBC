@@ -493,7 +493,7 @@ For service-specific setup and errors, see [chat](../system/io-ports.md#chat-app
     - **Queues:** 128-byte console RX, lock-free 4 KiB TX, four supervisor entries and a 4 KiB diagnostic ring (128-byte drain/pass). Short locks and atomic state publication separate cores.
     - **Ownership:** one browser replaces ordinary USB I/O; USB supervisor/setup stays available. Last connection wins: a new WebSocket disconnects the previous browser and starts a fresh protocol session. Switching transports or browsers clears queued input/output; old output and unconfirmed input are not replayed. Wi-Fi changes alone do not clear USB-owned queues.
     - **Disconnected:** output is discarded and TX-ready stays set. Intentional discards are distinct from reported queue overflows.
-    - **Ports:** `0x00` data; `0x01` bit 0 RX-ready, bit 1 TX-room/disconnected, bit 7 active transport. Storage/service ports and safe stop/flush are unchanged.
+    - **Ports:** `0x00` data; `0x01` bit 0 RX-ready, bit 1 TX-room (at least 128 bytes free)/disconnected, bit 7 active transport. BIOS CONOUT reads it once per 64 characters. Storage/service ports and safe stop/flush are unchanged.
 
 ### Module boundaries
 

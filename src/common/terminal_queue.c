@@ -10,6 +10,10 @@ enum {
   TERM_STATUS_PORT = 0x01,
   TERM_RX_DEPTH = 128,
   TERM_TX_DEPTH = 4096,
+  /* BIOS CONOUT sends this many characters per TX_ROOM reply (TERM_TX_GRANT
+   * in z80_bios.asm). Each bank's BIOS copy can hold its own grant. */
+  TERM_TX_GRANT = 64,
+  TERM_TX_ROOM_BYTES = 2 * TERM_TX_GRANT,
   TERM_STATUS_RX_READY = 1u << 0,
   TERM_STATUS_TX_ROOM = 1u << 1,
   TERM_STATUS_CLIENT = 1u << 7,
@@ -130,7 +134,7 @@ uint8_t __not_in_flash_func(z80_terminal_io_read)(uint8_t port) {
     uint8_t value = 0;
     if (ring_count(&rx_queue))
       value |= TERM_STATUS_RX_READY;
-    if (!connected || tx_used() < TERM_TX_DEPTH)
+    if (!connected || tx_used() <= TERM_TX_DEPTH - TERM_TX_ROOM_BYTES)
       value |= TERM_STATUS_TX_ROOM;
     if (connected)
       value |= TERM_STATUS_CLIENT;

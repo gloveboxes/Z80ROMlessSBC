@@ -6,6 +6,7 @@ TERM_DATA:      equ 00h
 TERM_STATUS:    equ 01h
 TERM_RX_READY:  equ 01h
 TERM_TX_ROOM:   equ 02h
+TERM_TX_GRANT:  equ 64          ; characters each TX_ROOM reply allows
 BOOT_REPORT:    equ 05h
 
 DISK_COMMAND:   equ 10h
@@ -65,7 +66,7 @@ cold_boot:
                 ld (0003h),hl
                 ld hl,banner
                 call print_string
-                ld a,1
+                ld e,1
                 jr enter_cpm
 
 warm_boot:
@@ -75,7 +76,6 @@ warm_boot:
                 out (BANK_SELECT),a
                 ld sp,0080h
                 call flush_disk
-                or a
                 jr nz,warm_boot
                 ; Successful flush already leaves A=0.
                 ld (disk_drive),a
@@ -89,7 +89,6 @@ warm_boot:
                 ld b,SYSTEM_RECORDS
 warm_boot_loop:
                 call read_record
-                or a
                 jr nz,warm_boot
                 ld hl,(dma_address)
                 add hl,de
@@ -100,10 +99,9 @@ warm_boot_loop:
                 ld hl,disk_sector
                 inc (hl)
                 djnz warm_boot_loop
-                ld a,2
+                ld e,2
 
 enter_cpm:
-                ld e,a
                 ld a,0c3h
                 ld (0000h),a
                 ld (0005h),a
@@ -133,7 +131,6 @@ load_autorun:
                 ld hl,directory_buffer
                 ld (dma_address),hl
                 call read_record
-                or a
                 jr nz,autorun_error
                 ld a,(hl)
                 cp 0e5h
@@ -144,8 +141,7 @@ autorun_checksum:
                 add a,(hl)
                 inc hl
                 djnz autorun_checksum
-                or a
-                jr nz,autorun_error
+                jr nz,autorun_error    ; Z is still from the last ADD
                 ld hl,directory_buffer
                 ld bc,autorun_magic
                 ld d,4
@@ -169,16 +165,14 @@ autorun_signature:
                 and e
                 ret z
                 call console_status
-                or a
-                jp nz,console_input
+                jr nz,console_input
                 ld a,(hl)
                 or a
                 jr z,autorun_error
-                ld (CCP_BASE+7),a
-                ld c,a
+                ld c,a                  ; copy the length byte and the text
+                inc c
                 ld b,0
-                inc hl
-                ld de,CCP_BASE+8
+                ld de,CCP_BASE+7
                 ldir
                 ld a,b
                 ld (de),a
@@ -210,13 +204,27 @@ console_input:
                 and 7fh
                 ret
 
+; One TX_ROOM reply admits TERM_TX_GRANT characters, so only the first of them
+; waits for a status read. The count lives in the LD operand and includes the
+; character that takes the next grant. Each bank's BIOS copy keeps its own
+; count; the Pico reports room only when it can hold a grant for both.
+; Preserves BC, DE and HL.
 console_output:
-                in a,(TERM_STATUS)
-                and TERM_TX_ROOM
-                jr z,console_output
+console_grant:  equ $+1
+                ld a,1
+                dec a
+                jr z,console_wait
+console_send:
+                ld (console_grant),a
                 ld a,c
                 out (TERM_DATA),a
                 ret
+console_wait:
+                in a,(TERM_STATUS)
+                and TERM_TX_ROOM
+                jr z,console_wait
+                ld a,TERM_TX_GRANT
+                jr console_send
 
 unused_output:
                 ret
@@ -250,13 +258,12 @@ select_disk:
                 cp DRIVE_COUNT
                 ret nc
                 ld (disk_drive),a
-                rlca
-                rlca
-                rlca
-                rlca
-                ld e,a
-                ld d,h
-                ld hl,disk_parameter_headers
+                ld l,a
+                add hl,hl
+                add hl,hl
+                add hl,hl
+                add hl,hl
+                ld de,disk_parameter_headers
                 add hl,de
                 ret
 
@@ -305,9 +312,11 @@ read_wait:
                 call record_target
                 jr nz,read_bank0
                 inir
+; Record and flush calls return A=0 with Z, or A=1 with NZ after an error.
 read_done:
                 xor a
-                jr disk_io_done
+                exx
+                ret
 read_bank0:
                 ; This code is identical in both banks and INIR keeps its
                 ; state in registers; A stays zero across it.
@@ -344,8 +353,7 @@ write_done_wait:
                 jr c,disk_io_error
                 bit 1,a
                 jr z,write_done_wait
-                xor a
-                jr disk_io_done
+                jr read_done
 
 write_bank0:
                 xor a
@@ -378,8 +386,8 @@ record_target:
                 ret
 
 disk_io_error:
-                ld a,1
-disk_io_done:
+                xor a
+                inc a
                 exx
                 ret
 

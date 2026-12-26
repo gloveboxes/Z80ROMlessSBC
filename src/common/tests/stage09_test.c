@@ -739,8 +739,8 @@ static void test_direct_port_dispatch(void) {
 #endif
 }
 
-/* Console TX ring depth in terminal_queue.c. */
-enum { TX_DEPTH = 4096 };
+/* Console TX ring depth and TX_ROOM threshold in terminal_queue.c. */
+enum { TX_DEPTH = 4096, TX_ROOM_BYTES = 128 };
 
 static void test_usb_backpressure_and_disconnect(void) {
   reset_fixture();
@@ -1032,7 +1032,8 @@ static void test_connected_output_buffer(void) {
     static uint8_t expected[TX_DEPTH];
     for (unsigned index = 0; index < sizeof(expected); ++index) {
       expected[index] = (uint8_t)index;
-      assert(virtual_read(1, NULL) & 2u);
+      assert(!!(virtual_read(1, NULL) & 2u) ==
+             (sizeof(expected) - index >= TX_ROOM_BYTES));
       virtual_write(0, expected[index], NULL);
     }
     assert(!(virtual_read(1, NULL) & 2u));
@@ -1041,11 +1042,14 @@ static void test_connected_output_buffer(void) {
     assert(z80_terminal_tx_drop_count() == 3);
     assert(!(virtual_read(1, NULL) & 2u));
     static uint8_t actual[TX_DEPTH];
-    assert(z80_terminal_supply(actual, 32) == 32);
+    assert(z80_terminal_supply(actual, TX_ROOM_BYTES - 1) == TX_ROOM_BYTES - 1);
+    assert(!(virtual_read(1, NULL) & 2u));
+    assert(z80_terminal_supply(actual + TX_ROOM_BYTES - 1, 1) == 1);
     assert(virtual_read(1, NULL) & 2u);
     virtual_write(0, 'R', NULL);
-    assert(z80_terminal_supply(actual + 32, sizeof(actual) - 32) ==
-           sizeof(actual) - 32);
+    assert(z80_terminal_supply(actual + TX_ROOM_BYTES,
+                               sizeof(actual) - TX_ROOM_BYTES) ==
+           sizeof(actual) - TX_ROOM_BYTES);
     assert(memcmp(actual, expected, sizeof(expected)) == 0);
     uint8_t value;
     assert(z80_terminal_supply(&value, 1) == 1 && value == 'R');

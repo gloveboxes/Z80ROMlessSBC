@@ -240,17 +240,81 @@ class CpmBootExecution(unittest.TestCase):
         self.assertEqual(self.machine.memory[5], 0xC3)
         self.assertEqual(bytes(self.machine.memory[6:8]), b"\x06\xEE")
 
-    def test_bdos_output_polls_console_status_once_per_character(self) -> None:
+    def test_bdos_output_never_polls_console_status_itself(self) -> None:
         self.until_prompt()
         start = len(self.console_log)
         self.assertIn(b"WARM", self.command("WARMEXIT"))
         log = self.console_log[start:]
         text = bytes(value for value, _ in log)
         first = text.index(b"WARM", text.index(b"WARMEXIT") + len(b"WARMEXIT"))
-        # Only the BIOS CONOUT TX-room check reads port 01h; BDOS output
-        # leaves typed input queued in the terminal for a later read.
-        reads = [log[i][1] - log[i - 1][1] for i in range(first + 1, first + 4)]
-        self.assertEqual(reads, [1, 1, 1])
+        # Only the BIOS CONOUT grant check reads port 01h, at most once in
+        # these four characters; BDOS output leaves typed input queued.
+        self.assertLessEqual(log[first + 3][1] - log[first][1], 1)
+
+    def test_conout_takes_one_grant_per_64_characters(self) -> None:
+        self.until_prompt()
+        conout = build_images.BIOS_BASE + 12
+        text = bytes(0x20 + index % 95 for index in range(1000))
+        source = 0x1000
+        # ld hl,source / ld de,1000 / next: ld c,(hl) / call conout / inc hl
+        # / dec de / ld a,d / or e / jr nz,next / halt
+        program = (bytes((0x21, source & 255, source >> 8, 0x11, 0xE8, 0x03,
+                          0x4E, 0xCD, conout & 255, conout >> 8, 0x23, 0x1B,
+                          0x7A, 0xB3, 0x20, 0xF6, 0x76)))
+        machine = self.machine
+        machine.memory[0x0100:0x0100 + len(program)] = program
+        machine.memory[source:source + len(text)] = text
+        queued = 0
+        refused = 0
+        polls: list[int] = []
+
+        def read_port(address: int) -> int:
+            nonlocal queued, refused
+            if address & 0x17 != 1:
+                return self.read_port(address)
+            polls.append(len(self.output) - start)
+            room = 256 - queued >= 128  # the Pico's TX_ROOM rule, small queue
+            if not room:
+                refused += 1
+                queued -= 1  # the browser drains one byte per refused poll
+            return 0x80 | (0x02 if room else 0)
+
+        def write_port(address: int, value: int) -> None:
+            nonlocal queued
+            if address & 0x17 == 0:
+                queued += 1
+                self.assertLessEqual(queued, 256, "console output overflowed")
+            self.write_port(address, value)
+
+        machine.set_input_callback(read_port)
+        machine.set_output_callback(write_port)
+        start = len(self.output)
+        machine.halted = False
+        machine.pc, machine.sp = 0x0100, 0x0F00
+        machine.ticks_to_stop = 1_000_000
+        machine.run()
+        self.assertTrue(machine.halted)
+        self.assertEqual(bytes(self.output[start:]), text)  # HL/DE preserved
+        self.assertGreater(refused, 0)
+        grants = sorted(set(polls))
+        self.assertLessEqual(grants[0], 63)
+        self.assertEqual({b - a for a, b in zip(grants, grants[1:])}, {64})
+
+    def test_conout_cost_per_character(self) -> None:
+        self.until_prompt()
+        conout = build_images.BIOS_BASE + 12
+        machine = self.machine
+        machine.memory[0x0100:0x0104] = bytes((0xCD, conout & 255, conout >> 8, 0x76))
+        total = 0
+        for _ in range(64):
+            machine.halted = False
+            machine.pc, machine.sp, machine.c = 0x0100, 0x0F00, 0x58
+            machine.ticks_to_stop = 10_000
+            machine.run()
+            self.assertTrue(machine.halted)
+            total += 10_000 - machine.ticks_to_stop
+        # CALL, the BIOS JP, CONOUT and HALT; waits for the Pico are not modelled.
+        self.assertLessEqual(total / 64, 90)
 
     def test_input_typed_during_output_is_kept(self) -> None:
         self.until_prompt()

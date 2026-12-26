@@ -34,7 +34,10 @@ All address bits remain connected for memory access.
 
 `IN 00h` returns the next input byte (zero if empty); `OUT 00h` sends output.
 `IN 01h` reports bit 0 = receive ready, bit 1 = transmit room or disconnected,
-bit 7 = transport connected. See [terminal routing](operation.md#62-terminal-io-over-pico-websocket).
+bit 7 = transport connected. Transmit room means at least 128 bytes are free:
+one reply lets BIOS CONOUT send 64 characters without reading the port again,
+and the BIOS copy in each bank can hold one such grant. A program that writes
+port `00h` directly must read bit 1 before every byte. See [terminal routing](operation.md#62-terminal-io-over-pico-websocket).
 
 See the [disk record protocol](../implementation/phase-9-flash-storage.md#flash-disk-image-loader-final-phase-9-integration).
 BIOS reports cold entry (`B0h`) and CCP handoff (`C0h`) via `05h`.

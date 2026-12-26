@@ -450,9 +450,10 @@ the prompt. Only then test copies/writes on disposable contents. The file
 named `drive_d_blank.img` currently contains the documented `DOCTOR.COM`
 sentinel; its filename does not indicate it is empty.
 
-The shared terminal queues hold 128 input and 512 output bytes. While a terminal
-is connected, output remains buffered for Z80 throughput: the BIOS waits only
-when the output queue is full, and USB output is pumped only when the CDC
+The shared terminal queues hold 128 input and 4096 output bytes. While a terminal
+is connected, output remains buffered for Z80 throughput: the BIOS checks for
+space once per 64 characters and waits only when fewer than 128 bytes are free,
+and USB output is pumped only when the CDC
 transport has space. With no terminal connected, writes are discarded
 immediately and transmit-ready stays asserted, so console output cannot stall
 the application. Disconnecting clears pending output; reconnecting does not
