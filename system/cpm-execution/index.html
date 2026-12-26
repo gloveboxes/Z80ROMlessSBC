@@ -1,0 +1,3282 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Electrical design, firmware architecture, and staged bring-up plan for a Pico 2 W-supervised ROMless Z80 computer.">
+      
+      
+        <meta name="author" content="David Lee">
+      
+      
+      
+        <link rel="prev" href="../../hardware/address-interface/">
+      
+      
+        <link rel="next" href="../io-ports/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../images/logo-icon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>CP/M execution and banked memory - Z80 ROMless SBC Engineering Specification</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="deep-orange">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cpm-execution-and-banked-memory" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Z80 ROMless SBC Engineering Specification" class="md-header__button md-logo" aria-label="Z80 ROMless SBC Engineering Specification" data-md-component="logo">
+      
+  <img src="../../images/logo-icon.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Z80 ROMless SBC Engineering Specification
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              CP/M execution and banked memory
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="deep-orange" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 2c-1.82 0-3.53.5-5 1.35C8 5.08 10 8.3 10 12s-2 6.92-5 8.65C6.47 21.5 8.18 22 10 22a10 10 0 0 0 10-10A10 10 0 0 0 10 2"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="amber" data-md-color-accent="cyan" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gloveboxes/Z80ROMlessSBC" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    Z80ROMlessSBC
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Z80 ROMless SBC Engineering Specification" class="md-nav__button md-logo" aria-label="Z80 ROMless SBC Engineering Specification" data-md-component="logo">
+      
+  <img src="../../images/logo-icon.svg" alt="logo">
+
+    </a>
+    Z80 ROMless SBC Engineering Specification
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gloveboxes/Z80ROMlessSBC" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    Z80ROMlessSBC
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/wifi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set up over Wi-Fi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/usb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connect over USB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/apps-by-drive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Apps by drive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/build-and-share-an-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../toolchain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Toolchain
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agent-skills-and-tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent skills and VS Code tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../related-projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Related projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCB design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    PCB design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/smt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fabrication and ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/smt-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory and assembly
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/smt-design-considerations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design considerations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/layout-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCB layout process
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    System architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operational boundaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/address-interface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SRAM loading and bank switching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CP/M execution and banked memory
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CP/M execution and banked memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#two-banks-one-address-window" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two banks, one address window
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-a-cpm-call-to-physical-io" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From a CP/M call to physical I/O
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boot-warm-boot-and-flash-commits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot, warm boot and flash commits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cpm-memory-map-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CP/M memory map reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pio-io-engine-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PIO I/O engine reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PIO I/O engine reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-cycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        IN cycle
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#custom-bios-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom BIOS reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Custom BIOS reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#disk-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disk format
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#banked-memory-bios-extension-abi-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Banked-memory BIOS extension (ABI 1.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#maintained-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Maintained source
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../io-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    I/O ports and services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firmware-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firmware build and provisioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firmware-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and testing Pico C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8">
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Breadboard implementation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Breadboard implementation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plan and prerequisites
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2">
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hardware reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/pin-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pin mapping and SRAM wiring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/construction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Construction and breadboards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/output-buffer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Output buffer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/bus-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bus translation and isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-0-power/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 0 - Power distribution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-1-supervisor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 - Pico supervisor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-2-buffer-clock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 2 - Fixed logic and clock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-3-address-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 - Control and port monitor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-4-address-bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 4 - Address bus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-5-data-bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 - Data bus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9">
+        
+          
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 6 - Z80-assisted SRAM loading
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Phase 6 - Z80-assisted SRAM loading
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-6-sram/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SRAM loading and tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-6-bus-grants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CPU reset, fetch and bus grants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/20mhz-soak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20 MHz arithmetic and SRAM soak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/20mhz-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    No-I/O 20 MHz scope test
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-8-virtual-io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 8 - Bidirectional I/O and USB terminal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-9-flash-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 9 - USB CP/M and flash storage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-10-websocket/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 10 - WebSocket terminal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/frequency-qualification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frequency qualification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9">
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CP/M and dcc
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    CP/M and dcc
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/image-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Image provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/bank1-library-spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bank-1 C library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/boundaries/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility boundaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/end-to-end/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    End-to-end test
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/interactive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive test
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10">
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terms and abbreviations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_2">
+        
+          
+          <label class="md-nav__link" for="__nav_10_2" id="__nav_10_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test instruments
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Test instruments
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/multimeter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multimeter (essential)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/oscilloscope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RIGOL DHO814 oscilloscope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/logic-analyzer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DSLogic Plus logic analyzer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/datasheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasheets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/source-index/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Source index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building-docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building these docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../manual-toolchain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix: Manual toolchain setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#two-banks-one-address-window" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two banks, one address window
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-a-cpm-call-to-physical-io" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From a CP/M call to physical I/O
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boot-warm-boot-and-flash-commits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot, warm boot and flash commits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cpm-memory-map-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CP/M memory map reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pio-io-engine-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PIO I/O engine reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PIO I/O engine reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-cycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        IN cycle
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#custom-bios-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom BIOS reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Custom BIOS reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#disk-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disk format
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#banked-memory-bios-extension-abi-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Banked-memory BIOS extension (ABI 1.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#maintained-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Maintained source
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="cpm-execution-and-banked-memory">CP/M execution and banked memory<a class="headerlink" href="#cpm-execution-and-banked-memory" title="Permanent link">¶</a></h1>
+<p>The Z80 runs CP/M 2.2 directly from 128 KiB SRAM. The Pico handles boot,
+bank selection, console and disk I/O.</p>
+<h2 id="two-banks-one-address-window">Two banks, one address window<a class="headerlink" href="#two-banks-one-address-window" title="Permanent link">¶</a></h2>
+<p><a href="../../images/cpm-banked-memory.svg"><img alt="Bank-0 and bank-1 memory regions and the mirrored gateway" src="../../images/cpm-banked-memory.svg"></a></p>
+<p>A16 selects which 64 KiB bank occupies <code>0000h–FFFFh</code>.</p>
+<ul>
+<li><strong>Bank 0:</strong> CP/M programs load at <code>0100h</code> with 58,624 bytes of TPA.</li>
+<li><strong>Bank 1:</strong> a fixed-address library can use 50,944 bytes at <code>0100h–C7FFh</code>.
+  A separate 5,632-byte allocation pool occupies <code>C800h–DDFFh</code>.</li>
+</ul>
+<p>Both application budgets include code, initialized data, BSS (zero-initialized
+data), heap and stack. Bank-1 libraries choose a 256–2,048 byte stack.</p>
+<p>The gateway at <code>FF00h</code> and trampoline at <code>FB40h</code> are mirrored in both banks,
+allowing instruction fetches to continue across changes to A16.</p>
+<p>DCC supports <a href="https://davidly.github.io/dcc/02-build-and-link/#fixed-address-bank-1-libraries">fixed-address bank-1 libraries</a>.
+A bank-0 <code>.COM</code> calls a bank-1 <code>.LIB</code> through generated wrappers and BANKSDK.
+Arguments are copied into bounded frames and calls are synchronous.
+See <a href="https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/LIBDEMO">LIBDEMO</a>
+and the <a href="../../cpm-dcc/bank1-library-spec/">library specification</a>.</p>
+<h2 id="from-a-cpm-call-to-physical-io">From a CP/M call to physical I/O<a class="headerlink" href="#from-a-cpm-call-to-physical-io" title="Permanent link">¶</a></h2>
+<p><a href="../../images/cpm-pio-execution.svg"><img alt="CP/M software path, PIO and core ownership" src="../../images/cpm-pio-execution.svg"></a></p>
+<ol>
+<li>A program calls BDOS through <code>0005h</code>.</li>
+<li>The bank-0 shim at <code>EE06h</code> handles console calls locally and forwards
+   file operations to the authoritative BDOS in bank 1.</li>
+<li>BDOS calls BIOS at <code>FC00h</code>. For bank-0 file reads and writes, the BIOS
+   switches banks around the transfer so records reach the caller's buffer.</li>
+<li>BIOS uses IN/OUT instructions. PIO completes the cycles, core 0 handles
+   device requests and core 1 performs storage and network work.</li>
+</ol>
+<p>Bank-1 libraries use their local BDOS vector. Disk transfers use 128-byte
+records via ports <code>10h–14h</code>; console I/O uses <code>00h–01h</code>.</p>
+<h2 id="boot-warm-boot-and-flash-commits">Boot, warm boot and flash commits<a class="headerlink" href="#boot-warm-boot-and-flash-commits" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cold boot</td>
+<td>Recover journal, validate boot package and load/verify 64 KiB in bank 0 plus 8,960 bytes of bank-1 system memory. Start PIO after verification.</td>
+</tr>
+<tr>
+<td>CP/M entry</td>
+<td>BIOS installs page-zero vectors and enters CCP at <code>E600h</code>.</td>
+</tr>
+<tr>
+<td>Application launch</td>
+<td>CCP calls the <code>FB68h</code> trampoline to reclaim the shared pool, invalidate any loaded library and initialize the new application's contexts and tokens.</td>
+</tr>
+<tr>
+<td>Warm boot</td>
+<td>Select bank 0, flush writes and reload 44 system records from Drive A.</td>
+</tr>
+</tbody>
+</table>
+<p>Deploy firmware, boot package and Drive A system records as a matching set.
+See <a href="../operation/#63-onboard-flash-cpm-disk-storage">flash operations</a>.</p>
+<h2 id="cpm-memory-map-reference">CP/M memory map reference<a class="headerlink" href="#cpm-memory-map-reference" title="Permanent link">¶</a></h2>
+<details class="info">
+<summary>Exact address ranges</summary>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Bank 0</th>
+<th>Bank 1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0000h–00FFh</code></td>
+<td>Page zero (vectors, FCBs, DMA, command tail)</td>
+<td>Page zero</td>
+</tr>
+<tr>
+<td><code>0100h–C7FFh</code></td>
+<td>TPA</td>
+<td>Library image, BSS, heap, stack</td>
+</tr>
+<tr>
+<td><code>C800h–DDFFh</code></td>
+<td>TPA</td>
+<td>Shared allocation pool</td>
+</tr>
+<tr>
+<td><code>DE00h–E5FFh</code></td>
+<td>TPA</td>
+<td>Resident loader and service workspace</td>
+</tr>
+<tr>
+<td><code>E600h–EDFFh</code></td>
+<td>CCP</td>
+<td>Extent allocator</td>
+</tr>
+<tr>
+<td><code>EE00h–FB3Fh</code></td>
+<td>BDOS shim (private stack at F600h–F7FFh)</td>
+<td>BDOS</td>
+</tr>
+<tr>
+<td><code>FB40h–FB7Fh</code></td>
+<td>Mirrored trampoline</td>
+<td>Mirrored trampoline</td>
+</tr>
+<tr>
+<td><code>FB80h–FBFFh</code></td>
+<td>BIOS directory buffer</td>
+<td>BIOS directory buffer</td>
+</tr>
+<tr>
+<td><code>FC00h–FEFFh</code></td>
+<td>BIOS core (through FEFDh)</td>
+<td>BIOS core</td>
+</tr>
+<tr>
+<td><code>FF00h–FFFFh</code></td>
+<td>Mirrored gateway</td>
+<td>Mirrored gateway</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>See the <a href="../../cpm-dcc/bank1-library-spec/#library-memory-layout">library memory layout</a>
+for exact bank-1 allocations.</p>
+<h2 id="pio-io-engine-reference">PIO I/O engine reference<a class="headerlink" href="#pio-io-engine-reference" title="Permanent link">¶</a></h2>
+<p>Runtime memory cycles go directly to SRAM. The PIO engine handles I/O
+as described in <a href="../../hardware/address-interface/#pio-acceleration">SRAM loading and bank switching</a>.
+PIO0 flag 1 holds CLK for I/O, and flag 2 holds it for core 0.</p>
+<details class="info">
+<summary>PIO pin mappings and FIFO format</summary>
+<table>
+<thead>
+<tr>
+<th>Mapping</th>
+<th>Pins</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IN</td>
+<td>GP10 upwards: data, port address and strobes</td>
+</tr>
+<tr>
+<td>OUT</td>
+<td>GP8–GP17: A16, IO_RELEASE, D0–D7</td>
+</tr>
+<tr>
+<td>SET</td>
+<td>GP6–GP7: UP_OE#, DOWN_OE#</td>
+</tr>
+<tr>
+<td>Side-set</td>
+<td>GP9: IO_RELEASE</td>
+</tr>
+<tr>
+<td>JMP PIN</td>
+<td>GP27: RD#</td>
+</tr>
+</tbody>
+</table>
+<p>RX snapshot: data bits 0–7, A0/A1/A2/A4 bits 8–11, RD# bit 17, WR# bit 18.
+TX reply: pin levels for GP8–GP17 in bits 0–9, driving pin directions in
+10–19, idle directions in 20–29. Bank-select OUTs bypass the FIFO.</p>
+</details>
+<h3 id="in-cycle">IN cycle<a class="headerlink" href="#in-cycle" title="Permanent link">¶</a></h3>
+<pre class="z80-mermaid"><code>sequenceDiagram
+    participant Z as Z80
+    participant P1 as PIO1 I/O engine
+    participant P0 as PIO0 clock
+    participant C0 as Core 0
+    Z-&gt;&gt;P1: IORQ# + RD# LOW (WAIT# already LOW)
+    P1-&gt;&gt;P0: IRQ PREV: hold CLK LOW
+    P1-&gt;&gt;C0: Request snapshot (RX FIFO, IRQ)
+    C0-&gt;&gt;P1: Reply byte + pin directions (TX FIFO)
+    P1-&gt;&gt;Z: Drive D0-D7, enable UP_OE#, release WAIT#
+    P1-&gt;&gt;P0: Run exactly two clocks
+    Z-&gt;&gt;Z: TW sees WAIT# HIGH, T3 samples data
+    P1-&gt;&gt;P1: IORQ# HIGH: isolate bus, data pins to inputs
+    P1-&gt;&gt;P0: Release hold: next instruction fetch</code></pre>
+<p>PIO isolates the data bus before resuming the next opcode fetch. Timing is
+defined by <a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/banked_io.pio">banked_io.pio</a>
+and <a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/banked_pio.c">banked_pio.c</a>.</p>
+<p><strong>Ctrl-] s</strong> reports PIO state, device handler cost and disk read-ahead hits.
+A measured 20 MHz workload achieved 225,000–266,000 INs/s. Qualify electrical
+timing separately using the <a href="../../implementation/frequency-qualification/">frequency plan</a>.</p>
+<h2 id="custom-bios-reference">Custom BIOS reference<a class="headerlink" href="#custom-bios-reference" title="Permanent link">¶</a></h2>
+<p>The board implements the CP/M 2.2 17-entry BIOS jump table.</p>
+<details class="info">
+<summary>BIOS jump-table operations</summary>
+<table>
+<thead>
+<tr>
+<th>Operations</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BOOT / WBOOT</td>
+<td>Initialize or reload CP/M</td>
+</tr>
+<tr>
+<td>CONST / CONIN / CONOUT</td>
+<td>Poll console, read 7-bit input, write output byte (checks for room once per 64 characters)</td>
+</tr>
+<tr>
+<td>HOME / SELDSK / SETTRK / SETSEC / SETDMA</td>
+<td>Select drive, track, record and software buffer</td>
+</tr>
+<tr>
+<td>READ / WRITE / SECTRAN</td>
+<td>128-byte record transfer, linear sector order</td>
+</tr>
+<tr>
+<td>READER / LIST / PUNCH / LISTST</td>
+<td>EOF, discard output, list not ready</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>Source: <a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/cpm/z80_bios.asm">z80_bios.asm</a>.</p>
+<h3 id="disk-format">Disk format<a class="headerlink" href="#disk-format" title="Permanent link">¶</a></h3>
+<p>Each native disk has 128 tracks × 32 records × 128 bytes (512 KiB).
+Two tracks hold system records. The remaining 252 blocks of 2 KiB include
+one directory block (64 entries), yielding 502 KiB file capacity.
+Sectors are sequential with no skew.</p>
+<p>The <a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/disks/geometry.py">geometry</a>
+is shared by the Pico, emulator and cpmtools.</p>
+<h3 id="banked-memory-bios-extension-abi-10">Banked-memory BIOS extension (ABI 1.0)<a class="headerlink" href="#banked-memory-bios-extension-abi-10" title="Permanent link">¶</a></h3>
+<p>Check <code>BMX1</code> at <code>FF09h</code>, major 1 at <code>FF0Dh</code>, minor 0 at <code>FF0Eh</code>, and INFO success before using the mirrored extension:</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Entry</th>
+<th>Contract</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FF00h</code></td>
+<td>READ</td>
+<td>HL=bank-0 buffer, DE=bank-1 address, BC=length</td>
+</tr>
+<tr>
+<td><code>FF03h</code></td>
+<td>WRITE</td>
+<td>HL=bank-0 buffer, DE=bank-1 address, BC=length</td>
+</tr>
+<tr>
+<td><code>FF06h</code></td>
+<td>INFO</td>
+<td>HL=<code>0100h</code>, DE=<code>C800h</code>, BC=<code>1600h</code> on success</td>
+</tr>
+<tr>
+<td><code>FF10h</code></td>
+<td>Service</td>
+<td>E selects the operation below</td>
+</tr>
+</tbody>
+</table>
+<p>Applications should use BANKSDK's checked handles and transfer wrappers.</p>
+<table>
+<thead>
+<tr>
+<th>Transfer</th>
+<th>Requirements</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Raw READ/WRITE</td>
+<td>Length multiple of 16, both ranges end at or below <code>FF00h</code> (exclusive), no wrap</td>
+</tr>
+<tr>
+<td>Byte helpers <code>F800h</code> / <code>F803h</code></td>
+<td>Arbitrary length, same register convention and range limits; bank-0 buffer at or above <code>0100h</code> for positive lengths</td>
+</tr>
+<tr>
+<td>Checked <code>F806h</code> / <code>F809h</code></td>
+<td>Also pass A=handle page; validate live extent and bounds before copying</td>
+</tr>
+</tbody>
+</table>
+<p>A=0/carry clear indicates success; A=2 is an invalid range and A=3 an
+invalid handle (carry set). Zero length succeeds without dereferencing.
+The helpers preserve neighbouring bytes, IX/IY, SP and interrupt state.</p>
+<h4 id="allocation-and-direct-entry-calls">Allocation and direct entry calls<a class="headerlink" href="#allocation-and-direct-entry-calls" title="Permanent link">¶</a></h4>
+<details class="info">
+<summary>BIOS service operations</summary>
+<table>
+<thead>
+<tr>
+<th>E</th>
+<th>Operation</th>
+<th>Arguments and result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>ALLOC</td>
+<td>HL=requested bytes; returns a 256-byte-aligned handle or zero</td>
+</tr>
+<tr>
+<td>1</td>
+<td>FREE</td>
+<td>HL=handle; returns 1 on success</td>
+</tr>
+<tr>
+<td>2</td>
+<td>SIZE</td>
+<td>HL=handle; returns rounded size or zero</td>
+</tr>
+<tr>
+<td>3</td>
+<td>AVAILABLE</td>
+<td>Returns free bytes, initially 5,632</td>
+</tr>
+<tr>
+<td>4</td>
+<td>RESET</td>
+<td>Invalidates general-pool handles and restores the free extent</td>
+</tr>
+<tr>
+<td>5</td>
+<td>CALL</td>
+<td>HL=live code handle, BC=distinct live stack handle, IX=entry offset, IY=context; returns code's HL</td>
+</tr>
+<tr>
+<td>6</td>
+<td>BDOS proxy</td>
+<td>Resident bank-0 BDOS shim service: C=function, HL=argument, IY=DMA, B nonzero for a bank-0 record DMA; returns the BDOS HL</td>
+</tr>
+<tr>
+<td>7</td>
+<td>CAPABILITIES</td>
+<td>Returns bank-1 address of a 48-byte versioned descriptor, or zero</td>
+</tr>
+<tr>
+<td>8</td>
+<td>LIB CONTROL</td>
+<td>HL=discovered request address; returns status independently of results</td>
+</tr>
+<tr>
+<td>9</td>
+<td>LAST STATUS</td>
+<td>Returns last resident-service status without clearing it</td>
+</tr>
+<tr>
+<td>10</td>
+<td>APPLICATION START</td>
+<td>CCP-only lifecycle service: invalidates the previous module, reclaims the pool and begins a fresh application token namespace; returns 1</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>Each CCP launch resets application state. SDK initialization only checks
+capabilities. RESET (E=4) reclaims the pool while preserving the loaded
+library and its heap. Direct program chaining must manage cleanup.</p>
+<h4 id="capability-and-library-control-records">Capability and library control records<a class="headerlink" href="#capability-and-library-control-records" title="Permanent link">¶</a></h4>
+<details class="info">
+<summary>Descriptor, request record and result codes</summary>
+<p>After INFO, <code>bank_bios_query()</code> discovers the 48-byte little-endian descriptor:</p>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0-3</td>
+<td>Size (48), descriptor revision (1), ABI (<code>0100h</code>), feature mask (<code>003Fh</code>)</td>
+</tr>
+<tr>
+<td>4-7</td>
+<td>Pool start, capacity, allocation unit, raw burst size</td>
+</tr>
+<tr>
+<td>8-11</td>
+<td>Byte READ/WRITE entries, library request address and size</td>
+</tr>
+<tr>
+<td>12-15</td>
+<td>Export table address, image origin, pinned code and stack handles</td>
+</tr>
+<tr>
+<td>16-19</td>
+<td>Call-token address, maximum body bytes, exports and signature characters</td>
+</tr>
+<tr>
+<td>20-23</td>
+<td>Call revision (1), checked READ/WRITE entries, one reserved zero word</td>
+</tr>
+</tbody>
+</table>
+<p>Feature bits 0–5 indicate byte transfers, library control, detailed status, DMA/search contexts, generation/epoch validation and checked transfers. Operation 8 uses the following 32-byte request:</p>
+<table>
+<thead>
+<tr>
+<th>Byte offset</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0, 2</td>
+<td>Request size (32), revision (1)</td>
+</tr>
+<tr>
+<td>4, 6</td>
+<td>Action (0 LOAD, 1 INVALIDATE, 2 QUERY, 3 CALL), output status</td>
+</tr>
+<tr>
+<td>8, 10</td>
+<td>Expected/current module generation, zero-based export index</td>
+</tr>
+<tr>
+<td>12, 14</td>
+<td>Live FCB staging/frame handle, per-call token</td>
+</tr>
+<tr>
+<td>16, 18, 20</td>
+<td>Ready flag, export count, entry size</td>
+</tr>
+<tr>
+<td>22, 24, 26, 28</td>
+<td>Image bytes, export table address, image origin, stack handle</td>
+</tr>
+<tr>
+<td>30</td>
+<td>Expected/current pool epoch</td>
+</tr>
+</tbody>
+</table>
+<p>LOAD uses a live 48-byte padded FCB. CALL requires a live 512-byte frame,
+a body length of 1–256 bytes, a typed export and matching generation/epoch.
+QUERY returns descriptors; INVALIDATE makes a module uncallable.
+Generation and epoch exhaustion is reported before counters wrap.</p>
+<p>BIOS status codes are:</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>OK</td>
+</tr>
+<tr>
+<td>1</td>
+<td>UNAVAILABLE</td>
+</tr>
+<tr>
+<td>2</td>
+<td>ARGUMENT</td>
+</tr>
+<tr>
+<td>3</td>
+<td>HANDLE</td>
+</tr>
+<tr>
+<td>4</td>
+<td>MEMORY</td>
+</tr>
+<tr>
+<td>5</td>
+<td>PINNED</td>
+</tr>
+<tr>
+<td>6</td>
+<td>DISPATCH</td>
+</tr>
+<tr>
+<td>7</td>
+<td>FORMAT</td>
+</tr>
+<tr>
+<td>8</td>
+<td>IO</td>
+</tr>
+<tr>
+<td>9</td>
+<td>STALE</td>
+</tr>
+<tr>
+<td>10</td>
+<td>EXHAUSTED</td>
+</tr>
+</tbody>
+</table>
+<p>Function results are separate from BIOS status. The C library also exposes
+its own <code>BL_*</code> codes in <a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/examples/BANKSDK/BANKLIB.H">BANKLIB.H</a>.</p>
+</details>
+<h4 id="stack-switch-and-return">Stack switch and return<a class="headerlink" href="#stack-switch-and-return" title="Permanent link">¶</a></h4>
+<p>The gateway saves bank-0 interrupt state and SP. CALL validates distinct
+live code and stack handles and switches to the bank-1 stack. IY supplies the
+16-bit DCC argument. Return restores bank 0, SP, IX/IY and interrupt state,
+with HL holding the function result.</p>
+<p>Calls are synchronous and non-reentrant. Host/library DMA and search
+contexts are separate; drive, user and disk allocation state are shared.
+See the <a href="../../cpm-dcc/bank1-library-spec/#typed-calls-and-object-ownership">bank-1 library specification</a>
+for typed calls and ownership rules.</p>
+<h2 id="maintained-source">Maintained source<a class="headerlink" href="#maintained-source" title="Permanent link">¶</a></h2>
+<ul>
+<li><a href="https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/src/cpm">CP/M image construction and BIOS</a></li>
+<li><a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/banked_transfer.asm">Banked transfer gateway</a>
+  and <a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/banked_extensions.asm">resident services</a></li>
+<li><a href="https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/BANKSDK">BANKSDK</a>
+  and <a href="https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/LIBDEMO">LIBDEMO</a>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer">
+        
+          
+          <a href="../../hardware/address-interface/" class="md-footer__link md-footer__link--prev" aria-label="Previous: SRAM loading and bank switching">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                SRAM loading and bank switching
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../io-ports/" class="md-footer__link md-footer__link--next" aria-label="Next: I/O ports and services">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                I/O ports and services
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright © 2026 David Lee
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.footer", "navigation.tabs.sticky", "content.code.copy", "content.tabs.link"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/mermaid.mjs" type="module"></script>
+      
+        <script src="../../javascripts/checklist.mjs" type="module"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": true, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

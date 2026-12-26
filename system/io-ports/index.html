@@ -1,0 +1,3438 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Electrical design, firmware architecture, and staged bring-up plan for a Pico 2 W-supervised ROMless Z80 computer.">
+      
+      
+        <meta name="author" content="David Lee">
+      
+      
+      
+        <link rel="prev" href="../cpm-execution/">
+      
+      
+        <link rel="next" href="../firmware-build/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../images/logo-icon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>I/O ports and services - Z80 ROMless SBC Engineering Specification</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="deep-orange">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#io-ports-and-services" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Z80 ROMless SBC Engineering Specification" class="md-header__button md-logo" aria-label="Z80 ROMless SBC Engineering Specification" data-md-component="logo">
+      
+  <img src="../../images/logo-icon.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Z80 ROMless SBC Engineering Specification
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              I/O ports and services
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="deep-orange" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 2c-1.82 0-3.53.5-5 1.35C8 5.08 10 8.3 10 12s-2 6.92-5 8.65C6.47 21.5 8.18 22 10 22a10 10 0 0 0 10-10A10 10 0 0 0 10 2"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="amber" data-md-color-accent="cyan" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gloveboxes/Z80ROMlessSBC" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    Z80ROMlessSBC
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Z80 ROMless SBC Engineering Specification" class="md-nav__button md-logo" aria-label="Z80 ROMless SBC Engineering Specification" data-md-component="logo">
+      
+  <img src="../../images/logo-icon.svg" alt="logo">
+
+    </a>
+    Z80 ROMless SBC Engineering Specification
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gloveboxes/Z80ROMlessSBC" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    Z80ROMlessSBC
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/wifi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set up over Wi-Fi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/usb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connect over USB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/apps-by-drive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Apps by drive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/build-and-share-an-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../toolchain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Toolchain
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agent-skills-and-tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent skills and VS Code tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../related-projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Related projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCB design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    PCB design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/smt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fabrication and ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/smt-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory and assembly
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/smt-design-considerations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design considerations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcb/layout-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCB layout process
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    System architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operational boundaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/address-interface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SRAM loading and bank switching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cpm-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CP/M execution and banked memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    I/O ports and services
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    I/O ports and services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#port-allocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Port allocation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Port allocation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-a4-is-monitored-but-a3-is-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why A4 is monitored but A3 is not
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#terminal-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Terminal ports
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shared-service-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared service interface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Shared service interface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#framing-and-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Framing and recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groups-and-operations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Groups and operations
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#independent-timer-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Independent timer port
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#clock-and-utility-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clock and utility services
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#http-and-https-file-transfer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HTTP and HTTPS file transfer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chat-application-ollama" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CHAT application: Ollama
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CHAT application: Ollama">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ollama-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ollama configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#openweathermap-weather" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenWeatherMap weather
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#persistent-environment-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Persistent environment API
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#speaker-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Speaker port
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#maintained-implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Maintained implementation
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firmware-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firmware build and provisioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firmware-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and testing Pico C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8">
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Breadboard implementation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Breadboard implementation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plan and prerequisites
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_2">
+        
+          
+          <label class="md-nav__link" for="__nav_8_2" id="__nav_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hardware reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/pin-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pin mapping and SRAM wiring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/construction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Construction and breadboards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/output-buffer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Output buffer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/bus-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bus translation and isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-0-power/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 0 - Power distribution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-1-supervisor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 - Pico supervisor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-2-buffer-clock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 2 - Fixed logic and clock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-3-address-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 - Control and port monitor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-4-address-bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 4 - Address bus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-5-data-bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 - Data bus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9">
+        
+          
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 6 - Z80-assisted SRAM loading
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Phase 6 - Z80-assisted SRAM loading
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-6-sram/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SRAM loading and tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-6-bus-grants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CPU reset, fetch and bus grants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/20mhz-soak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20 MHz arithmetic and SRAM soak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/20mhz-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    No-I/O 20 MHz scope test
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-8-virtual-io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 8 - Bidirectional I/O and USB terminal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-9-flash-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 9 - USB CP/M and flash storage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/phase-10-websocket/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 10 - WebSocket terminal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../implementation/frequency-qualification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frequency qualification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9">
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CP/M and dcc
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    CP/M and dcc
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/image-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Image provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/bank1-library-spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bank-1 C library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/boundaries/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility boundaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/end-to-end/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    End-to-end test
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cpm-dcc/interactive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive test
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10">
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terms and abbreviations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_2">
+        
+          
+          <label class="md-nav__link" for="__nav_10_2" id="__nav_10_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test instruments
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Test instruments
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/multimeter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multimeter (essential)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/oscilloscope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RIGOL DHO814 oscilloscope
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/logic-analyzer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DSLogic Plus logic analyzer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/datasheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasheets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/source-index/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Source index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building-docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building these docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../manual-toolchain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix: Manual toolchain setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#port-allocation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Port allocation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Port allocation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-a4-is-monitored-but-a3-is-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why A4 is monitored but A3 is not
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#terminal-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Terminal ports
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shared-service-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared service interface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Shared service interface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#framing-and-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Framing and recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#groups-and-operations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Groups and operations
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#independent-timer-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Independent timer port
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#clock-and-utility-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clock and utility services
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#http-and-https-file-transfer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HTTP and HTTPS file transfer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chat-application-ollama" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CHAT application: Ollama
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CHAT application: Ollama">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ollama-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ollama configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#openweathermap-weather" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenWeatherMap weather
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#persistent-environment-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Persistent environment API
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#speaker-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Speaker port
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#maintained-implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Maintained implementation
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="io-ports-and-services">I/O ports and services<a class="headerlink" href="#io-ports-and-services" title="Permanent link">¶</a></h1>
+<p>The Pico implements virtual Z80 peripherals. C applications can use
+<code>DXSVC.H</code> for the service protocol.</p>
+<h2 id="port-allocation">Port allocation<a class="headerlink" href="#port-allocation" title="Permanent link">¶</a></h2>
+<p>Four address bits (A0, A1, A2, A4) select 16 ports.</p>
+<table>
+<thead>
+<tr>
+<th>Hex port</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>00</code></td>
+<td>Terminal bytes (IN/OUT)</td>
+</tr>
+<tr>
+<td><code>01</code></td>
+<td>Terminal status (IN)</td>
+</tr>
+<tr>
+<td><code>02</code></td>
+<td>Service command (OUT), status (IN)</td>
+</tr>
+<tr>
+<td><code>03</code></td>
+<td>Service request (OUT)</td>
+</tr>
+<tr>
+<td><code>04</code></td>
+<td>Service response (IN)</td>
+</tr>
+<tr>
+<td><code>05–06</code></td>
+<td>BIOS and hardware diagnostics</td>
+</tr>
+<tr>
+<td><code>07</code></td>
+<td><a href="../../hardware/address-interface/#banked-128-kib-sram">SRAM bank selection/status</a></td>
+</tr>
+<tr>
+<td><code>10</code></td>
+<td>Disk command/status</td>
+</tr>
+<tr>
+<td><code>11</code></td>
+<td>Disk drive</td>
+</tr>
+<tr>
+<td><code>12–13</code></td>
+<td>Disk record address, low/high bytes</td>
+</tr>
+<tr>
+<td><code>14</code></td>
+<td>Disk record data</td>
+</tr>
+<tr>
+<td><code>15</code></td>
+<td><a href="#speaker-port">Speaker</a></td>
+</tr>
+<tr>
+<td><code>16</code></td>
+<td>Available</td>
+</tr>
+<tr>
+<td><code>17</code></td>
+<td><a href="#independent-timer-port">Timers and stopwatches</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="why-a4-is-monitored-but-a3-is-not">Why A4 is monitored but A3 is not<a class="headerlink" href="#why-a4-is-monitored-but-a3-is-not" title="Permanent link">¶</a></h3>
+<p>I/O addresses are masked with <code>0x17</code>, so for example <code>08h</code> aliases
+<code>00h</code> and <code>30h</code> aliases <code>10h</code>. A4 distinguishes disk ports from console ports.
+All address bits remain connected for memory access.</p>
+<h3 id="terminal-ports">Terminal ports<a class="headerlink" href="#terminal-ports" title="Permanent link">¶</a></h3>
+<p><code>IN 00h</code> returns the next input byte (zero if empty); <code>OUT 00h</code> sends output.
+<code>IN 01h</code> reports bit 0 = receive ready, bit 1 = transmit room or disconnected,
+bit 7 = transport connected. Transmit room means at least 128 bytes are free:
+one reply lets BIOS CONOUT send 64 characters without reading the port again,
+and the BIOS copy in each bank can hold one such grant. A program that writes
+port <code>00h</code> directly must read bit 1 before every byte. See <a href="../operation/#62-terminal-io-over-pico-websocket">terminal routing</a>.</p>
+<p>See the <a href="../../implementation/phase-9-flash-storage/#flash-disk-image-loader-final-phase-9-integration">disk record protocol</a>.
+BIOS reports cold entry (<code>B0h</code>) and CCP handoff (<code>C0h</code>) via <code>05h</code>.</p>
+<h2 id="shared-service-interface">Shared service interface<a class="headerlink" href="#shared-service-interface" title="Permanent link">¶</a></h2>
+<h3 id="framing-and-recovery">Framing and recovery<a class="headerlink" href="#framing-and-recovery" title="Permanent link">¶</a></h3>
+<p>ROMLESS-SVC/1 allows one outstanding transaction at a time.</p>
+<ol>
+<li>OUT <code>02h,01h</code> resets an unknown parser state.</li>
+<li>Write the group to port <code>02h</code>.</li>
+<li>Write the two-byte little-endian length to <code>03h</code>, then 1–2048 payload
+   bytes, including the operation byte.</li>
+<li>Poll <code>02h</code> with a client-side timeout.</li>
+<li>For RESPONSE_READY, read the two-byte length and exactly that many bytes
+   from <code>04h</code>. The last byte returns the channel to READY.</li>
+<li>For COMPLETE, ACK with <code>OUT 02h,00h</code>. For ERROR, read the length and
+   one-byte error code, then ACK. RESET if the parser is poisoned.</li>
+</ol>
+<details class="info">
+<summary>Status values</summary>
+<table>
+<thead>
+<tr>
+<th>IN 02h</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>00h</code></td>
+<td>READY</td>
+</tr>
+<tr>
+<td><code>01h</code></td>
+<td>COMPLETE</td>
+</tr>
+<tr>
+<td><code>02h</code></td>
+<td>RESPONSE_READY</td>
+</tr>
+<tr>
+<td><code>03h</code></td>
+<td>COLLECTING</td>
+</tr>
+<tr>
+<td><code>04h</code></td>
+<td>BUSY</td>
+</tr>
+<tr>
+<td><code>FFh</code></td>
+<td>ERROR</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>Command <code>02h</code> (IDENTIFY) returns <code>ROMLESS-SVC/1</code> without a request.
+Text responses omit trailing NUL. RESET discards pending replies without
+undoing service side effects or resetting timers. Core 1 runs the workers
+asynchronously; core 0 serves the ports.</p>
+<p>The status and error constants are in
+<a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/include/z80sbc/io_ports.h">io_ports.h</a>.</p>
+<h3 id="groups-and-operations">Groups and operations<a class="headerlink" href="#groups-and-operations" title="Permanent link">¶</a></h3>
+<p>All multi-byte integers are little-endian.</p>
+<details class="info">
+<summary>Service group and operation bytes</summary>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Operations and payloads</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timers <code>0x10</code></td>
+<td><code>[0, id, duration_u32]</code> starts/replaces; <code>[1, id]</code> queries</td>
+<td>COMPLETE or one byte, 1 running / 0 expired</td>
+</tr>
+<tr>
+<td>Stopwatches <code>0x11</code></td>
+<td><code>[0, id]</code> resets; <code>[1, id]</code> reads seconds; <code>[2, id]</code> reads milliseconds</td>
+<td>COMPLETE or unsigned 32-bit elapsed count</td>
+</tr>
+<tr>
+<td>Clock <code>0x20</code></td>
+<td><code>[0]</code> uptime seconds; <code>[1]</code> UTC ISO 8601; <code>[2]</code> local ISO 8601; <code>[3]</code> long local date; <code>[4]</code> DATE-style local date/time</td>
+<td>Text</td>
+</tr>
+<tr>
+<td>Utility <code>0x21</code></td>
+<td><code>[0]</code> random; <code>[1, selector]</code> system info; <code>[2, 0xA5]</code> confirmed reboot; <code>[3]</code> version; <code>[4, state]</code> set onboard LED; <code>[5]</code> read LED state</td>
+<td>Two random bytes, text, COMPLETE, or one LED-state byte</td>
+</tr>
+<tr>
+<td>Environment <code>0x30</code></td>
+<td>Operations below</td>
+<td>Text or COMPLETE</td>
+</tr>
+<tr>
+<td>Weather <code>0x40</code></td>
+<td><code>[0, field_id]</code> reads text; <code>[1]</code> reads status</td>
+<td>Cached weather</td>
+</tr>
+<tr>
+<td>Chat <code>0x50</code></td>
+<td>Reset/append/submit/status/chunk operations below</td>
+<td>Streaming Ollama</td>
+</tr>
+<tr>
+<td>Sense HAT <code>0x60</code></td>
+<td>Recognized group without a Pico driver</td>
+<td>UNAVAILABLE</td>
+</tr>
+<tr>
+<td>HTTP(S) <code>0x70</code></td>
+<td><code>[1, name...]</code> open; <code>[3]</code> read; <code>[4]</code> close</td>
+<td>COMPLETE or <code>[state, up to 256 file bytes]</code>; <a href="#http-and-https-file-transfer">details</a></td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>Phase 10 provides network services. Phase 9 reports weather/chat unavailable
+and HTTP transfer errors. Sense HAT and the ESP32 interrupt-timer interface
+are unavailable on this board.</p>
+<h2 id="independent-timer-port">Independent timer port<a class="headerlink" href="#independent-timer-port" title="Permanent link">¶</a></h2>
+<p>Four countdown timers (0–2: 0–65,535 ms, 3: 0–255 whole seconds) and three
+stopwatches (0–2) are shared with groups <code>10h</code> and <code>11h</code>. Port <code>17h</code> works
+independently even while a shared transaction is BUSY.</p>
+<details class="info">
+<summary>Timer port commands</summary>
+<table>
+<thead>
+<tr>
+<th>OUT command</th>
+<th>Subsequent transfers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td>Reset only this parser; running timers remain unchanged</td>
+</tr>
+<tr>
+<td><code>0x10</code>-<code>0x12</code></td>
+<td>Two OUT bytes, low then high: start millisecond timer 0-2</td>
+</tr>
+<tr>
+<td><code>0x13</code></td>
+<td>One OUT byte: start whole-second timer 3</td>
+</tr>
+<tr>
+<td><code>0x20</code>-<code>0x23</code></td>
+<td>IN returns selected timer's running flag</td>
+</tr>
+<tr>
+<td><code>0x30</code></td>
+<td>IN returns running bitmask, bits 0-3</td>
+</tr>
+<tr>
+<td><code>0x40</code>-<code>0x42</code></td>
+<td>Reset stopwatch 0-2</td>
+</tr>
+<tr>
+<td><code>0x50</code>-<code>0x52</code></td>
+<td>Four IN bytes: latched stopwatch seconds, little-endian</td>
+</tr>
+<tr>
+<td><code>0x60</code>-<code>0x62</code></td>
+<td>Four IN bytes: latched stopwatch milliseconds, little-endian</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>Timer 3 starts at the current whole-second boundary. Stopwatch reads latch
+32-bit counts and leave the stopwatch running. Recover parser errors with
+IN <code>17h</code>, then OUT <code>17h,00h</code>.</p>
+<h2 id="clock-and-utility-services">Clock and utility services<a class="headerlink" href="#clock-and-utility-services" title="Permanent link">¶</a></h2>
+<p>Phase 10 synchronizes time through SNTP. Calendar calls return
+CLOCK_UNSYNCED until synchronization; uptime and timers work offline.
+Set POSIX timezone syntax through ENV, for example <code>TZ=AEST-10</code> (UTC+10).</p>
+<p>Utility selectors 0–3 return hostname, Wi-Fi IPv4 address, board ID and
+configured Z80 clock in whole MHz. Reboot requires confirmation byte
+<code>A5h</code> and a successful disk flush. Onboard LED operations use core 1.</p>
+<h2 id="http-and-https-file-transfer">HTTP and HTTPS file transfer<a class="headerlink" href="#http-and-https-file-transfer" title="Permanent link">¶</a></h2>
+<p>Set <code>HTTP_BASE_URL</code> in SETTINGS or ENV and run <code>FT -G FILE.TXT</code> for text or
+<code>FT -GB APP.COM</code> for binary. Full URLs work without a base. HTTPS requires
+synchronized time and a trusted certificate and hostname.</p>
+<p>Group <code>70h</code> accepts:</p>
+<details class="info">
+<summary>HTTP request bytes</summary>
+<table>
+<thead>
+<tr>
+<th>Request payload</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[1, filename/URL bytes]</code></td>
+<td>Open/replace the session; COMPLETE, then ACK</td>
+</tr>
+<tr>
+<td><code>[3]</code></td>
+<td>BUSY until a chunk or EOF; RESPONSE_READY with <code>[state, file bytes...]</code></td>
+</tr>
+<tr>
+<td><code>[4]</code></td>
+<td>Cancel/close; COMPLETE, then ACK</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>Names are 1–767 bytes without NUL. Responses contain state (0 more, 2 EOF)
+plus up to 256 bytes. Drain each response completely before the next
+request. Open/close replaces the session; shared RESET cancels a pending
+read. Downloads stream on core 1 with a 30-second network stall timeout.</p>
+<h2 id="chat-application-ollama">CHAT application: Ollama<a class="headerlink" href="#chat-application-ollama" title="Permanent link">¶</a></h2>
+<p>CHAT uses group <code>50h</code> for streaming replies from a local Ollama server.
+The application owns JSON, history and its system prompt.</p>
+<details class="info">
+<summary>Chat request bytes</summary>
+<table>
+<thead>
+<tr>
+<th>Payload</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[0]</code></td>
+<td>Cancel any previous request and clear request assembly; COMPLETE</td>
+</tr>
+<tr>
+<td><code>[1, json_bytes...]</code></td>
+<td>Append 1-2047 bytes; COMPLETE, or explicit CAPACITY/BUSY/invalid-input error</td>
+</tr>
+<tr>
+<td><code>[2]</code></td>
+<td>Cancel the connection and clear queued response/error text; COMPLETE; assembled request is retained</td>
+</tr>
+<tr>
+<td><code>[3]</code></td>
+<td>Submit the assembled request asynchronously; COMPLETE, or BUSY/empty-request error</td>
+</tr>
+<tr>
+<td><code>[4]</code></td>
+<td>One status byte: <code>0</code> EOF, <code>1</code> WAITING, <code>2</code> DATA_READY, <code>3</code> FAILED</td>
+</tr>
+<tr>
+<td><code>[5, maximum_u16]</code></td>
+<td><code>[status, count_u16, text_bytes...]</code>, with status <strong>after</strong> removing the returned bytes</td>
+</tr>
+<tr>
+<td><code>[6]</code></td>
+<td>Start asynchronous model discovery using <code>CHAT_SERVER_IP</code>; returns BUSY if chat or discovery is active</td>
+</tr>
+<tr>
+<td><code>[7]</code></td>
+<td><code>[state, truncated, text...]</code>; state 0 idle, 1 waiting, 2 ready, 3 failed. Text is comma-separated model names when ready or a diagnostic on failure</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>Requests assemble up to 8,191 bytes; each chunk read requests 1–2,045 bytes.
+Core 1 streams through a 4 KiB response ring, with a 120-second deadline.
+Errors appear as text followed by FAILED. Operation 0 cancels and clears
+the request; operation 2 cancels while retaining the assembled request.</p>
+<h3 id="ollama-configuration">Ollama configuration<a class="headerlink" href="#ollama-configuration" title="Permanent link">¶</a></h3>
+<p>Run <code>C:SETTINGS</code>, choose option 3 for the server IPv4 address and option 4
+to discover/select a model. Alternatively use <strong>Ctrl-] c → 3 Ollama chat</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>ENV key</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CHAT_SERVER_IP</code></td>
+<td><code>192.168.1.26</code></td>
+</tr>
+<tr>
+<td><code>CHAT_MODEL</code></td>
+<td><code>phi4-mini:3.8b</code></td>
+</tr>
+<tr>
+<td><code>CHAT_MAX_TOKENS</code></td>
+<td><code>1024</code></td>
+</tr>
+<tr>
+<td><code>CHAT_TEMPERATURE</code></td>
+<td><code>0.7</code></td>
+</tr>
+</tbody>
+</table>
+<p>Ollama uses HTTP on port 11434; keep it on a trusted LAN. Restart CHAT to
+apply changes to model or generation settings.</p>
+<h2 id="openweathermap-weather">OpenWeatherMap weather<a class="headerlink" href="#openweathermap-weather" title="Permanent link">¶</a></h2>
+<p>Group <code>40h</code> returns cached data. Operation <code>[1]</code> reports 0 NONE, 1 FETCHING,
+2 READY or 3 ERROR; <code>[0, field_id]</code> returns text.</p>
+<details class="info">
+<summary>Weather field identifiers</summary>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Field</th>
+<th>Text</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>City</td>
+</tr>
+<tr>
+<td style="text-align: right;">1 / 2</td>
+<td>Current condition / description</td>
+</tr>
+<tr>
+<td style="text-align: right;">3 / 13</td>
+<td>Current temperature / feels-like temperature</td>
+</tr>
+<tr>
+<td style="text-align: right;">4 / 5</td>
+<td>Humidity percent / wind speed</td>
+</tr>
+<tr>
+<td style="text-align: right;">6 / 7</td>
+<td>Forecast condition / description</td>
+</tr>
+<tr>
+<td style="text-align: right;">8 / 14</td>
+<td>Forecast temperature / feels-like temperature</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td>First forecast block time, as supplied by OWM in UTC</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td>Seconds since the last successful current-data refresh</td>
+</tr>
+<tr>
+<td style="text-align: right;">11</td>
+<td>Temperature units: <code>C</code>, <code>F</code>, or <code>K</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td>Last error or forecast warning; empty after a fully successful refresh</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>Configure <code>OWM_KEY</code>, <code>OWM_LOCATION</code> and <code>OWM_UNITS</code> in SETTINGS or ENV.
+Units are metric (default), imperial or standard. Keys and locations
+allow 40 and 64 bytes respectively. Use ENV literal insertion
+(<code>-I</code>) for locations containing arithmetic characters.</p>
+<p>Core 1 fetches over verified HTTPS after Wi-Fi/SNTP and refreshes every
+20 minutes. A failed fetch retains cached data and reports its age/error.</p>
+<h2 id="persistent-environment-api">Persistent environment API<a class="headerlink" href="#persistent-environment-api" title="Permanent link">¶</a></h2>
+<p>ENV stores up to 128 case-insensitive keys (1–16 bytes) with values of
+0–255 bytes, within a 3,840-byte snapshot. Each successful mutation is
+durable; empty and absent values are distinct.</p>
+<p>Group <code>30h</code> supports:</p>
+<details class="info">
+<summary>ENV operation bytes</summary>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Payload</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 reset / 1 initialize</td>
+<td><code>[operation]</code></td>
+<td>COMPLETE</td>
+</tr>
+<tr>
+<td>2 get</td>
+<td><code>[2, key_length_u8, key_bytes]</code></td>
+<td>Value text</td>
+</tr>
+<tr>
+<td>3 set</td>
+<td><code>[3, key_length_u8, key_bytes, value_length_u16, value_bytes]</code></td>
+<td>COMPLETE, durable before success</td>
+</tr>
+<tr>
+<td>4 delete</td>
+<td><code>[4, key_length_u8, key_bytes]</code></td>
+<td>COMPLETE or NOT_FOUND</td>
+</tr>
+<tr>
+<td>5 list</td>
+<td><code>[5]</code></td>
+<td><code>KEY=VALUE</code> lines with CRLF</td>
+</tr>
+<tr>
+<td>6 count</td>
+<td><code>[6]</code></td>
+<td>Decimal count text</td>
+</tr>
+<tr>
+<td>7 clear</td>
+<td><code>[7]</code></td>
+<td>COMPLETE, durable before success</td>
+</tr>
+<tr>
+<td>8 exists</td>
+<td><code>[8, key_length_u8, key_bytes]</code></td>
+<td>COMPLETE or NOT_FOUND</td>
+</tr>
+<tr>
+<td>9 execute ENV command</td>
+<td><code>[9, command_text]</code>, at most 511 command bytes</td>
+<td>Text</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>The ENV command parser supports assignment, listing, deletion, numeric
+arithmetic and literal insertion. Run <code>ENV -H</code> in CP/M for usage.</p>
+<p>Two CRC-checked 4 KiB snapshots at <code>1FE000h</code> and <code>1FF000h</code> alternate;
+the header is committed last. Flash programming uses the bus-grant and
+multicore lockout protocol. Unchanged values skip writes. ENV is plaintext.</p>
+<div class="admonition warning">
+<p class="admonition-title">Preserving settings</p>
+<p>Firmware-only and exact boot-package updates preserve ENV. Full-flash
+provisioning, mass erase and padded boot-partition writes erase it.</p>
+</div>
+<h2 id="speaker-port">Speaker port<a class="headerlink" href="#speaker-port" title="Permanent link">¶</a></h2>
+<p>Port <code>15h</code> forwards packets to the Stage 11 ATtiny85 sound engine via the
+<a href="../../implementation/phase-10-websocket/#attiny85-speaker">shared I2C bus</a>.
+Games use the <code>snd_*</code> API; the ATtiny85 generates the sound independently.</p>
+<table>
+<thead>
+<tr>
+<th>Transfer</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IN</td>
+<td>Abort partial packet; read next status byte (then <code>FFh</code>)</td>
+</tr>
+<tr>
+<td>OUT packet</td>
+<td>Submit a sound</td>
+</tr>
+<tr>
+<td>OUT <code>00h</code> between packets</td>
+<td>Request 19-byte status snapshot</td>
+</tr>
+</tbody>
+</table>
+<p>Start every request with IN <code>15h</code> to serialize packets. The four-packet
+bridge queue feeds the two-sound playback queue. Refused or overflowing
+commands are counted as drops; I2C or protocol failure disables sound until
+reboot. See <a href="https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/SOUND">SOUND</a>.</p>
+<h2 id="maintained-implementation">Maintained implementation<a class="headerlink" href="#maintained-implementation" title="Permanent link">¶</a></h2>
+<ul>
+<li><a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/io_ports.c">Port framing and timers</a>,
+  <a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/io_service.c">service worker</a></li>
+<li><a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/io_service_platform.c">Clock and utilities</a>,
+  <a href="https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/environment_store.c">ENV store</a></li>
+<li><a href="../../reference/source-index/">Source index</a> for network and storage modules.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer">
+        
+          
+          <a href="../cpm-execution/" class="md-footer__link md-footer__link--prev" aria-label="Previous: CP/M execution and banked memory">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                CP/M execution and banked memory
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../firmware-build/" class="md-footer__link md-footer__link--next" aria-label="Next: Firmware build and provisioning">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Firmware build and provisioning
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright © 2026 David Lee
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.footer", "navigation.tabs.sticky", "content.code.copy", "content.tabs.link"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/mermaid.mjs" type="module"></script>
+      
+        <script src="../../javascripts/checklist.mjs" type="module"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": true, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>
