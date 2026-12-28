@@ -387,6 +387,10 @@ application cursor modes produce the same CP/M arrow keys. Home/End, function
 keys and modified arrows are not mapped. Ordinary text and other nonzero
 control bytes pass through; CRLF becomes one carriage return.
 
+CP/M line input (BDOS function 10), including the `A>` prompt, ignores control
+bytes other than Return, Backspace, Tab, Ctrl+L and Ctrl+Z. Arrow keys still
+queued when a game exits therefore do not affect the next command.
+
 Ctrl+] supervisor commands are intercepted before mapping. Starting a
 supervisor command, stopping the CPU or changing the USB connection resets
 partial ANSI state. Terminal output and Phase 10's WebSocket keyboard

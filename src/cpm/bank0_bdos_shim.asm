@@ -319,6 +319,9 @@ write_io_byte:
         ld (0003h),a
         xor a
         jr console_return
+; Arrow keys arrive as control bytes, and a game can leave some queued when it
+; exits. Drop every control byte except Tab, ^L and ^Z, which ED and PIP use;
+; the CCP rejects a command that contains an invisible one.
 ; HL=next free byte, B=maximum, C=count, DE=address of the count byte.
 read_line:
         ex de,hl
@@ -336,6 +339,15 @@ read_line_next:
         jr z,read_line_backspace
         cp 07fh
         jr z,read_line_backspace
+        cp ' '
+        jr nc,read_line_text
+        cp 09h
+        jr z,read_line_text
+        cp 0ch
+        jr z,read_line_text
+        cp 1ah
+        jr nz,read_line_next
+read_line_text:
         push af
         ld a,c
         cp b

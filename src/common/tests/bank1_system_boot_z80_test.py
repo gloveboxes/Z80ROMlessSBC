@@ -284,6 +284,32 @@ class BankOneSystemBoot(unittest.TestCase):
                 self.assertEqual(bytes(memory[0x3002:0x3002 + len(expected)]), expected)
                 self.assertEqual(bytes(memory[0x3006:0x3010]), b"\xEE" * 10)
 
+    def test_line_input_ignores_keys_that_are_not_text(self) -> None:
+        self.case.until_prompt()
+        memory = self.case.machine.memory
+        # ED and PIP take Tab, Ctrl+L and Ctrl+Z as text; every other control
+        # byte except Return and Backspace is dropped without an echo.
+        kept = b"\x09\x0C\x1A"
+        dropped = bytes(value for value in range(1, 0x20)
+                        if value not in kept + b"\x08\r")
+        for typed, expected in ((dropped + b"ls\r", b"ls"),
+                                (b"l\x04\x13s\x1B\r", b"ls"),
+                                (b"a" + kept + b"b\r", b"a" + kept + b"b")):
+            with self.subTest(typed=typed):
+                memory[0x3000] = 40
+                self.case.input.extend(typed)
+                start = len(self.case.output)
+                self.bdos_call(10, 0x3000)
+                self.assertEqual(memory[0x3001], len(expected))
+                self.assertEqual(bytes(memory[0x3002:0x3002 + len(expected)]), expected)
+                self.assertEqual(bytes(self.case.output[start:]), expected + b"\r")
+
+    def test_arrow_keys_left_by_a_game_do_not_spoil_the_next_command(self) -> None:
+        self.case.until_prompt()
+        output = self.case.command("\x04\x04\x13DIR")
+        self.assertIn(b"DUMP", output)
+        self.assertNotIn(b"DIR?", output)
+
     def bank_one_routine(self, address: int, **registers: int) -> None:
         machine = self.case.machine
         self.banks[1][0xDD00:0xDD04] = bytes((0xCD, address & 255, address >> 8, 0x76))
