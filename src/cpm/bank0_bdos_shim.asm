@@ -8,6 +8,11 @@
 ; CCP's stack starts at ED3Eh, just above executable CCP bytes. Use a private
 ; bank-0 stack for every shim call before any PUSH or nested bank transfer.
 EXTENT_PAGES: equ 0fb48h    ; mirrored helper in bank_trampoline.asm
+CCP_LINE: equ 0e607h        ; count byte of the CCP's input line, then its text
+CCP_LINE_MAXIMUM: equ 127
+; Last CCP command in bank 1: count byte and text. A warm boot reloads bank 0
+; but not this. The firmware clears it at power-on.
+LAST_COMMAND: equ 0eb80h
         org 0ee00h
         db 0,22,0,0,0,0     ; CCP validates this BDOS signature after DIR
 bdos_entry:
@@ -321,7 +326,8 @@ write_io_byte:
         jr console_return
 ; Arrow keys arrive as control bytes, and a game can leave some queued when it
 ; exits. Drop every control byte except Tab, ^L and ^Z, which ED and PIP use;
-; the CCP rejects a command that contains an invisible one.
+; the CCP rejects a command that contains an invisible one. On the CCP's line,
+; Up (05h) and ^R recall the last command.
 ; HL=next free byte, B=maximum, C=count, DE=address of the count byte.
 read_line:
         ex de,hl
@@ -339,6 +345,10 @@ read_line_next:
         jr z,read_line_backspace
         cp 07fh
         jr z,read_line_backspace
+        cp 05h
+        jr z,recall_command
+        cp 12h
+        jr z,recall_command
         cp ' '
         jr nc,read_line_text
         cp 09h
@@ -368,6 +378,78 @@ read_line_backspace:
         ld a,c
         or a
         jr z,read_line_next
+        call erase_character
+        jr read_line_next
+read_line_done:
+        ld a,c
+        ld (de),a
+        ; A one-character line is the answer to the CCP's "All (y/n)?".
+        cp 2
+        jr c,read_line_return
+        call is_command_line
+        jr nz,read_line_return
+        ld h,d
+        ld l,e
+        ld de,LAST_COMMAND
+        ld bc,128
+        call 0ff03h
+read_line_return:
+        ld c,0dh
+        call 0fc0ch
+        xor a
+        jp console_return
+
+; Replace the typed text with the last command, ready to edit or run.
+recall_command:
+        call is_command_line
+        jr nz,read_line_next
+recall_erase:
+        ld a,c
+        or a
+        jr z,recall_load
+        call erase_character
+        jr recall_erase
+recall_load:
+        ld h,d
+        ld l,e
+        push hl
+        ld de,LAST_COMMAND
+        ld bc,128
+        call 0ff00h
+        pop de
+        ld h,d
+        ld l,e
+        ld b,(hl)
+        inc hl
+        ld c,0
+recall_echo:
+        ld a,c
+        cp b
+        jr z,recall_done
+        push bc
+        ld c,(hl)
+        call 0fc0ch
+        pop bc
+        inc hl
+        inc c
+        jr recall_echo
+recall_done:
+        ld b,CCP_LINE_MAXIMUM
+        jp read_line_next
+
+; Z when DE and B describe the CCP's own input line. Preserves BC, DE and HL.
+is_command_line:
+        push hl
+        ld hl,CCP_LINE
+        or a
+        sbc hl,de
+        pop hl
+        ret nz
+        ld a,b
+        cp CCP_LINE_MAXIMUM
+        ret
+
+erase_character:
         dec c
         dec hl
         push bc
@@ -378,14 +460,7 @@ read_line_backspace:
         ld c,08h
         call 0fc0ch
         pop bc
-        jr read_line_next
-read_line_done:
-        ld a,c
-        ld (de),a
-        ld c,0dh
-        call 0fc0ch
-        xor a
-        jr console_return
+        ret
 
 function_number: db 0
 fcb_forwarded: db 0

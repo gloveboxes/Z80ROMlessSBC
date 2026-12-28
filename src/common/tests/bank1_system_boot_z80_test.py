@@ -310,6 +310,51 @@ class BankOneSystemBoot(unittest.TestCase):
         self.assertIn(b"DUMP", output)
         self.assertNotIn(b"DIR?", output)
 
+    def test_last_command_is_recalled_after_a_warm_boot(self) -> None:
+        case = self.case
+        case.until_prompt()
+        self.assertIn(b"AUTORUN", case.command("dir autorun.*"))
+        for key in ("\x05", "\x12"):
+            for typed in ("", "xyz"):
+                with self.subTest(key=key, typed=typed):
+                    case.warm_boot()
+                    output = case.command(typed + key)
+                    self.assertTrue(output.startswith(
+                        typed.encode() + b"\x08 \x08" * len(typed) + b"dir autorun.*\r"),
+                        output)
+                    self.assertIn(b"AUTORUN", output)
+        # The recalled text can be edited, and the edited line is saved.
+        output = case.command("\x05" + "\x08" * 9 + "dump.*")
+        self.assertIn(b"DUMP", output)
+        self.assertIn(b"dir dump.*\r", case.command("\x05"))
+
+    def test_only_commands_are_recalled(self) -> None:
+        case = self.case
+        case.until_prompt()
+        self.assertEqual(case.command("\x05"), b"\r\r\nA>")
+        case.command("dir dump.*")
+        case.command("y")       # as when answering ERA *.*
+        case.command("")
+        memory = case.machine.memory
+        memory[0x3000] = 40
+        case.input.extend(b"program text\x05\x12\r")
+        self.bdos_call(10, 0x3000)
+        self.assertEqual(bytes(memory[0x3001:0x300E]), b"\x0Cprogram text")
+        case.warm_boot()
+        self.assertIn(b"dir dump.*\r", case.command("\x05"))
+
+    def test_longest_command_is_recalled_whole(self) -> None:
+        case = self.case
+        case.until_prompt()
+        line = "dir " + "a" * 123
+        # The CCP's two parse pointers follow its line; its code starts at E68Ch.
+        code = bytes(case.machine.memory[0xE68C:0xE6AC])
+        case.command(line)
+        case.warm_boot()
+        output = case.command("\x05z")
+        self.assertTrue(output.startswith(line.encode() + b"\r"), output)
+        self.assertEqual(bytes(case.machine.memory[0xE68C:0xE6AC]), code)
+
     def bank_one_routine(self, address: int, **registers: int) -> None:
         machine = self.case.machine
         self.banks[1][0xDD00:0xDD04] = bytes((0xCD, address & 255, address >> 8, 0x76))
@@ -458,7 +503,8 @@ class BankOneSystemBoot(unittest.TestCase):
                 self.assertEqual(bank[0xDE9F], 0)
                 self.assertEqual(bank[0xE4D2], 0)
                 self.assertEqual(bank[0xE701:0xE703], b"\xBF\x08")
-                self.assertEqual(bank[0xE800:0xEC00], self.resident[0x200:0x600])
+                # EB80h..EBFFh holds the last command.
+                self.assertEqual(bank[0xE800:0xEB80], self.resident[0x200:0x580])
 
     def test_dcc_library_loaded_and_called_from_bank_zero(self) -> None:
         self.check_dcc_library(0)

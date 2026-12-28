@@ -63,6 +63,7 @@ E400h  | Search record, FCB staging, |  call token at E4D6h, library FCB
 E600h  | Dispatcher, allocator       |  dispatcher at E640h, tables at
        | tables, context hooks       |  E700h, context hooks at E780h
 E800h  | Extent allocator            |  E=0..5
+EB80h  | Last command                |  recalled by Up at the CP/M prompt
 EC00h  | Capabilities and library    |  E=7 query, E=8 LOAD/INVALIDATE/
        | control                     |  QUERY/CALL
 EE00h  +-----------------------------+  ---- CP/M ----
