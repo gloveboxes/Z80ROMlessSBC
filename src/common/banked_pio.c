@@ -44,6 +44,8 @@ static PIO const io_engine = pio1;
 static int clock_sm = -1;
 static uint clock_offset, io_offset;
 static uint32_t engine_system_hz;
+/* PIO1 divider; the accepted run clock sets it before CLK first runs. */
+static uint16_t io_divider = 1;
 _Static_assert(banked_clock_offset_clock_end == banked_clock_30_offset_clock_end,
                "both clock loops must resume at the CPU hold check");
 static volatile bool allocated, io_active, clock_running;
@@ -126,19 +128,44 @@ void __not_in_flash_func(z80_banked_pio_clock_resume)(void) {
   restore_interrupts(interrupts);
 }
 
-static uint32_t run_clock_hz(uint32_t system_hz) {
-  switch (system_hz) {
-    case 120000000u: return 20000000u;
-    case 240000000u: return 30000000u;
-    default: return 0;
-  }
+/* The supported clk_sys/run clock pairs. 10 MHz runs the 20 MHz programs with
+ * both dividers at 2, so every CLK and I/O guard keeps its tick count. */
+typedef struct {
+  uint32_t system_hz, run_hz;
+  uint16_t clock_divider, io_divider;
+} clock_profile_t;
+static const clock_profile_t clock_profiles[] = {
+  {120000000u, 10000000u, 2, 2},
+  {120000000u, 20000000u, 1, 1},
+  {240000000u, 30000000u, 1, 2},
+};
+
+static bool system_clock_supported(uint32_t system_hz) {
+  for (uint i = 0; i < sizeof clock_profiles / sizeof clock_profiles[0]; ++i)
+    if (clock_profiles[i].system_hz == system_hz)
+      return true;
+  return false;
+}
+
+static const clock_profile_t *find_clock_profile(uint32_t system_hz,
+                                                 uint32_t run_hz) {
+  for (uint i = 0; i < sizeof clock_profiles / sizeof clock_profiles[0]; ++i)
+    if (clock_profiles[i].system_hz == system_hz &&
+        clock_profiles[i].run_hz == run_hz)
+      return &clock_profiles[i];
+  return NULL;
 }
 
 bool z80_banked_pio_clock_start(uint32_t hz) {
   uint32_t system_hz = clock_get_hz(clk_sys);
-  if (!allocated || system_hz != engine_system_hz || hz != run_clock_hz(system_hz))
+  const clock_profile_t *profile = find_clock_profile(system_hz, hz);
+  if (!allocated || system_hz != engine_system_hz || !profile)
     return false;
   z80_clock_prepare_stepping();
+  io_divider = profile->io_divider;
+  pio_sm_set_clkdiv_int_frac8(clock_engine, (uint)clock_sm,
+                              profile->clock_divider, 0);
+  pio_sm_set_clkdiv_int_frac8(io_engine, IO_SM, io_divider, 0);
   busy_wait_us_32(1);
   z80_banked_pio_clock_resume();
   return true;
@@ -316,11 +343,11 @@ static bool allocate_engine(void) {
   uint32_t system_hz = clock_get_hz(clk_sys);
   if (allocated)
     return system_hz == engine_system_hz;
-  /* The loop and I/O divider are fixed for this boot, including bus grants. */
+  /* The clock loop is fixed for this boot, including bus grants. */
   bool fast = system_hz == 240000000u;
   const struct pio_program *clock_program =
       fast ? &banked_clock_30_program : &banked_clock_program;
-  if (!run_clock_hz(system_hz) ||
+  if (!system_clock_supported(system_hz) ||
       !block_free(io_engine) ||
       !pio_can_add_program(clock_engine, clock_program) ||
       !pio_can_add_program(io_engine, &banked_io_program) ||
@@ -373,7 +400,7 @@ bool z80_banked_pio_rearm(uint8_t (*read_handler)(uint8_t port, void *context),
   sio_controls(bank);
   busy_wait_us_32(1);
   pio_sm_config config = banked_io_program_get_default_config(io_offset);
-  sm_config_set_clkdiv(&config, engine_system_hz == 240000000u ? 2.0f : 1.0f);
+  sm_config_set_clkdiv(&config, (float)io_divider);
   sm_config_set_in_pins(&config, PIN_DATA_0);
   sm_config_set_out_pins(&config, PIN_MEMORY_BANK, 10);
   sm_config_set_set_pins(&config, PIN_DATA_UP_OE_N, 2);

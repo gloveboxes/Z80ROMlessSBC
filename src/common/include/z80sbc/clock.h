@@ -7,7 +7,7 @@
 enum {
 #if defined(Z80_BANKED_PIO)
   /* The PIO driver checks the exact run clock and clk_sys pair. */
-  Z80_CLOCK_MIN_HZ = 20000000,
+  Z80_CLOCK_MIN_HZ = 10000000,
   Z80_CLOCK_MAX_HZ = 30000000,
 #elif defined(Z80_CLOCK_20MHZ)
   Z80_CLOCK_MIN_HZ = 10,
@@ -18,7 +18,7 @@ enum {
 #endif
 };
 
-// PIO builds accept 20 or 30 MHz; PWM builds select the fastest stable 50%
+// PIO builds accept 10, 20 or 30 MHz; PWM builds select the fastest stable 50%
 // rate not exceeding hz.
 bool z80_clock_set_hz(uint32_t hz);
 uint32_t z80_clock_get_hz(void);

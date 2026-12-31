@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from itertools import product
 from pathlib import Path
 import re
 import unittest
@@ -116,6 +117,7 @@ class StateMachine:
 class Model:
     half_ticks: int
     io_divider: int
+    clock_divider: int
     clock_words: list[int]
     io_words: list[int]
     clock_layout: dict[str, int]
@@ -124,7 +126,7 @@ class Model:
     def __init__(self, latency: int = 0, io_first: bool = False, z80_delay: int = 3):
         self.latency, self.io_first, self.z80_delay = latency, io_first, z80_delay
         self.cycle = 0
-        self.io_phase = 0
+        self.io_phase = self.clock_phase = 0
         self.clock_flags = [False] * 8
         self.flag_events: list[tuple[int, int, bool]] = []
         self.levels = {CLK: False, UP: True, DOWN: True, A16: False, RELEASE: False}
@@ -282,7 +284,9 @@ class Model:
             self.inputs.append(self.pins())
             machines = (self.io, self.clock) if self.io_first else (self.clock, self.io)
             for machine in machines:
-                if machine.clock or self.cycle % self.io_divider == self.io_phase:
+                divider, phase = ((self.clock_divider, self.clock_phase) if machine.clock
+                                  else (self.io_divider, self.io_phase))
+                if self.cycle % divider == phase:
                     machine.step(inputs)
             self.cycle += 1
 
@@ -326,10 +330,12 @@ IN_PORTS = (0x00, 0x01, 0x04, 0x07, 0x10, 0x14, 0x16, 0x17)
 
 class BankedPioCycles(unittest.TestCase):
     def test_cpu_hold_and_io_divider_alignment(self) -> None:
-        for offset in range(Model.io_divider):
-            for phase in range(2 * Model.half_ticks):
+        offsets = product(range(Model.io_divider), range(Model.clock_divider),
+                          range(2 * Model.half_ticks))
+        for io_phase, clock_phase, phase in offsets:
+            with self.subTest(io_phase=io_phase, clock_phase=clock_phase, phase=phase):
                 model = Model(latency=2)
-                model.io_phase = offset
+                model.io_phase, model.clock_phase = io_phase, clock_phase
                 model.step(24 + phase)
                 model.clock_flags[2] = True
                 model.step(20)
@@ -466,11 +472,13 @@ def load(header: str, name: str) -> tuple[list[int], dict[str, int]]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--program", type=Path, required=True)
-    parser.add_argument("--smt", action="store_true", help="240 MHz Pico / 30 MHz Z80")
+    parser.add_argument("--mhz", type=int, choices=(10, 20, 30), default=20,
+                        help="Z80 run clock")
     args = parser.parse_args()
     text = args.program.read_text()
-    Model.half_ticks, Model.io_divider = (4, 2) if args.smt else (3, 1)
-    clock = "banked_clock_30" if args.smt else "banked_clock"
+    Model.half_ticks, Model.io_divider, Model.clock_divider = {
+        10: (6, 2, 2), 20: (3, 1, 1), 30: (4, 2, 1)}[args.mhz]
+    clock = "banked_clock_30" if args.mhz == 30 else "banked_clock"
     Model.clock_words, Model.clock_layout = load(text, clock)
     Model.io_words, Model.io_layout = load(text, "banked_io")
     if len(Model.clock_words) > 32 or len(Model.io_words) > 32:

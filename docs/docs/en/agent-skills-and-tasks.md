@@ -66,6 +66,7 @@ Pico firmware build tasks use CMake `Release` mode (`-O3` for C and C++).
 | **03 - Build and flash Pico - CP/M system and Drive A** | Replace the matching boot package and Drive A; preserves firmware, B-D, journal and ENV. |
 | **16 - Build and flash Pico - Phase 10 20 MHz firmware (Breadboard)** | Build the Breadboard 20 MHz firmware and replace firmware only; preserves CP/M, disks, journal and ENV. |
 | **17 - Build and flash Pico - Phase 10 20 MHz firmware and disks (Breadboard)** | Build the Breadboard 20 MHz target and replace all 4 MiB, including firmware, CP/M, drives A-D and ENV. |
+| **18 - Build and flash Pico - Phase 10 10 MHz firmware** | Build the 10 MHz Z80 firmware and replace firmware only; preserves CP/M, disks, journal and ENV. |
 
 ### Disk deployment
 

@@ -43,6 +43,7 @@ applications; install updated applications into the source disk first.
     git submodule update --init --recursive
     cmake -S . -B build -G Ninja -DPICO_BOARD=pico2_w
     cmake --build build --target z80_stage10_websocket_terminal \
+      z80_stage10_websocket_terminal_10mhz \
       z80_stage10_websocket_terminal_30mhz -j
     ```
 

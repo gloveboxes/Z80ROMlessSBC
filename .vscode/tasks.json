@@ -321,6 +321,26 @@
 				"clear": true
 			},
 			"problemMatcher": []
+		},
+		{
+			"label": "18 - Build and flash Pico - Phase 10 10 MHz firmware - USE ONLY TO TEST FOR FAKE 20 MHz CPU",
+			"detail": "Z80 clocked at 10 MHz with a 120 MHz Pico. Builds the 10 MHz PIO banking firmware; force flashes firmware only, preserving CP/M boot, disks and ENV.",
+			"type": "shell",
+			"command": "if [ \"${input:picoFlashSafety}\" != \"Proceed\" ]; then printf '%s\\n' 'Flash cancelled; Pico was not touched.'; exit 1; fi; . .venv-flash/bin/activate && python -c 'import sys, serial; print(\"Using\", sys.executable)' && python scripts/pico_build.py --build-dir build --target z80_stage10_websocket_terminal_10mhz && python scripts/pico_flash.py firmware build/src/stage10_websocket_terminal/z80_stage10_websocket_terminal_10mhz.uf2 --power-confirmed --force",
+			"dependsOn": "Setup Pico flash environment",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"presentation": {
+				"reveal": "always",
+				"focus": true,
+				"panel": "dedicated",
+				"showReuseMessage": false,
+				"clear": true
+			},
+			"problemMatcher": [
+				"$gcc"
+			]
 		}
 	],
 	"inputs": [

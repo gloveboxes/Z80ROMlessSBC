@@ -144,12 +144,14 @@ static void test_configuration(void) {
   assert((blocks[1].dirs & (control | 0xFFu << PIN_DATA_0)) == control);
   assert(io_inits == 11 + 12); /* GP6, GP7, GP9, D0-D7, then also GP8 */
   assert(clock->divider == 1.0f);
-  assert(io->divider == (requested_hz == 30000000u ? 2.0f : 1.0f));
-  const uint32_t rates[] = {19000000, 20000000, 26000000, 30000000};
+  const uint32_t rates[] = {5000000, 19000000, 26000000,
+                            system_hz == 240000000u ? 20000000 : 30000000,
+                            system_hz == 240000000u ? 10000000 : 15000000};
   for (unsigned i = 0; i < sizeof rates / sizeof rates[0]; ++i)
-    if (rates[i] != requested_hz)
-      assert(!z80_banked_pio_clock_start(rates[i]));
+    assert(!z80_banked_pio_clock_start(rates[i]));
   assert(z80_banked_pio_clock_start(requested_hz) && clock_running);
+  assert(clock->divider == (requested_hz == 10000000u ? 2.0f : 1.0f));
+  assert(io->divider == (requested_hz == 20000000u ? 1.0f : 2.0f));
   assert(!pio_interrupt_get(pio0, CPU_HOLD_IRQ));
   assert(io_bank0_hw->io[PIN_CLK].ctrl == GPIO_FUNC_PIO0);
   z80_banked_pio_clock_stop();
@@ -158,7 +160,8 @@ static void test_configuration(void) {
   assert(!rearm());
   assert(!z80_banked_pio_clock_start(system_hz == 120000000 ? 20000000 : 30000000));
   system_hz = boot_hz;
-  assert(rearm());
+  assert(rearm()); /* a bus grant's rearm keeps the run clock's divider */
+  assert(io->divider == (requested_hz == 20000000u ? 1.0f : 2.0f));
   assert(z80_banked_pio_clock_start(requested_hz) && clock_running);
 }
 
@@ -366,6 +369,8 @@ int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "30") == 0) {
     system_hz = 240000000;
     requested_hz = 30000000;
+  } else if (argc == 2 && strcmp(argv[1], "10") == 0) {
+    requested_hz = 10000000;
   } else {
     assert(argc == 1);
   }

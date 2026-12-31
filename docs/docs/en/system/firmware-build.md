@@ -50,6 +50,7 @@ For USB-only Phase 9, build `z80_stage09_cpm_images` (manual load/start,
     | 8 | `src/stage08_virtual_io/` | `z80_stage08_virtual_io` |
     | 9 | `src/stage09_flash_storage/` | `z80_stage09_flash_storage` |
     | 9 automatic loader | `src/stage09_flash_storage/` | `z80_stage09_cpm_loader` |
+    | 10, 10 MHz | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_10mhz` |
     | 10, 20 MHz breadboard | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal` |
     | 10, 30 MHz SMT | `src/stage10_websocket_terminal/` | `z80_stage10_websocket_terminal_30mhz` |
 
@@ -60,12 +61,14 @@ Each [bring-up phase](../implementation/index.md) specifies its hardware.
 
 | Target | Pico `clk_sys` | Z80 CLK | Nominal HIGH/LOW |
 | --- | ---: | ---: | ---: |
+| `z80_stage10_websocket_terminal_10mhz` | 120 MHz | 10 MHz | 50 ns |
 | `z80_stage10_websocket_terminal` | 120 MHz | 20 MHz | 25 ns |
 | `z80_stage10_websocket_terminal_30mhz` | 240 MHz | 30 MHz | 16.67 ns |
 
 The breadboard runs stably at 20 MHz and the SMT PCB runs stably at an
 overclocked 30 MHz. The SMT target runs PIO1 at 120 MHz and flash/CYW43 SPI
-at 60 MHz. Qualify each new assembly using the
+at 60 MHz. The 10 MHz target runs the clock and PIO1 state machines at 60 MHz,
+doubling every 20 MHz interval; it is not yet measured on hardware. Qualify each new assembly using the
 [frequency plan](../implementation/frequency-qualification.md).
 
 ## Flash provisioning { #72-flash-provisioning }

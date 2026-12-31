@@ -100,6 +100,11 @@ void pio_sm_init(PIO pio, uint sm, uint pc, const pio_sm_config *config) {
   b->pcs[sm] = pc;
   b->rx_count = b->tx_count = 0;
 }
+void pio_sm_set_clkdiv_int_frac8(PIO pio, uint sm, uint32_t divider, uint8_t fraction) {
+  assert(fraction == 0 && divider >= 1);
+  assert(!block(pio0)->enabled[clock_sm]); /* CLK is stopped */
+  block(pio)->configs[sm].divider = (float)divider;
+}
 void pio_sm_set_enabled(PIO pio, uint sm, bool enable) {
   fold_irq_force();
   block(pio)->enabled[sm] = enable;
