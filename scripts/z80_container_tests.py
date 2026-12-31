@@ -24,6 +24,7 @@ TESTS = (
     "memperf_z80_test.py",
     "allocperf_z80_test.py",
     "settings_z80_test.py",
+    "led_api_z80_test.py",
 )
 
 

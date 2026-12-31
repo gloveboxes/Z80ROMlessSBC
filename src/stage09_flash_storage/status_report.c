@@ -16,6 +16,7 @@
 #ifdef Z80_STAGE10_NETWORK
 #include "web_terminal.h"
 #include "network_runtime.h"
+#include "led_display.h"
 #include "oled_display.h"
 #include "speaker_io.h"
 #endif
@@ -25,7 +26,7 @@ const char *status_boot_error_name(z80_boot_error_t error) {
     "none", "journal recovery",
     "manifest (requires 65536 bytes and JP FC00h)",
     "payload CRC", "loader controls", "SRAM write", "SRAM read",
-    "SRAM mismatch", "flash-safe core initialization", "cancelled",
+    "SRAM mismatch", "bank 1 SRAM", "flash-safe core initialization", "cancelled",
   };
   return (unsigned int)error < sizeof(names) / sizeof(names[0])
              ? names[(unsigned int)error] : "invalid";
@@ -92,6 +93,7 @@ static void print_network_status(bool requested) {
       printf("[network] Terminal: http://%s/\n", address);
     z80_oled_print_status();
     z80_speaker_print_status();
+    z80_led_display_print_status();
   }
   z80_web_terminal_stats_t web = z80_web_terminal_get_stats();
   printf("[web] flush_failures=%lu ack_timeouts=%lu pong_timeouts=%lu "
@@ -166,8 +168,7 @@ void status_print(const core0_status_t *state, bool requested) {
   z80_flash_disk_prefetch_counts(&readahead_hits, &readahead_misses);
   printf("[disk] readahead hits=%lu misses=%lu\n",
          (unsigned long)readahead_hits, (unsigned long)readahead_misses);
-  printf("[diag] banked_sram=%02x (00=unavailable, B4/B5=ready bank 0/1)\n",
-         (unsigned int)z80_memory_bank_status());
+  printf("[diag] sram_bank=%u\n", z80_memory_bank_status() & 1u);
   const z80_boot_status_t *boot = z80_flash_boot_status();
   printf("[diag] running=%u verified=%u BIOS=%u CCP_handoff=%u "
          "disk=%02lx fatal=%u rx_drops=%lu tx_drops=%lu "

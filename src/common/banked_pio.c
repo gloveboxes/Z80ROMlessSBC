@@ -390,9 +390,6 @@ bool z80_banked_pio_rearm(uint8_t (*read_handler)(uint8_t port, void *context),
     restore_interrupts(interrupts);
     return false;
   }
-  /* Without a verified bank 1, GP8 stays on SIO at its current level, so a
-   * PIO-completed OUT 07h cannot select an unloaded bank. */
-  bool banked = z80_memory_bank_status() != 0;
   bool resume = clock_running;
   z80_clock_prepare_stepping();
   stop_io();
@@ -421,8 +418,7 @@ bool z80_banked_pio_rearm(uint8_t (*read_handler)(uint8_t port, void *context),
   pio_gpio_init(io_engine, PIN_IO_RELEASE);
   for (uint pin = PIN_DATA_0; pin <= PIN_DATA_7; ++pin)
     pio_gpio_init(io_engine, pin);
-  if (banked)
-    pio_gpio_init(io_engine, PIN_MEMORY_BANK);
+  pio_gpio_init(io_engine, PIN_MEMORY_BANK);
   pio_interrupt_clear(clock_engine, IO_HOLD_IRQ);
   engine.read = read_handler;
   engine.write = write_handler;
@@ -432,7 +428,7 @@ bool z80_banked_pio_rearm(uint8_t (*read_handler)(uint8_t port, void *context),
   pending_since = 0;
   polled_progress = engine.reads + engine.writes;
   io_active = true;
-  z80_memory_bank_set_driver(banked ? select_bank : NULL);
+  z80_memory_bank_set_driver(select_bank);
   pio_set_irq0_source_enabled(
       io_engine, pio_get_rx_fifo_not_empty_interrupt_source(IO_SM), true);
   pio_sm_set_enabled(io_engine, IO_SM, true);

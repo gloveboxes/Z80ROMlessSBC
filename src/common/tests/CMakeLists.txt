@@ -87,6 +87,12 @@ if(UNIX AND NOT APPLE)
 endif()
 add_test(NAME stage10_speaker_bridge COMMAND speaker_bridge_test)
 set_tests_properties(stage10_speaker_bridge PROPERTIES TIMEOUT 5)
+add_executable(led_display_test led_display_test.cpp)
+target_include_directories(led_display_test PRIVATE fakes ../include)
+target_compile_features(led_display_test PRIVATE cxx_std_17)
+target_compile_options(led_display_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+add_test(NAME stage10_led_display COMMAND led_display_test)
+set_tests_properties(stage10_led_display PROPERTIES TIMEOUT 5)
 add_executable(io_ports_test io_ports_test.c ../io_ports.c ../io_service.c ../environment_service.c
   ../http_io.c ../http_stream.c
   ../chat.c ../chat_stream.c

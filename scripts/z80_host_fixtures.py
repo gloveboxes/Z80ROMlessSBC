@@ -42,6 +42,25 @@ def build(workspace: Path, dcc: Path, selection: str | None) -> None:
         fixture.mkdir(parents=True)
         shutil.copy2(folder / "build/SETTINGS.COM", fixture / "SETTINGS.COM")
 
+    if full or selection == "led_api_z80_test.py":
+        test = workspace / "src/common/tests/led_api_z80_test.py"
+        # Evaluate the program without importing the container-only emulator.
+        text = test.read_text().split("\n# (call,", 1)[1].split("\nclass ", 1)[0]
+        scope = {"RESULT_PORT": 6}
+        exec("# (call," + text, scope)
+        folder = workspace / "build/z80-fixtures/led"
+        folder.mkdir(parents=True)
+        common = Path(__file__).resolve().parents[1] / "Apps/COMMON"
+        for name in ("DXSVC.C", "DXSVC.H"):
+            shutil.copy2(common / name, folder / name)
+        (folder / "LEDTEST.C").write_text(scope["SOURCE"])
+        for output, define in (("LEDASM", []), ("LEDREF", ["dcc-define=DXSVC_C_REFERENCE"])):
+            run([str(dcc / "dccmake"), "dcc-input=LEDTEST.C,DXSVC.C",
+                 f"dcc-output={output}", f"dcc-build-dir={output}", *define,
+                 f"dcc-runtime={dcc / 'DCCRTL.MAC'}",
+                 f"dcc-include-directory={dcc},."], folder)
+            shutil.copy2(folder / output / f"{output}.COM", folder)
+
     if full or selection == "banked_heap_z80_test.py":
         example("BANKED", "dcc-define=BANKED_ONE_CYCLE", "dcc-build-dir=build/emulator")
         example("PRIMEBK1")

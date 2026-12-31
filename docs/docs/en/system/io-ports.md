@@ -21,7 +21,7 @@ Four address bits (A0, A1, A2, A4) select 16 ports.
 | `12–13` | Disk record address, low/high bytes |
 | `14` | Disk record data |
 | `15` | [Speaker](#speaker-port) |
-| `16` | Available |
+| `16` | [LED display](#led-display-port) |
 | `17` | [Timers and stopwatches](#independent-timer-port) |
 
 ### Why A4 is monitored but A3 is not
@@ -268,6 +268,24 @@ Start every request with IN `15h` to serialize packets. The four-packet
 bridge queue feeds the two-sound playback queue. Refused or overflowing
 commands are counted as drops; I2C or protocol failure disables sound until
 reboot. See [SOUND](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/SOUND).
+
+## LED display port
+
+Port `16h` drives the optional
+[HT16K33 display](../implementation/phase-10-websocket.md#ht16k33-led-display).
+Applications use the `led_*` API in `DXSVC.H`.
+
+| Transfer | Meaning |
+| --- | --- |
+| IN | Restart framing; returns 1 if a display answered at startup, otherwise 0 |
+| OUT `[1, value_i16]` | Decimal -999 to 9999, right aligned |
+| OUT `[2, value_u16]` | Four hexadecimal digits |
+| OUT `[3, four ASCII bytes]` | Text; bit 7 lights that character's decimal point |
+| OUT `[4, level_u8]` | Brightness 0 to 15 |
+
+Words are little-endian. Writes never wait for the display: the newest value
+replaces one not yet shown. Out-of-range values, and all writes with no display
+attached, are ignored.
 
 ## Maintained implementation
 

@@ -4,7 +4,6 @@
 #include "z80sbc/pins.h"
 #include "z80sbc/banked_transfer.h"
 
-static bool banked_memory_available;
 static z80_memory_bank_driver_t bank_driver;
 
 void z80_memory_bank_set_driver(z80_memory_bank_driver_t driver) {
@@ -18,12 +17,8 @@ void __not_in_flash_func(z80_memory_bank_select)(unsigned bank) {
     gpio_put(PIN_MEMORY_BANK, bank & 1u);
 }
 
-void z80_memory_bank_set_available(bool available) {
-  banked_memory_available = available;
-}
-
 unsigned __not_in_flash_func(z80_memory_bank_status)(void) {
-  return banked_memory_available ? BANKED_ABI_STATUS | gpio_get(PIN_MEMORY_BANK) : 0;
+  return BANKED_ABI_STATUS | gpio_get(PIN_MEMORY_BANK);
 }
 
 void output_with_initial_level(uint pin, bool level) {
@@ -49,7 +44,6 @@ void z80_safe_startup(void) {
   output_with_initial_level(PIN_RESET_N, 0);
   output_with_initial_level(PIN_MEMORY_BANK, 0);
   bank_driver = NULL;
-  banked_memory_available = false;
   output_with_initial_level(PIN_BUSREQ_N, 1);
   output_with_initial_level(PIN_BOOT_READ_DISABLE, 1);
   output_with_initial_level(PIN_IO_RELEASE, 0);

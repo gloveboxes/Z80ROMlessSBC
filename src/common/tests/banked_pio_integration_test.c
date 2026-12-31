@@ -12,7 +12,7 @@
 
 static bool levels[32], outputs[32];
 static uint64_t now;
-static bool bank_available = true, interrupts_disabled, failed_closed;
+static bool interrupts_disabled, failed_closed;
 static unsigned writes, reads;
 static z80_memory_bank_driver_t bank_driver;
 static jmp_buf reboot_exit;
@@ -48,7 +48,7 @@ void watchdog_reboot(uint32_t pc, uint32_t sp, uint32_t delay) {
 void z80_cpu_fail_closed(void) { failed_closed = true; }
 void z80_memory_bank_set_driver(z80_memory_bank_driver_t driver) { bank_driver = driver; }
 void z80_memory_bank_select(unsigned bank) { bank_driver(bank & 1); }
-unsigned z80_memory_bank_status(void) { return bank_available ? 0xB4 | gpio_get(8) : 0; }
+unsigned z80_memory_bank_status(void) { return 0xB4 | gpio_get(8); }
 uint32_t save_and_disable_interrupts(void) {
   uint32_t previous = interrupts_disabled;
   interrupts_disabled = true;

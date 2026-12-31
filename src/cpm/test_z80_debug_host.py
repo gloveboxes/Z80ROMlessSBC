@@ -127,7 +127,7 @@ def build_adapter(dcc_root: Path, output: Path) -> None:
 
 BANK_CHECK_SOURCE = """\
         org 0100h
-        call 0ff06h             ; INFO: bank 1 present
+        call 0ff06h             ; INFO
         jr c,fail
         ld e,0                  ; service ALLOC 16 bytes
         ld hl,16

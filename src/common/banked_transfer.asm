@@ -1,11 +1,11 @@
 ; BIOS bank extension ABI 1.0: identical page at FF00h in both banks.
 ; Public READ=FF00h / WRITE=FF03h: HL=base, DE=bank offset, BC=byte count.
 ; Zero count succeeds. Positive counts must be multiples of 16, base >=0100h,
-; and both ranges must end <=FF00h without wrapping. INFO=FF06h must succeed
-; first; data calls trust that capability and avoid a trapped status read.
+; and both ranges must end <=FF00h without wrapping. INFO=FF06h returns
+; the version and pool geometry.
 ; A=0/carry clear succeeds, A=2/carry set rejects invalid data arguments.
-; INFO: HL=0100h version, DE=C800h first general allocation, BC=1600h capacity;
-; A=0/carry clear ready, A=1/HL=0/carry set unavailable.
+; INFO: HL=0100h version, DE=C800h first general allocation, BC=1600h capacity,
+; A=0/carry clear.
 ; PRIVATE workspace (not part of the public ABI):
 ; FFF0h = advancing source SP in its source bank,
 ; FFF2h = initial bank address,

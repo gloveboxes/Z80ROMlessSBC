@@ -389,15 +389,8 @@ static bool load_boot_image(z80_boot_observer_t observer, void *context) {
   }
   if (!boot_progress(Z80_BOOT_VERIFY, Z80_BOOT_IMAGE_BYTES, observer, context))
     return false;
-  z80_sram_prepare_banked_memory(source);
-  /* The isolation probe borrows bank 0's reset-vector byte. Confirm it was
-   * restored before accepting the already-verified base image. */
-  boot_status.address = 0;
-  boot_status.expected = source[0];
-  if (!z80_sram_read_byte(0, &boot_status.actual))
-    return boot_failed(Z80_BOOT_ERROR_READ);
-  if (boot_status.actual != source[0])
-    return boot_failed(Z80_BOOT_ERROR_MISMATCH);
+  if (!z80_sram_prepare_banked_memory(source))
+    return boot_failed(Z80_BOOT_ERROR_BANK1);
   z80_cpu_fail_closed();
   return true;
 }

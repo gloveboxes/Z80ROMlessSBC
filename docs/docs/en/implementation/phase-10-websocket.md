@@ -13,7 +13,8 @@
   SMT PCB operation. Both use the same BIOS and disk layout. See
   [frequency qualification](frequency-qualification.md) for testing a new assembly.
 - **Hardware:** onboard Wi-Fi, the [3.3 V SSD1315 status OLED](#ssd1315-status-oled)
-  and optional [ATtiny85 speaker](#attiny85-speaker).
+  and optional [ATtiny85 speaker](#attiny85-speaker) and
+  [HT16K33 LED display](#ht16k33-led-display).
 
 ## First connection and Wi-Fi setup
 
@@ -209,11 +210,16 @@ multiplex, sequential COM pins and the internal charge pump. The panel stays
 off until all four initial RAM pages have been acknowledged.
 
 Before SRAM loading and verification, core 0 initializes the OLED and sends a
-centered **BOOTING** heading with **Z80 | CPM | 128K** beneath it, both in the
-same large font, through the shared PIO/DMA transport. It finishes
-the page transfers before loading starts; the panel holds the message without
-bus traffic throughout the load. The IP/uptime display returns when loading
-finishes. An absent or failed OLED does not prevent boot.
+centered **BOOTING** heading with **Z80 | CPM | 128K** beneath it. The bottom
+line shows load and verify progress for each SRAM bank: bank 0 every 4 KiB, for
+example `LOAD B0 12/64K`, then bank 1 every 1 KiB, for example `VERIFY B1  8/9K`. Each step completes one short write of the
+changed columns before loading continues. The IP/uptime display returns when
+loading finishes. An absent or failed OLED does not prevent boot.
+
+If either bank fails to load, the Z80 stays in reset. The heading becomes
+**BOOT FAILED** and the bottom line gives the reason until reboot, for example
+`VERIFY B0 @1A2F` (the failing address), `B1 MEMORY FAULT` or `BAD BOOT IMAGE`.
+USB serial has the full details.
 
 Two persistent 512-byte bitmaps hold desired and confirmed pixels. Uptime and
 signal strength occupy pages 0-1, the network name page 2, and the IP address
@@ -384,6 +390,35 @@ stretching), exercise bridge packets against the real ATtiny85 engine, and
 check deferred replies, queue bounds, snapshot consistency, bus sharing and
 flash-pause routing. These are host results: shared-bus electrical margins,
 audible playback and Z80 wait latency require bench validation.
+
+## HT16K33 LED display
+
+An optional 0.54-inch, four-character, 14-segment HT16K33 backpack shares the
+OLED bus at 7-bit address **0x70** (all address jumpers open). The module uses
+the HT16K33-compatible VK16K33 controller, which supports 3.3 V operation.
+Every Phase 10 target includes the driver.
+
+| Backpack marking | Connection |
+| --- | --- |
+| VCC | 3.3 V, J2 pin 3 |
+| GND | Common GND, J2 pin 4 |
+| SDA | GP22, J2 pin 1 |
+| SCL | GP26, J2 pin 2 |
+
+Follow the printed labels. Use **3.3 V only**: the backpack's pull-ups go to
+its supply, and GP26 is not 5 V tolerant. If the module has a separate I2C
+voltage pin, connect it to 3.3 V as well.
+
+At startup core 0 probes the display up to five times over 20 ms. If it does not
+answer, its port writes and service passes return immediately until reboot.
+It stays blank until an application writes to it.
+
+[led_display.cpp](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/stage10_websocket_terminal/led_display.cpp) collects
+[port `16h`](../system/io-ports.md#led-display-port) packets in the PIO
+interrupt, which only stores the newest value. The core 0 main loop converts it
+and starts one 9-byte DMA transfer when the bus is free, at most every 10 ms.
+Unchanged values are not resent. The runtime code and font run from SRAM.
+**Ctrl-] s** reports presence, transfers and dropped updates.
 
 ## Network time and CLOCK services
 

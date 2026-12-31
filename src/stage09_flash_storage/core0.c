@@ -31,6 +31,7 @@ bi_decl(bi_program_feature(Z80_FLASH_LAYOUT_FEATURE));
 #include "network_runtime.h"
 #include "network_setup.h"
 #include "web_terminal.h"
+#include "led_display.h"
 #include "oled_display.h"
 #include "speaker_io.h"
 #endif
@@ -110,6 +111,8 @@ static uint8_t __not_in_flash_func(virtual_read)(uint8_t port, void *context) {
 #ifdef Z80_STAGE10_NETWORK
   case Z80_SPEAKER_PORT:
     return z80_speaker_in();
+  case Z80_LED_DISPLAY_PORT:
+    return z80_led_display_in();
 #endif
   default:
     return 0xFF;
@@ -176,6 +179,9 @@ static void __not_in_flash_func(virtual_write)(uint8_t port, uint8_t value,
   case Z80_SPEAKER_PORT:
     z80_speaker_out(value);
     break;
+  case Z80_LED_DISPLAY_PORT:
+    z80_led_display_out(value);
+    break;
 #endif
   default:
     break;
@@ -183,16 +189,18 @@ static void __not_in_flash_func(virtual_write)(uint8_t port, uint8_t value,
 }
 
 #ifdef Z80_STAGE10_NETWORK
-// The shared I2C bus (OLED and speaker) is driven only from core 0, so a
-// deferred speaker IN never waits on core 1's network and flash work.
+// The shared I2C bus (OLED, speaker and LED display) is driven only from
+// core 0, so a deferred speaker IN never waits on core 1's network and flash
+// work.
 static bool i2c_updates_allowed(void) {
   return running && !stop_requested && !loading &&
          !__atomic_load_n(&flash_pause_request, __ATOMIC_ACQUIRE);
 }
 
-static void core0_i2c_service(bool oled_updates) {
+static void core0_i2c_service(bool display_updates) {
   z80_speaker_service();
-  z80_oled_service(oled_updates);
+  z80_led_display_service(display_updates);
+  z80_oled_service(display_updates);
 }
 
 static void core0_show_booting(bool active) {
@@ -200,6 +208,40 @@ static void core0_show_booting(bool active) {
   // Leave no shared-bus transfer in flight across synchronous SRAM loading.
   while (!z80_oled_quiescent() || !z80_speaker_quiescent())
     core0_i2c_service(true);
+}
+
+static void show_bank1_progress(bool verifying, unsigned completed) {
+  z80_oled_show_boot_progress(verifying, 1, completed, Z80_SRAM_BANK_INIT_BYTES);
+}
+
+static void show_boot_failure(const z80_boot_status_t *status) {
+  char detail[20];
+  const char *reason = detail;
+  switch (status->error) {
+  case Z80_BOOT_ERROR_WRITE:
+  case Z80_BOOT_ERROR_READ:
+  case Z80_BOOT_ERROR_MISMATCH:
+    snprintf(detail, sizeof(detail), "%s B0 @%04X",
+             status->phase == Z80_BOOT_LOAD ? "LOAD" : "VERIFY", status->address);
+    break;
+  case Z80_BOOT_ERROR_BANK1:
+    reason = "B1 MEMORY FAULT";
+    break;
+  case Z80_BOOT_ERROR_MANIFEST:
+  case Z80_BOOT_ERROR_PAYLOAD_CRC:
+    reason = "BAD BOOT IMAGE";
+    break;
+  case Z80_BOOT_ERROR_JOURNAL:
+    reason = "DISK JOURNAL";
+    break;
+  case Z80_BOOT_ERROR_LOADER:
+    reason = "LOADER CONTROLS";
+    break;
+  default:
+    reason = "SEE USB LOG";
+    break;
+  }
+  z80_oled_show_boot_failure(reason);
 }
 
 static void core0_bus_wait(void) {
@@ -234,6 +276,12 @@ static bool observe_boot(const z80_boot_status_t *status, void *context) {
     "journal recovery", "manifest/CRC validation", "SRAM load",
     "SRAM verify", "verified; RESET held LOW",
   };
+#ifdef Z80_STAGE10_NETWORK
+  if (status->completed % 4096u == 0 &&
+      (status->phase == Z80_BOOT_LOAD || status->phase == Z80_BOOT_VERIFY))
+    z80_oled_show_boot_progress(status->phase == Z80_BOOT_VERIFY, 0,
+                                status->completed, status->total);
+#endif
   if (status->completed % 4096u == 0 &&
       (!Z80_STAGE09_AUTOBOOT ||
        (__atomic_load_n(&usb_state, __ATOMIC_ACQUIRE) & USB_CONNECTED))) {
@@ -259,13 +307,11 @@ static void load_image(void) {
     printf("\n[boot] Load/verify only; x cancels at a 256-byte boundary.\n");
 #ifdef Z80_STAGE10_NETWORK
   core0_show_booting(true);
+  z80_sram_on_bank_progress(show_bank1_progress);
 #endif
   bool loaded = z80_flash_storage_init_observed(observe_boot, NULL);
   loading = false;
   publish_cpu_state();
-#ifdef Z80_STAGE10_NETWORK
-  core0_show_booting(false);
-#endif
   if (!loaded) {
     const z80_boot_status_t *status = z80_flash_boot_status();
     boot_failure = status_boot_error_name(status->error);
@@ -275,8 +321,14 @@ static void load_image(void) {
            status_boot_error_name(status->error), (unsigned int)status->phase,
            (unsigned long)status->completed, status->address,
            status->expected, status->actual);
+#ifdef Z80_STAGE10_NETWORK
+    show_boot_failure(status);  // Stays until reboot.
+#endif
     return;
   }
+#ifdef Z80_STAGE10_NETWORK
+  core0_show_booting(false);
+#endif
   image_verified = true;
   if (!Z80_STAGE09_AUTOBOOT)
     printf("[boot] PASS: 65536 bytes loaded and independently read back; "
@@ -677,6 +729,7 @@ int core0_main(void) {
   // SRAM loader. The ATtiny85 handles playback independently during loading.
   while (!z80_speaker_quiescent())
     z80_speaker_service();
+  z80_led_display_init();
 #endif
   if (Z80_STAGE09_AUTOBOOT) {
     load_image();

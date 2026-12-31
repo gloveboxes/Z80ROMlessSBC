@@ -29,7 +29,6 @@ static void set_word(unsigned char *p, unsigned int offset, unsigned int value)
     p[offset + 1] = (unsigned char)(value >> 8);
 }
 
-unsigned int bmstat(void) { return BMBIOS_ABI; }
 unsigned int bmerr(void) { return mock_status; }
 
 int bmqury(bank_bios_info_t *info)
@@ -38,8 +37,6 @@ int bmqury(bank_bios_info_t *info)
     info->bytes = 48;
     info->revision = 1;
     info->abi = BMBIOS_ABI;
-    info->features = BANK_BIOS_FEATURES;
-    info->allocator_revision = BMBIOS_CALL_REVISION;
     info->library_request = 0xDF20;
     info->library_request_bytes = 32;
     info->image_origin = TEST_ORIGIN;

@@ -12,7 +12,6 @@ void z80_safe_startup(void);
 void z80_memory_bank_select(unsigned bank);
 typedef void (*z80_memory_bank_driver_t)(unsigned bank);
 void z80_memory_bank_set_driver(z80_memory_bank_driver_t driver);
-void z80_memory_bank_set_available(bool available);
 unsigned z80_memory_bank_status(void);
 void z80_isolate_buses(void);
 void z80_walking_output_test(const uint *pins, size_t count,

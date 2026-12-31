@@ -32,6 +32,7 @@ constexpr unsigned MAX_SSID_CHARS = (WIDTH - STATUS_VALUE_X + 1) / (GLYPH_COLUMN
 constexpr unsigned SIGNAL_X = WIDTH - 11;
 constexpr unsigned UPTIME_TEXT_COLUMNS = SIGNAL_X - 1;
 constexpr char BOOT_CAPTION[] = "Z80 | CPM | 128K";
+constexpr unsigned BOOT_PROGRESS_Y = 24;  // Page 3 alone, so a step is one write.
 // 2x2 dot in the top-right corner, above the uptime field.
 constexpr unsigned HEARTBEAT_COLUMN = WIDTH - 2;
 // A second 2x2 dot, two pixels to its left, blinks with it while a browser
@@ -509,8 +510,8 @@ void __not_in_flash_func(service)(bool updates_allowed) {
     if (valid_pages == ALL_PAGES)
       return;
     if (booting) {
-      centered(3, "BOOTING");
-      centered(20, BOOT_CAPTION);
+      centered(2, "BOOTING");
+      centered(13, BOOT_CAPTION);
     } else {
       centered(2, "JOIN WI-FI");
       centered(12, Z80_PORTAL_SSID);
@@ -652,6 +653,48 @@ extern "C" void z80_oled_set_booting(bool value) {
     return;
   booting = value;
   invalidate_screen();
+}
+
+// Sends the changed columns of the loading screen and waits for them.
+static void send_boot_screen() {
+  using namespace oled_display;
+  for (unsigned p = 0; p < PAGES; ++p) {
+    const uint8_t *drawn = framebuffer + p * WIDTH;
+    const uint8_t *shown = confirmed + p * WIDTH;
+    unsigned first = first_difference(drawn, shown);
+    if (first == WIDTH)
+      continue;
+    diff_first[p] = static_cast<uint8_t>(first);
+    diff_last[p] = static_cast<uint8_t>(last_difference(drawn, shown));
+    dirty_pages |= 1u << p;
+  }
+  next_page();
+  while (!z80_oled_quiescent())
+    publish(true);
+}
+
+extern "C" void z80_oled_show_boot_progress(bool verifying, unsigned bank,
+                                            unsigned completed, unsigned total) {
+  using namespace oled_display;
+  if (!booting || state != State::ready || transfer_active)
+    return;
+  char text[40];
+  snprintf(text, sizeof(text), "%s B%u %2u/%uK", verifying ? "VERIFY" : "LOAD", bank,
+           (completed + 1023) / 1024, (total + 1023) / 1024);
+  clear_field(BOOT_PROGRESS_Y);
+  centered(BOOT_PROGRESS_Y, text);
+  send_boot_screen();
+}
+
+extern "C" void z80_oled_show_boot_failure(const char *reason) {
+  using namespace oled_display;
+  if (!booting || state != State::ready || transfer_active)
+    return;
+  memset(framebuffer, 0, sizeof(framebuffer));
+  centered(2, "BOOT FAILED");
+  centered(13, BOOT_CAPTION);
+  centered(BOOT_PROGRESS_Y, reason);
+  send_boot_screen();
 }
 
 extern "C" void z80_oled_set_portal_active(bool active) {

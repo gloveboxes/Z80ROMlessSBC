@@ -89,28 +89,9 @@ static int check_context(void)
 
 int main(void)
 {
-    unsigned char header[16], data[258], guard[16], revision, major;
+    unsigned char data[258], guard[16];
     unsigned int first, second, available, i;
     CHECK(bank_bios_version() == BMBIOS_ABI, "BIOS version");
-    major = *(unsigned char *)BMBIOS_VERSION;
-    *(unsigned char *)BMBIOS_VERSION = BMBIOS_ABI_MAJOR + 1;
-    CHECK(!bank_memory_initialize(), "reject other BIOS major version");
-    *(unsigned char *)BMBIOS_VERSION = major;
-    CHECK(bank_bios_read(0xE600, header, sizeof(header)), "read allocator descriptor");
-    revision = header[8];
-    header[8] = 4;
-    CHECK(bank_bios_write(0xE600, header, sizeof(header)), "set old allocator revision");
-    CHECK(!bank_memory_initialize(), "reject old allocator revision");
-    header[8] = revision;
-    CHECK(bank_bios_write(0xE600, header, sizeof(header)), "restore allocator descriptor");
-    CHECK(bank_bios_read(0xE360, header, sizeof(header)), "read capabilities");
-    header[2] = 0;
-    CHECK(bank_bios_write(0xE360, header, sizeof(header)), "set unsupported capability revision");
-    CHECK(!bank_memory_initialize() && bank_memory_last_error() == BANK_BIOS_UNAVAILABLE,
-          "capability rejection has an error status");
-    header[2] = 1;
-    CHECK(bank_bios_write(0xE360, header, sizeof(header)), "restore capability revision");
-    CHECK(bank_memory_initialize(), "initialize matching SDK");
     available = bank_memory_available();
     first = bank_memory_allocate(1);
     second = bank_memory_allocate(256);
@@ -167,7 +148,7 @@ int main(void)
           bank_memory_last_error() == BANK_BIOS_HANDLE, "reset invalidates copy bounds");
     CHECK(bank_bios_version() == BMBIOS_ABI, "SDK returns to caller bank");
     CHECK(!check_context() && bank_memory_available() == available, "BDOS contexts and cleanup");
-    puts("PASS: BANKSDK version checks, memory bounds and cleanup.");
+    puts("PASS: BANKSDK memory bounds and cleanup.");
     return 0;
 }
 """
@@ -183,7 +164,7 @@ class BankSdkExecution(unittest.TestCase):
         cls.folder = Path(temporary.name)
         shutil.copytree(root / "build/z80-fixtures/sdk/build", cls.folder / "build")
 
-    def test_initialization_and_memory_boundaries(self):
+    def test_memory_boundaries_and_contexts(self):
         system = bank1_system_boot_z80_test.BankOneSystemBoot(
             "test_directory_file_read_and_warm_boot")
         system.setUp()
@@ -212,7 +193,7 @@ class BankSdkExecution(unittest.TestCase):
         system.case.command("D:")
         output = system.case.command("SDKCHECK")
         self.assertNotIn(b"FAIL:", output, output.decode(errors="replace"))
-        self.assertIn(b"PASS: BANKSDK version checks, memory bounds and cleanup.", output)
+        self.assertIn(b"PASS: BANKSDK memory bounds and cleanup.", output)
         self.assertTrue(system.case.command("A:").endswith(b"A>"))
 
     def test_checked_copy_cycle_budget(self):

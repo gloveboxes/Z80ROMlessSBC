@@ -130,9 +130,7 @@ IN and OUT. `OUT 07h` drives A16; other OUTs are queued in the PIO1 RX FIFO and
 an IN waits, with WAIT and CLK held, for core 0's reply. There is no PWM clock,
 GPIO-IRQ trap, clock stop or stepped completion on core 0 in these builds. If
 the PIO resources cannot be allocated, CP/M start fails closed with RESET held
-LOW. Without a verified bank 1, the engine still owns the clock and I/O, but
-GP8/A16 stays on SIO, so an `OUT 07h` cannot select an unloaded bank and
-`IN 07h` reports `00h`.
+LOW.
 
 Core 0 services the FIFO from the PIO1 IRQ, linked into SRAM with
 `__not_in_flash_func` so XIP cache misses caused by core-1 networking cannot

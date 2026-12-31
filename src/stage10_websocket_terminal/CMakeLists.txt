@@ -60,6 +60,7 @@ add_library(z80_terminal STATIC
   network_services.c network_runtime.cpp network_portal.c network_portal_http.c
   display_i2c.cpp
   speaker_io.cpp
+  led_display.cpp
   oled_display.cpp
   web_terminal.cpp
   ../common/weather_http.c
@@ -79,7 +80,7 @@ target_include_directories(z80_terminal PUBLIC
   ${CMAKE_CURRENT_LIST_DIR}/../common/include)
 set_source_files_properties(
   network_services.c network_runtime.cpp network_portal.c network_portal_http.c
-  display_i2c.cpp speaker_io.cpp oled_display.cpp web_terminal.cpp
+  display_i2c.cpp speaker_io.cpp led_display.cpp oled_display.cpp web_terminal.cpp
   ../common/weather_http.c weather_network.cpp chat_network.cpp http_network.cpp network_setup.c
   PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 target_link_libraries(z80_terminal PUBLIC

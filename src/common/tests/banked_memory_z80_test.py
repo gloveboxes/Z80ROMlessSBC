@@ -39,7 +39,7 @@ def initialize_bank() -> bytearray:
 
 class BankedMemoryExecution(unittest.TestCase):
     def call_bios(self, entry: int, base: int = 0x2000, bank: int = 0x100,
-                  length: int = 16, capability: int = 0xB4) -> z80.Z80Machine:
+                  length: int = 16) -> z80.Z80Machine:
         machine = z80.Z80Machine()
         machine.memory[:] = initialize_bank()
         machine.memory[0x1000:0x1004] = bytes((0xCD, entry & 255, entry >> 8, 0x76))
@@ -47,7 +47,7 @@ class BankedMemoryExecution(unittest.TestCase):
         machine.hl, machine.de, machine.bc = base, bank, length
         machine.ix, machine.iy = 0x4567, 0x89AB
         machine.iff1 = machine.iff2 = True
-        machine.set_input_callback(lambda port: capability)
+        machine.set_input_callback(lambda port: self.fail("BIOS call read a port"))
         machine.set_output_callback(lambda port, value: self.fail("invalid call switched banks"))
         for _ in range(10):
             machine.ticks_to_stop = 10000
@@ -66,11 +66,6 @@ class BankedMemoryExecution(unittest.TestCase):
         machine = self.call_bios(0xFF06)
         self.assertEqual((machine.a, machine.hl, machine.de, machine.bc), (0, 0x100, 0xC800, 5632))
         self.assertFalse(machine.f & 1)
-        for capability in (0, 0xB0, 0xB2):
-            with self.subTest(capability=capability):
-                machine = self.call_bios(0xFF06, capability=capability)
-                self.assertEqual((machine.a, machine.hl), (1, 0))
-                self.assertTrue(machine.f & 1)
 
     def test_bios_rejects_alignment_overflow_and_resident_page(self) -> None:
         for entry in (0xFF00, 0xFF03):

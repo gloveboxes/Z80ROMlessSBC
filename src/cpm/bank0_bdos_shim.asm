@@ -729,17 +729,9 @@ byte_interrupts_off:
 ; FF06h delegates here so the mirrored page can spend its budget on copying.
 ; INFO never switches banks.
 bank_info:
-        in a,(7)
-        cp 0b4h
-        jr nz,bank_unavailable
         ld hl,0100h
         ld de,0c800h
         ld bc,01600h
         xor a
-        ret
-bank_unavailable:
-        ld hl,0
-        ld a,1
-        scf
         ret
         defs 0fb40h-$,0

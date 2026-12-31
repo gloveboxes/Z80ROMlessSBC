@@ -25,15 +25,15 @@ U4 (AHCT244), with R24 pulling A16 LOW at startup.
 
 | Port operation | Behavior |
 | --- | --- |
-| `OUT (07h),A` | Select bank using bit 0 of A; requires verified bank hardware and active PIO |
-| `IN A,(07h)` | `B4h` = bank 0 ready, `B5h` = bank 1 ready, `00h` = unavailable |
+| `OUT (07h),A` | Select bank using bit 0 of A |
+| `IN A,(07h)` | `B4h` = bank 0 selected, `B5h` = bank 1 selected |
 
 Switching banks changes code, data, stack and interrupt vectors together.
 Use the [BIOS transfer API](../system/cpm-execution.md#banked-memory-bios-extension-abi-10)
 for safe cross-bank access.
 
 The loader verifies isolation, initializes bank-1 system memory and returns
-to bank 0. If banking checks fail, the base 64 KiB system can still run.
+to bank 0. If any check fails, the Z80 stays in reset.
 A fresh image load initializes banked memory; warm boot preserves it.
 
 Wiring is covered by [Phase 3 control and port monitoring](../implementation/phase-3-address-generator.md#wiring-control-and-port-monitor)
@@ -61,8 +61,7 @@ SN74HCT32N (breadboard) or SN74AHCT32DR (SMT) asserts WAIT# in fixed logic.
   clocks. Isolate U9 and return data pins to inputs before resuming CLK.
 
 Core 0 drains FIFO entries in bus order so an IN observes every earlier OUT.
-If PIO cannot start, RESET# remains LOW. When bank 1 is unavailable, GP8
-remains on SIO and PIO still serves ordinary I/O.
+If PIO cannot start, RESET# remains LOW.
 
 See [PIO pin mappings and FIFO format](../system/cpm-execution.md#pio-io-engine-reference)
 and the maintained [PIO program](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/banked_io.pio).

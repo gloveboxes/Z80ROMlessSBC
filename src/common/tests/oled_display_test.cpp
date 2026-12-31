@@ -238,7 +238,13 @@ int dma_claim_unused_channel(bool) {
 }
 void dma_channel_abort(uint c) { channels[c].busy = false; }
 void dma_channel_unclaim(uint c) { channels[c].claimed = false; }
-bool dma_channel_is_busy(uint c) { return channels[c].busy; }
+static bool dma_completes_when_polled;
+static void run_dma(bool stop_result);
+bool dma_channel_is_busy(uint c) {
+  if (dma_completes_when_polled && channels[c].busy)
+    run_dma(true);
+  return channels[c].busy;
+}
 uint pio_get_dreq(PIO, uint, bool tx) { return tx ? 1 : 2; }
 void dma_channel_set_config(uint c, const dma_channel_config *config, bool start) {
   assert(!start && !channels[c].busy);
@@ -546,10 +552,11 @@ static void test_booting_screen() {
   assert(!z80_oled_quiescent());
   settle();
   assert(z80_oled_quiescent() && oled_display::enabled && !address_reads);
-  for (unsigned page = 0; page < 4; ++page) assert(page_has_pixels(page));
+  for (unsigned page = 0; page < 3; ++page) assert(page_has_pixels(page));
+  assert(!page_has_pixels(3));
   uint8_t expected[512] = {};
-  reference_text(expected, 43, 3, "BOOTING");
-  reference_text(expected, 7, 20, "Z80 | CPM | 128K");
+  reference_text(expected, 43, 2, "BOOTING");
+  reference_text(expected, 16, 13, "Z80 | CPM | 128K");
   unsigned page_transfers = 0;
   for (const auto &transaction : machine.transactions) {
     if (transaction.size() != 136 || transaction[1] != 0x80)
@@ -560,6 +567,34 @@ static void test_booting_screen() {
     ++page_transfers;
   }
   assert(page_transfers == 4);
+  // Each loading step finishes one write of the changed bottom-line columns.
+  dma_completes_when_polled = true;
+  auto check_progress = [&](bool verifying, unsigned bank, unsigned completed,
+                            unsigned total, const char *text) {
+    auto writes = machine.transactions.size();
+    z80_oled_show_boot_progress(verifying, bank, completed, total);
+    assert(z80_oled_quiescent() && machine.transactions.size() == writes + 1);
+    assert(machine.transactions.back().size() <= 8 + 95);
+    memset(expected + 384, 0, 128);
+    reference_text(expected, (128 - (6 * strlen(text) - 1)) / 2, 24, text);
+    assert(!memcmp(expected, oled_display::confirmed, sizeof(expected)));
+    z80_oled_show_boot_progress(verifying, bank, completed, total);
+    assert(machine.transactions.size() == writes + 1);
+  };
+  check_progress(false, 0, 0, 65536, "LOAD B0  0/64K");
+  check_progress(false, 0, 4096, 65536, "LOAD B0  4/64K");
+  check_progress(true, 0, 65536, 65536, "VERIFY B0 64/64K");
+  check_progress(false, 1, 0, 8960, "LOAD B1  0/9K");
+  check_progress(true, 1, 8192, 8960, "VERIFY B1  8/9K");
+  check_progress(true, 1, 8960, 8960, "VERIFY B1  9/9K");
+  // A failure replaces the heading and bottom line.
+  z80_oled_show_boot_failure("VERIFY B0 @1A2F");
+  memset(expected, 0, sizeof(expected));
+  reference_text(expected, 31, 2, "BOOT FAILED");
+  reference_text(expected, 16, 13, "Z80 | CPM | 128K");
+  reference_text(expected, 19, 24, "VERIFY B0 @1A2F");
+  assert(!memcmp(expected, oled_display::confirmed, sizeof(expected)));
+  dma_completes_when_polled = false;
   // All page data reached the PIO through DMA; service_once checks that the
   // CPU never feeds the FIFO. The OLED holds the pixels during a long load.
   auto transactions = machine.transactions.size();
@@ -582,6 +617,8 @@ static void test_booting_screen() {
   machine.device_address = 0;
   z80_oled_set_booting(true);
   run_until_failed();
+  z80_oled_show_boot_progress(false, 0, 4096, 65536);
+  z80_oled_show_boot_failure("BAD BOOT IMAGE");
   assert(z80_oled_quiescent());  // An absent OLED cannot block SRAM loading.
 }
 

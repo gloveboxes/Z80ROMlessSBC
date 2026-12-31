@@ -259,14 +259,14 @@ class SettingsExecution(unittest.TestCase):
         self.assertEqual(self.env["CHAT_MODEL"], names[-1].encode("ascii"))
 
     def test_reboot_confirmation_and_failure(self):
-        output = self.run_settings(["11", "n", "0"])
+        output = self.run_settings(["12", "n", "0"])
         self.assertIn(b"Reboot cancelled.", output)
         self.assertNotIn((0x21, b"\x02\xa5"), self.requests)
         self.reboot_error = True
-        output = self.run_settings(["11", "y", "0"])
+        output = self.run_settings(["12", "y", "0"])
         self.assertIn(b"Reboot failed.", output)
         self.reboot_error = False
-        output = self.run_settings(["11", "Y"])
+        output = self.run_settings(["12", "Y"])
         self.assertIn(b"Rebooting...", output)
         self.assertEqual(self.requests.count((0x21, b"\x02\xa5")), 2)
 

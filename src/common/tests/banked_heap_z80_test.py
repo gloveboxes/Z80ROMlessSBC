@@ -21,8 +21,7 @@ class BankedHeapExecution(unittest.TestCase):
     def setUpClass(cls) -> None:
         system_boot.BankOneSystemBoot.setUpClass()
 
-    def execute_program(self, available: bool = True,
-                        stopwatch_ms: tuple[int, ...] | None = None,
+    def execute_program(self, stopwatch_ms: tuple[int, ...] | None = None,
                         timer_dirty: str | None = None,
                         seconds_per_poll: int = 1,
                         fault: str | None = None,
@@ -42,7 +41,7 @@ class BankedHeapExecution(unittest.TestCase):
 
         def read_port(port: int) -> int:
             if port & 255 == 7:
-                return (0xB4 | boot.active) if available else 0
+                return 0xB4 | boot.active
             if port & 255 != TIMER_PORT:
                 return case.read_port(port)
             self.assertEqual(boot.active, 0, "timer read from bank 1")
@@ -133,12 +132,6 @@ class BankedHeapExecution(unittest.TestCase):
         self.assertEqual(bank[0xE610], 8, "free list starts at C800h")
         self.assertEqual(int.from_bytes(bank[0xE614:0xE616], "little"), 0x1600)
         self.assertEqual(bank[0xE708], 22, "one coalesced 5,632-byte extent")
-
-    def test_unavailable_bank_exits_without_switching(self) -> None:
-        output, banks, active, _ = self.execute_program(available=False)
-        self.assertIn(b"banked SRAM unavailable", output, output.decode(errors="replace"))
-        self.assertEqual(active, 0)
-        self.assert_pool_restored(banks)
 
     def test_compiled_c_allocator_and_copy(self) -> None:
         output, banks, active, switches = self.execute_program()

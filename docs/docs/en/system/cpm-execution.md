@@ -147,13 +147,13 @@ is shared by the Pico, emulator and cpmtools.
 
 ### Banked-memory BIOS extension (ABI 1.0)
 
-Check `BMX1` at `FF09h`, major 1 at `FF0Dh`, minor 0 at `FF0Eh`, and INFO success before using the mirrored extension:
+The mirrored extension is always present, so applications call it without a check:
 
 | Address | Entry | Contract |
 | --- | --- | --- |
 | `FF00h` | READ | HL=bank-0 buffer, DE=bank-1 address, BC=length |
 | `FF03h` | WRITE | HL=bank-0 buffer, DE=bank-1 address, BC=length |
-| `FF06h` | INFO | HL=`0100h`, DE=`C800h`, BC=`1600h` on success |
+| `FF06h` | INFO | HL=`0100h`, DE=`C800h`, BC=`1600h` |
 | `FF10h` | Service | E selects the operation below |
 
 Applications should use BANKSDK's checked handles and transfer wrappers.
@@ -186,15 +186,14 @@ The helpers preserve neighbouring bytes, IX/IY, SP and interrupt state.
     | 9 | LAST STATUS | Returns last resident-service status without clearing it |
     | 10 | APPLICATION START | CCP-only lifecycle service: invalidates the previous module, reclaims the pool and begins a fresh application token namespace; returns 1 |
 
-Each CCP launch resets application state. SDK initialization only checks
-capabilities. RESET (E=4) reclaims the pool while preserving the loaded
+Each CCP launch resets application state. RESET (E=4) reclaims the pool while preserving the loaded
 library and its heap. Direct program chaining must manage cleanup.
 
 #### Capability and library control records
 
 ??? info "Descriptor, request record and result codes"
 
-    After INFO, `bank_bios_query()` discovers the 48-byte little-endian descriptor:
+    `bank_bios_query()` returns the 48-byte little-endian descriptor:
 
     | Word | Meaning |
     | --- | --- |

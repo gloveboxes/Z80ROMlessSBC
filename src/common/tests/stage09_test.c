@@ -129,6 +129,13 @@ static bool speaker_startup_pending;
 static uint8_t speaker_value;
 static bool speaker_idle = true;
 static bool (*speaker_gate)(void);
+static unsigned led_services, led_reads, led_writes, led_inits;
+static uint8_t led_value;
+static unsigned boot_steps, boot_bank, boot_completed, boot_total;
+static bool boot_verifying;
+static char oled_failure[24];
+static z80_sram_progress_t bank_progress;
+void z80_sram_on_bank_progress(z80_sram_progress_t callback) { bank_progress = callback; }
 void z80_banked_pio_set_read_gate(uint8_t port, bool (*ready)(void)) {
   assert(fake_core == 0 && port == Z80_SPEAKER_PORT);
   speaker_gate = ready;
@@ -166,6 +173,26 @@ void z80_speaker_service(void) {
   }
 }
 bool z80_speaker_quiescent(void) { return speaker_idle; }
+void z80_led_display_init(void) {
+  assert(fake_core == 0 && held && !loading && speaker_idle);
+  ++led_inits;
+}
+uint8_t z80_led_display_in(void) {
+  ++led_reads;
+  return 1;
+}
+void z80_led_display_out(uint8_t value) {
+  led_value = value;
+  ++led_writes;
+}
+void z80_led_display_service(bool updates_allowed) {
+  assert(fake_core == 0);
+  (void)updates_allowed;
+  ++led_services;
+}
+void z80_led_display_print_status(void) {
+  firmware_printf("[led] test status\n");
+}
 void z80_speaker_print_status(void) {
   assert(fake_core == 0);
   firmware_printf("[speaker] test status\n");
@@ -224,6 +251,20 @@ void z80_oled_set_booting(bool value) {
   assert(fake_core == 0 && held && !running && value == loading && oled_idle);
   oled_booting = value;
   oled_idle = false;
+}
+void z80_oled_show_boot_progress(bool verifying, unsigned bank,
+                                 unsigned completed, unsigned total) {
+  assert(fake_core == 0 && held && oled_idle && speaker_idle);
+  boot_verifying = verifying;
+  boot_bank = bank;
+  boot_completed = completed;
+  boot_total = total;
+  ++boot_steps;
+}
+void z80_oled_show_boot_failure(const char *reason) {
+  assert(fake_core == 0 && held && oled_booting && oled_idle);
+  assert(strlen(reason) <= 21);
+  strcpy(oled_failure, reason);
 }
 bool z80_oled_quiescent(void) { return oled_idle; }
 void z80_oled_print_status(void) {
@@ -474,6 +515,11 @@ bool z80_flash_storage_init_observed(z80_boot_observer_t observer,
     status.error = Z80_BOOT_ERROR_CANCELLED;
     return false;
   }
+#ifdef Z80_STAGE10_NETWORK
+  bank_progress(true, 1024);
+  assert(boot_verifying && boot_bank == 1 && boot_completed == 1024);
+  assert(boot_total == Z80_SRAM_BANK_INIT_BYTES);
+#endif
   if (!load_ok)
     status.error = load_error;
   return load_ok;
@@ -581,6 +627,9 @@ static void reset_fixture(void) {
   oled_services = oled_status_requests = 0;
   oled_updates_allowed = false;
   oled_booting = false;
+#ifdef Z80_STAGE10_NETWORK
+#endif
+  oled_failure[0] = 0;
   oled_idle = true;
   oled_boot_frames = oled_status_frames = 0;
   speaker_services = speaker_reads = speaker_writes = 0;
@@ -588,6 +637,7 @@ static void reset_fixture(void) {
   speaker_startup_pending = false;
   speaker_idle = true;
   speaker_gate = NULL;
+  led_services = led_reads = led_writes = led_inits = boot_steps = 0;
   network_address = "";
 #endif
 }
@@ -700,7 +750,7 @@ static void test_status_clock(void) {
     command('s');
     assert(strstr(output, "\n[reset] watchdog="));
     assert(strstr(output, rates[i].line));
-    assert(strstr(output, "ready bank 0/1)\n[diag] running="));
+    assert(strstr(output, "[diag] sram_bank=0\n[diag] running="));
   }
 }
 
@@ -736,6 +786,9 @@ static void test_direct_port_dispatch(void) {
   assert(virtual_read(Z80_SPEAKER_PORT, NULL) == 0x85);
   virtual_write(Z80_SPEAKER_PORT, 0x10, NULL);
   assert(speaker_reads == 1 && speaker_writes == 1 && speaker_value == 0x10);
+  assert(virtual_read(Z80_LED_DISPLAY_PORT, NULL) == 1);
+  virtual_write(Z80_LED_DISPLAY_PORT, 0x5a, NULL);
+  assert(led_reads == 1 && led_writes == 1 && led_value == 0x5a);
   assert(service_reads == reads && service_writes == writes);
 #else
   assert(virtual_read(0x15, NULL) == 0xff);
@@ -952,6 +1005,7 @@ static void test_browser_usb_routing(void) {
   command('s');
   assert(oled_status_requests == 1);
   assert(strstr(output, "[oled] test status"));
+  assert(strstr(output, "[led] test status"));
   assert(strstr(output, "browser=1"));
   assert(strstr(output, "ip=unavailable"));
   assert(strstr(output, "[network] Terminal:") == NULL);
@@ -1294,7 +1348,7 @@ static void test_core0_i2c_service_gate(void) {
     flash_pause_request = cases[i].pause;
     assert(i2c_updates_allowed() == cases[i].allowed);
     core0_i2c_service(i2c_updates_allowed());
-    assert(oled_services == i + 1 && speaker_services == i + 1);
+    assert(oled_services == i + 1 && speaker_services == i + 1 && led_services == i + 1);
     assert(oled_updates_allowed == cases[i].allowed);
   }
   // Waiting for BUSACK keeps finishing the speaker transfer and retries the
@@ -1523,7 +1577,17 @@ static void test_autoboot_progress(void) {
         .phase = phase, .completed = completed, .total = 65536,
       };
       size_t previous_length = output_length;
+#ifdef Z80_STAGE10_NETWORK
+      unsigned steps = boot_steps;
+#endif
       assert(observe_boot(&status, NULL));
+#ifdef Z80_STAGE10_NETWORK
+      assert(boot_steps == steps + (completed % 4096 == 0));
+      assert(boot_completed == completed / 4096 * 4096);
+      assert(boot_bank == 0 && boot_total == 65536);
+      if (completed % 4096 == 0)
+        assert(boot_verifying == (phase == Z80_BOOT_VERIFY));
+#endif
       assert(held && !start_calls && !core_launches && input_index == 0);
       if (completed % 4096 != 0) {
         assert(output_length == previous_length);
@@ -1568,6 +1632,7 @@ static void test_startup_without_usb(void) {
   assert(speaker_startup_cues == 1 && !speaker_startup_pending && speaker_idle);
   assert(!oled_booting && oled_idle && oled_boot_frames == 1 && oled_status_frames == 1);
   assert(speaker_active_cues == (unsigned)(Z80_STAGE09_AUTOBOOT != 0));
+  assert(led_inits == 1 && boot_steps == 2);
 #endif
   if (!Z80_STAGE09_AUTOBOOT) {
     assert(!load_calls && !start_calls && held && core_launches == 1);
@@ -1610,7 +1675,8 @@ static void test_autoboot_failures(void) {
     Z80_BOOT_ERROR_JOURNAL, Z80_BOOT_ERROR_MANIFEST,
     Z80_BOOT_ERROR_PAYLOAD_CRC, Z80_BOOT_ERROR_LOADER,
     Z80_BOOT_ERROR_WRITE, Z80_BOOT_ERROR_READ,
-    Z80_BOOT_ERROR_MISMATCH, Z80_BOOT_ERROR_FLASH_INIT,
+    Z80_BOOT_ERROR_MISMATCH, Z80_BOOT_ERROR_BANK1,
+    Z80_BOOT_ERROR_FLASH_INIT,
   };
   for (size_t index = 0; index < sizeof(errors) / sizeof(errors[0]); ++index) {
     reset_fixture();
@@ -1623,6 +1689,12 @@ static void test_autoboot_failures(void) {
     assert(boot_failure != NULL && strstr(output, "FAIL"));
 #ifdef Z80_STAGE10_NETWORK
     assert(speaker_startup_cues == 1 && !speaker_startup_pending && !speaker_active_cues);
+    static const char *const reasons[] = {
+      "DISK JOURNAL", "BAD BOOT IMAGE", "BAD BOOT IMAGE", "LOADER CONTROLS",
+      "LOAD B0 @0000", "LOAD B0 @0000", "LOAD B0 @0000", "B1 MEMORY FAULT",
+      "SEE USB LOG",
+    };
+    assert(oled_booting && !strcmp(oled_failure, reasons[index]));
 #endif
     output[0] = '\0';
     output_length = 0;
@@ -1776,15 +1848,11 @@ static void test_supervisor_queue_ownership(void) {
   assert(strstr(output, "core 1 USB/flash-safe initialization; CPU held reset"));
 }
 
+#ifndef Z80_STAGE10_NETWORK
 static void test_unallocated_port_dispatch(void) {
   reset_fixture();
   unsigned disks = disk_writes;
-  const uint8_t ports[] = {
-#ifndef Z80_STAGE10_NETWORK
-      21,
-#endif
-      22,
-  };
+  const uint8_t ports[] = {21, 22};
   const uint8_t values[] = {1, 'L', 'O', 'V', 'E', '.', 'B', 'A', 'S', 0, 3, 4};
   for (size_t i = 0; i < sizeof(ports); ++i) {
     for (size_t j = 0; j < sizeof(values); ++j) {
@@ -1799,10 +1867,12 @@ static void test_unallocated_port_dispatch(void) {
   assert(disk_writes == disks);
   assert(!io_services && !network_services);
 }
+#endif
 
 int main(void) {
+#ifndef Z80_STAGE10_NETWORK
   test_unallocated_port_dispatch();
-#ifdef Z80_STAGE10_NETWORK
+#else
   test_core0_i2c_service_gate();
   test_stop_waits_for_speaker();
   test_config_orderly_reboot();

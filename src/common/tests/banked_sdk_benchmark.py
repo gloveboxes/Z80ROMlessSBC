@@ -1,4 +1,4 @@
-"""Measure linked BANKMEM entry points, excluding initialization and Pico waits."""
+"""Measure linked BANKMEM entry points, excluding Pico waits."""
 
 import argparse
 import json
@@ -47,7 +47,6 @@ def measure(image: Path, writing: bool, chunk: int, interrupts: bool = False) ->
                 return machine.hl, ticks
         raise AssertionError(f"{name} did not return")
 
-    assert call("_BINIT")[0] == 1
     handle = call("_BMALL", 4096)[0]
     assert handle == 0xC800
     payload = bytes(((i * 73) ^ (i >> 8)) & 255 for i in range(4096))

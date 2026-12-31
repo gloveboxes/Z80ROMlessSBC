@@ -11,14 +11,12 @@
 static uint8_t banks[2][65536];
 static unsigned selected_bank;
 static bool bank_wired = true;
-static bool bank_available;
 static bool corrupt_bank_read;
 static uint16_t corrupt_bank_address;
 static bool track_bank_load;
 static unsigned bank_load_writes, bank_verify_reads;
 #define memory banks[bank_wired ? selected_bank : 0]
 void z80_memory_bank_select(unsigned bank) { selected_bank = bank & 1u; }
-void z80_memory_bank_set_available(bool available) { bank_available = available; }
 static uint16_t address;
 static unsigned cycle;
 static unsigned reset_tail;
@@ -109,6 +107,12 @@ void z80_clock_one_cycle(uint32_t half_period) {
   }
 }
 
+static unsigned bank_progress_steps[2], bank_progress_last;
+static void count_bank_progress(bool verifying, unsigned completed) {
+  ++bank_progress_steps[verifying];
+  bank_progress_last = completed;
+}
+
 int main(void) {
   assert(z80_sram_prepare_loader());
   assert(z80_sram_write_byte(0x1234, 0xA5));
@@ -141,8 +145,13 @@ int main(void) {
   int saved_stdout = dup(STDOUT_FILENO);
   assert(saved_stdout >= 0 && dup2(fileno(boot_log), STDOUT_FILENO) >= 0);
   track_bank_load = true;
-  z80_sram_prepare_banked_memory(base_image);
+  z80_sram_on_bank_progress(count_bank_progress);
+  assert(z80_sram_prepare_banked_memory(base_image));
+  z80_sram_on_bank_progress(NULL);
   track_bank_load = false;
+  /* Nine 1 KiB steps from zero, then the final total, for each pass. */
+  assert(bank_progress_steps[0] == 10 && bank_progress_steps[1] == 10);
+  assert(bank_progress_last == Z80_SRAM_BANK_INIT_BYTES);
   assert(bank_load_writes == Z80_SRAM_BANK_INIT_BYTES + 1 && bank_verify_reads == Z80_SRAM_BANK_INIT_BYTES);
   fflush(stdout);
   assert(dup2(saved_stdout, STDOUT_FILENO) >= 0);
@@ -160,7 +169,7 @@ int main(void) {
   const char *verified = strstr(log, "[boot] bank 1 SRAM verify: 8960/8960\n");
   assert(loaded && verifying && verified && loaded < verifying && verifying < verified);
   assert(strstr(log, "BDOS, loader and extent allocator ready\n"));
-  assert(bank_available && selected_bank == 0);
+  assert(selected_bank == 0);
   assert(memcmp(banks[0], base_before, sizeof(base_before)) == 0);
   assert(banks[0][0] == 0xC3 && memcmp(banks[1] + 0xE600, "BKM1BEX1", 8) == 0);
   assert(banks[1][0xE608] == BANKED_ALLOCATOR_CALL_REVISION);
@@ -178,29 +187,21 @@ int main(void) {
                 sizeof(bank1_bdos_code)) == 0);
   base_image[0xFF13] ^= 0xFF;
   base_image[0xFFFF] ^= 0xFF;
-  z80_sram_prepare_banked_memory(base_image);
-  assert(bank_available && selected_bank == 0);
+  assert(z80_sram_prepare_banked_memory(base_image) && selected_bank == 0);
   assert(memcmp(banks[0], base_before, sizeof(base_before)) == 0);
   assert(memcmp(banks[1] + 0xFF00, base_image + 0xFF00, 256) == 0);
   bank_wired = false;
-  z80_sram_prepare_banked_memory(base_image);
-  assert(!bank_available && selected_bank == 0);
+  assert(!z80_sram_prepare_banked_memory(base_image) && selected_bank == 0);
   assert(memcmp(banks[0], base_before, sizeof(base_before)) == 0);
   bank_wired = true;
   corrupt_bank_read = true;
-  z80_sram_prepare_banked_memory(base_image);
-  assert(!bank_available && selected_bank == 0);
+  assert(!z80_sram_prepare_banked_memory(base_image) && selected_bank == 0);
   assert(memcmp(banks[0], base_before, sizeof(base_before)) == 0);
   corrupt_bank_address = 0xFFFF;
-  z80_sram_prepare_banked_memory(base_image);
-  assert(!bank_available && selected_bank == 0);
+  assert(!z80_sram_prepare_banked_memory(base_image) && selected_bank == 0);
   assert(memcmp(banks[0], base_before, sizeof(base_before)) == 0);
   corrupt_bank_read = false;
-  z80_sram_prepare_banked_memory(base_image);
-  assert(bank_available && selected_bank == 0);
-  assert(memcmp(banks[0], base_before, sizeof(base_before)) == 0);
-  z80_sram_prepare_banked_memory(NULL);
-  assert(!bank_available && selected_bank == 0);
+  assert(z80_sram_prepare_banked_memory(base_image) && selected_bank == 0);
   assert(memcmp(banks[0], base_before, sizeof(base_before)) == 0);
   puts("PASS: injected cycles, CPU-only writes, readback, bounds and SRAM patterns");
   return 0;

@@ -73,24 +73,27 @@ static uint8_t bank_load_value(unsigned offset, const uint8_t *base_image) {
   return base_image[address];
 }
 
-static void bank_load_progress(const char *phase, unsigned completed) {
-  printf("[boot] bank 1 SRAM %s: %u/%u\n", phase, completed,
-         (unsigned)BANK_LOAD_BYTES);
+static z80_sram_progress_t bank_progress;
+
+void z80_sram_on_bank_progress(z80_sram_progress_t callback) {
+  bank_progress = callback;
 }
 
-void z80_sram_prepare_banked_memory(const uint8_t *base_image) {
-  z80_memory_bank_set_available(false);
+static void bank_load_progress(bool verifying, unsigned completed) {
+  printf("[boot] bank 1 SRAM %s: %u/%u\n", verifying ? "verify" : "load",
+         completed, (unsigned)BANK_LOAD_BYTES);
+  if (bank_progress != NULL)
+    bank_progress(verifying, completed);
+}
+
+bool z80_sram_prepare_banked_memory(const uint8_t *base_image) {
   z80_memory_bank_select(0);
-  if (base_image == NULL) {
-    printf("[boot] bank 1 SRAM skipped: no base image\n");
-    return;
-  }
   /* Bank 0 is already loaded and verified. Preserve its reset-vector byte
-   * across the A16 probe, including the aliased-bank failure path. */
+   * across the A16 probe. */
   uint8_t original = 0, actual = 0;
   if (!z80_sram_read_byte(0, &original)) {
-    printf("[boot] bank 1 SRAM unavailable: cannot save bank 0 probe byte\n");
-    return;
+    printf("[boot] bank 1 SRAM FAIL: cannot save bank 0 probe byte\n");
+    return false;
   }
   z80_sram_write_byte(0, 0x5A);
   z80_memory_bank_select(1);
@@ -99,12 +102,12 @@ void z80_sram_prepare_banked_memory(const uint8_t *base_image) {
   bool isolated = z80_sram_read_byte(0, &actual) && actual == 0x5A;
   if (!z80_sram_write_byte(0, original) ||
       !z80_sram_read_byte(0, &actual) || actual != original) {
-    printf("[boot] bank 1 SRAM unavailable: bank 0 probe-byte restore failed\n");
-    return;
+    printf("[boot] bank 1 SRAM FAIL: bank 0 probe-byte restore failed\n");
+    return false;
   }
   if (!isolated) {
-    printf("[boot] bank 1 SRAM unavailable: A16 isolation probe failed\n");
-    return; /* Aliased SRAM: retain 64 KiB operation. */
+    printf("[boot] bank 1 SRAM FAIL: A16 isolation probe failed\n");
+    return false;
   }
   z80_memory_bank_select(1);
   bool valid = false;
@@ -112,7 +115,7 @@ void z80_sram_prepare_banked_memory(const uint8_t *base_image) {
    * just as the base-bank loader separates its load and verify passes. */
   for (unsigned offset = 0; offset < BANK_LOAD_BYTES; ++offset) {
     if (offset % 1024u == 0)
-      bank_load_progress("load", offset);
+      bank_load_progress(false, offset);
     uint16_t address = bank_load_address(offset);
     uint8_t expected = bank_load_value(offset, base_image);
     if (!z80_sram_write_byte(address, expected)) {
@@ -121,10 +124,10 @@ void z80_sram_prepare_banked_memory(const uint8_t *base_image) {
       goto finish_bank;
     }
   }
-  bank_load_progress("load", BANK_LOAD_BYTES);
+  bank_load_progress(false, BANK_LOAD_BYTES);
   for (unsigned offset = 0; offset < BANK_LOAD_BYTES; ++offset) {
     if (offset % 1024u == 0)
-      bank_load_progress("verify", offset);
+      bank_load_progress(true, offset);
     uint16_t address = bank_load_address(offset);
     uint8_t expected = bank_load_value(offset, base_image);
     if (!z80_sram_read_byte(address, &actual)) {
@@ -138,15 +141,13 @@ void z80_sram_prepare_banked_memory(const uint8_t *base_image) {
       goto finish_bank;
     }
   }
-  bank_load_progress("verify", BANK_LOAD_BYTES);
+  bank_load_progress(true, BANK_LOAD_BYTES);
   valid = true;
 finish_bank:
   z80_memory_bank_select(0);
-  z80_memory_bank_set_available(valid);
   if (valid)
     printf("[boot] bank 1 SRAM verified: BDOS, loader and extent allocator ready\n");
-  else
-    printf("[boot] bank 1 SRAM disabled: load/verify failed\n");
+  return valid;
 }
 
 static void pulse_clock(unsigned cycles) {

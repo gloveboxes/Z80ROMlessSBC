@@ -10,6 +10,13 @@ extern "C" {
 void z80_oled_service(bool updates_allowed);
 /* Core 0, between transfers: select the loading screen or normal status. */
 void z80_oled_set_booting(bool booting);
+/* Core 0 on the loading screen, with the shared bus idle: show the bytes
+ * of an SRAM bank completed, in KiB. Returns when the transfer finishes. */
+void z80_oled_show_boot_progress(bool verifying, unsigned bank,
+                                 unsigned completed, unsigned total);
+/* As above: replace the heading with BOOT FAILED and give a reason of up to
+ * 21 characters. It stays on screen until reboot. */
+void z80_oled_show_boot_failure(const char *reason);
 /* Core 1 publishes AP state; core 0 alone changes the screen. */
 void z80_oled_set_portal_active(bool active);
 /* Core 1 publishes the connected station SSID, or "" when disconnected. */

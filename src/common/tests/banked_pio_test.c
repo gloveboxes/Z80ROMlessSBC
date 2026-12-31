@@ -10,7 +10,6 @@
 static bool levels[32], outputs[32];
 static uint32_t system_hz = 120000000, requested_hz = 20000000;
 static uint64_t now;
-static bool bank_available = true;
 static bool interrupts_disabled;
 static z80_memory_bank_driver_t bank_driver;
 static uint8_t write_ports[16], write_values[16], read_ports[16];
@@ -41,7 +40,7 @@ uint32_t save_and_disable_interrupts(void) {
 }
 void restore_interrupts(uint32_t state) { interrupts_disabled = state; }
 void z80_memory_bank_set_driver(z80_memory_bank_driver_t driver) { bank_driver = driver; }
-unsigned z80_memory_bank_status(void) { return bank_available ? 0xB4 | gpio_get(8) : 0; }
+unsigned z80_memory_bank_status(void) { return 0xB4 | gpio_get(8); }
 void z80_clock_stop(void) { z80_banked_pio_clock_stop(); }
 void z80_clock_prepare_stepping(void) {
   z80_clock_stop();
@@ -108,20 +107,6 @@ static void test_allocation(void) {
   blocks[1].claimed[2] = false;
 }
 
-static void test_unbanked_ownership(void) {
-  /* PIO still owns clock and I/O without bank 1, but GP8/A16 stays on SIO
-   * and no bank driver is installed, so OUT 07h cannot switch banks. */
-  bank_available = false;
-  assert(rearm() && allocated && io_active && !bank_driver);
-  for (uint pin = PIN_DATA_UP_OE_N; pin <= PIN_DATA_7; ++pin)
-    if (pin != PIN_MEMORY_BANK)
-      assert(io_bank0_hw->io[pin].ctrl == GPIO_FUNC_PIO1);
-  assert(io_bank0_hw->io[PIN_MEMORY_BANK].ctrl == GPIO_FUNC_SIO);
-  z80_banked_pio_disable();
-  assert_sio_idle(false);
-  bank_available = true;
-}
-
 static void test_configuration(void) {
   levels[PIN_MEMORY_BANK] = true;
   assert(rearm() && io_active && io_irq_enabled && blocks[1].rx_irq && bank_driver);
@@ -142,7 +127,7 @@ static void test_configuration(void) {
   assert((blocks[1].pins & control) ==
          ((1u << PIN_DATA_UP_OE_N) | (1u << PIN_DATA_DOWN_OE_N) | (1u << PIN_MEMORY_BANK)));
   assert((blocks[1].dirs & (control | 0xFFu << PIN_DATA_0)) == control);
-  assert(io_inits == 11 + 12); /* GP6, GP7, GP9, D0-D7, then also GP8 */
+  assert(io_inits == 12); /* GP6-GP9 and D0-D7 */
   assert(clock->divider == 1.0f);
   const uint32_t rates[] = {5000000, 19000000, 26000000,
                             system_hz == 240000000u ? 20000000 : 30000000,
@@ -184,18 +169,13 @@ static void test_service_order(void) {
   io_irq();
   reply = fake_take_reply();
   assert((reply & 3u) == 0 && (reply >> 2 & 0xFF) == 0xB4 && read_count == 1);
-  bank_available = false;
-  fake_push(fake_snapshot(true, false, 0x07, 0));
-  io_irq();
-  assert((fake_take_reply() >> 2 & 0xFF) == 0 && read_count == 1);
-  bank_available = true;
   assert(clock_running && blocks[1].enabled[IO_SM]);
   z80_banked_pio_status_t status = z80_banked_pio_status();
   assert(status.io_pc == banked_io_offset_io_start && status.active && status.running);
-  assert(status.reads == 3 && status.writes == 2);
+  assert(status.reads == 2 && status.writes == 2);
 #ifdef Z80_IO_PROFILING
   z80_banked_pio_latency_t l = z80_banked_pio_take_latency();
-  assert(l.available && l.in_count == 3 && l.out_count == 2);
+  assert(l.available && l.in_count == 2 && l.out_count == 2);
   assert(status.read && status.port == 0x07);
   l = z80_banked_pio_take_latency();
   assert(l.available && l.in_count == 0 && l.out_count == 0 && l.in_cycles == 0);
@@ -379,7 +359,6 @@ int main(int argc, char **argv) {
   for (uint pin = 0; pin < 32; ++pin) io_bank0_hw->io[pin].ctrl = GPIO_FUNC_SIO;
   for (uint pin = PIN_DATA_0; pin <= PIN_DATA_7; ++pin) outputs[pin] = true;
   test_allocation();
-  test_unbanked_ownership();
   test_configuration();
   test_service_order();
   test_invalid_strobes_fail_closed();

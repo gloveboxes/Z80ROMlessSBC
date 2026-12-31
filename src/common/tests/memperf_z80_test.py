@@ -55,11 +55,6 @@ class MemPerfExecution(unittest.TestCase):
         self.assertIn(b"FAIL: local RAM write stopwatch read", output)
         self.assertNotIn(b"PASS:", output)
 
-    def test_unavailable_bank_exits_cleanly(self) -> None:
-        output = self.execute(available=False)
-        self.assertIn(b"FAIL: banked SRAM unavailable", output)
-        self.assertIn(b"Banked SRAM unavailable: INFO 0000, status 1.", output)
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
