@@ -14,8 +14,7 @@ import cpm_boot_z80_test
 SOURCE = r"""
 #include <stdio.h>
 #include <string.h>
-#include "BANKMEM.H"
-#include "BIOSBANK.H"
+#include "DXSVC.H"
 
 #define CHECK(condition, message) do { \
     if (!(condition)) { puts("FAIL: " message); return 1; } \
@@ -32,9 +31,9 @@ static int check_context(void)
     };
     static unsigned char setting[] = {0x1E,7,0x0E,32,0xCD,5,0,0x6F,0x26,0,0xC9};
     unsigned int code, stack, data, host_match, library_match, i;
-    code = bank_memory_allocate(256);
-    stack = bank_memory_allocate(256);
-    data = bank_memory_allocate(256);
+    code = bnk_alloc(256);
+    stack = bnk_alloc(256);
+    data = bnk_alloc(256);
     CHECK(code && stack && data, "context test allocations");
     memset(host_fcb, 0, sizeof(host_fcb));
     memset(host_fcb + 1, '?', 8);
@@ -44,10 +43,10 @@ static int check_context(void)
     memcpy(context, host_fcb, sizeof(host_fcb));
     context[0] = 1;
     context[4] = 'L';
-    CHECK(bank_memory_write(data, 0, context, sizeof(context)), "library search context");
-    CHECK(bank_memory_write(code, 0, routine, sizeof(routine)), "search-first code");
+    CHECK(bnk_write(data, 0, context, sizeof(context)), "library search context");
+    CHECK(bnk_write(code, 0, routine, sizeof(routine)), "search-first code");
     routine[27] = 18;
-    CHECK(bank_memory_write(code, 48, routine, sizeof(routine)), "search-next code");
+    CHECK(bnk_write(code, 48, routine, sizeof(routine)), "search-next code");
     bdos(26, (int)host_dma);
     host_match = bdos(17, (int)host_fcb);
     for (i = 0; i < 6; ++i)
@@ -55,34 +54,34 @@ static int check_context(void)
         CHECK(host_match < 4 &&
               !memcmp(host_dma + host_match * 32 + 1, "CTXH", 4) &&
               host_dma[host_match * 32 + 5] == '0' + i, "host search continuation");
-        library_match = bank_memory_call(code, stack, i ? 48 : 0, data);
-        CHECK(bank_bios_last_error() == BANK_BIOS_OK && library_match < 4,
+        library_match = bnk_call(code, stack, i ? 48 : 0, data);
+        CHECK(bio_last_error() == BIO_OK && library_match < 4,
               "library search continuation");
-        CHECK(bank_memory_read(data, 48, context, 128), "library search DMA");
+        CHECK(bnk_read(data, 48, context, 128), "library search DMA");
         CHECK(!memcmp(context + library_match * 32 + 1, "CTXL", 4) &&
               context[library_match * 32 + 5] == '0' + i, "library directory entry");
         host_match = bdos(18, (int)host_fcb);
     }
-    CHECK(host_match == 255 && bank_memory_call(code, stack, 48, data) == 255,
+    CHECK(host_match == 255 && bnk_call(code, stack, 48, data) == 255,
           "independent search exhaustion");
-    CHECK(bank_memory_write(code, 96, setting, sizeof(setting)), "user-setting code");
-    bank_memory_call(code, stack, 96, 0);
+    CHECK(bnk_write(code, 96, setting, sizeof(setting)), "user-setting code");
+    bnk_call(code, stack, 96, 0);
     CHECK(bdos(32, 255) == 7, "library user change shared with host");
     bdos(32, 0);
     setting[1] = 255;
-    CHECK(bank_memory_write(code, 96, setting, sizeof(setting)), "user-query code");
-    CHECK(bank_memory_call(code, stack, 96, 0) == 0 &&
-          bank_bios_last_error() == BANK_BIOS_OK, "host user change shared with library");
+    CHECK(bnk_write(code, 96, setting, sizeof(setting)), "user-query code");
+    CHECK(bnk_call(code, stack, 96, 0) == 0 &&
+          bio_last_error() == BIO_OK, "host user change shared with library");
     setting[1] = 0;
     setting[3] = 14;
-    CHECK(bank_memory_write(code, 96, setting, sizeof(setting)), "drive-setting code");
-    bank_memory_call(code, stack, 96, 0);
+    CHECK(bnk_write(code, 96, setting, sizeof(setting)), "drive-setting code");
+    bnk_call(code, stack, 96, 0);
     CHECK(bdos(25, 0) == 0, "library drive change shared with host");
     bdos(14, 3);
     setting[3] = 25;
-    CHECK(bank_memory_write(code, 96, setting, sizeof(setting)), "drive-query code");
-    CHECK(bank_memory_call(code, stack, 96, 0) == 3, "host drive change shared with library");
-    CHECK(bank_memory_free(data) && bank_memory_free(stack) && bank_memory_free(code),
+    CHECK(bnk_write(code, 96, setting, sizeof(setting)), "drive-query code");
+    CHECK(bnk_call(code, stack, 96, 0) == 3, "host drive change shared with library");
+    CHECK(bnk_free(data) && bnk_free(stack) && bnk_free(code),
           "context test cleanup");
     return 0;
 }
@@ -91,64 +90,64 @@ int main(void)
 {
     unsigned char data[258], guard[16];
     unsigned int first, second, available, i;
-    CHECK(bank_bios_version() == BMBIOS_ABI, "BIOS version");
-    available = bank_memory_available();
-    first = bank_memory_allocate(1);
-    second = bank_memory_allocate(256);
-    CHECK(first && second && bank_memory_size(first) == 256, "allocation and rounding");
+    CHECK(bio_version() == BIO_ABI, "BIOS version");
+    available = bnk_available();
+    first = bnk_alloc(1);
+    second = bnk_alloc(256);
+    CHECK(first && second && bnk_size(first) == 256, "allocation and rounding");
     memset(guard, 0xCC, sizeof(guard));
-    CHECK(bank_memory_write(second, 0, guard, sizeof(guard)), "set adjacent-block guard");
+    CHECK(bnk_write(second, 0, guard, sizeof(guard)), "set adjacent-block guard");
     for (i = 0; i < 255; ++i)
         data[i + 1] = (unsigned char)i;
-    CHECK(bank_memory_write(first, 1, data + 1, 255), "unaligned write");
+    CHECK(bnk_write(first, 1, data + 1, 255), "unaligned write");
     memset(data, 0xA5, sizeof(data));
-    CHECK(bank_memory_read(first, 1, data + 1, 255), "unaligned read");
+    CHECK(bnk_read(first, 1, data + 1, 255), "unaligned read");
     CHECK(data[0] == 0xA5 && data[256] == 0xA5, "host buffer guards");
     for (i = 0; i < 255; ++i)
         CHECK(data[i + 1] == (unsigned char)i, "chunk contents");
-    CHECK(bank_memory_read(second, 0, data, sizeof(guard)), "read adjacent-block guard");
+    CHECK(bnk_read(second, 0, data, sizeof(guard)), "read adjacent-block guard");
     CHECK(!memcmp(data, guard, sizeof(guard)), "adjacent block preserved");
-    CHECK(!bank_memory_read(first, 256, data, 1), "object bounds");
-    CHECK(bank_memory_last_error() == BANK_BIOS_ARGUMENT, "bounds status");
-    CHECK(!bank_memory_write(first, 0xFFFF, data, 16) &&
-          bank_memory_last_error() == BANK_BIOS_ARGUMENT, "offset overflow");
-    CHECK(!bank_memory_write(first, 1, data, 0xFFFF) &&
-          bank_memory_last_error() == BANK_BIOS_ARGUMENT, "length overflow");
-    CHECK(!bank_memory_write(first, 0, (void *)0xFEF1, 16) &&
-          bank_memory_last_error() == BANK_BIOS_ARGUMENT, "aligned base overflow");
-    CHECK(!bank_memory_read(first, 0, 0, 1), "null unaligned buffer");
-    CHECK(!bank_memory_read(first, 0, 0, 16), "null aligned buffer");
-    CHECK(bank_memory_read(first, 256, 0, 0), "zero-length read");
-    CHECK(bank_memory_write(first, 256, 0, 0), "zero-length write");
-    CHECK(!bank_memory_write(first, 257, 0, 0) &&
-          bank_memory_last_error() == BANK_BIOS_ARGUMENT, "zero-length object bounds");
-    CHECK(!bank_memory_size(first + 1), "interior handle");
-    CHECK(bank_memory_last_error() == BANK_BIOS_HANDLE, "handle status");
-    CHECK(!bank_memory_read(first + 1, 0, data, 16) &&
-          bank_memory_last_error() == BANK_BIOS_HANDLE, "interior copy handle");
-    CHECK(!bank_memory_read(0, 0, data, 16) &&
-          bank_memory_last_error() == BANK_BIOS_HANDLE, "null copy handle");
-    CHECK(!bank_memory_read(0xDD00, 0, data, 16) &&
-          bank_memory_last_error() == BANK_BIOS_HANDLE, "unallocated pool page");
-    CHECK(!bank_memory_read(0xB000, 0, data, 16) &&
-          bank_memory_last_error() == BANK_BIOS_HANDLE, "page outside any extent");
-    CHECK(!bank_memory_read(first, 0x2000, data, 16) &&
-          bank_memory_last_error() == BANK_BIOS_ARGUMENT, "offset reaches next extent");
-    CHECK(bank_memory_read(0xC000, 0x07F0, data, 16) &&
-          !bank_memory_read(0xC000, 0x07F1, data, 16) &&
-          bank_memory_last_error() == BANK_BIOS_ARGUMENT, "pinned stack extent bounds");
-    CHECK(bank_memory_read(0x0100, 0xBEF0, data, 16) &&
-          !bank_memory_read(0x0100, 0xBF00, data, 1), "pinned library extent bounds");
-    CHECK(bank_memory_free(first), "free");
-    CHECK(!bank_memory_read(first, 0, data, 1) &&
-          !bank_memory_free(first), "stale handle and double free");
-    CHECK(bank_memory_free(second) && bfree(0) &&
-          bank_memory_available() == available, "full heap recovery and short symbol alias");
-    CHECK(bank_memory_reset() && !bank_memory_write(first, 0, data, 16) &&
-          bank_memory_last_error() == BANK_BIOS_HANDLE, "reset invalidates copy bounds");
-    CHECK(bank_bios_version() == BMBIOS_ABI, "SDK returns to caller bank");
-    CHECK(!check_context() && bank_memory_available() == available, "BDOS contexts and cleanup");
-    puts("PASS: BANKSDK memory bounds and cleanup.");
+    CHECK(!bnk_read(first, 256, data, 1), "object bounds");
+    CHECK(bnk_last_error() == BIO_ARGUMENT, "bounds status");
+    CHECK(!bnk_write(first, 0xFFFF, data, 16) &&
+          bnk_last_error() == BIO_ARGUMENT, "offset overflow");
+    CHECK(!bnk_write(first, 1, data, 0xFFFF) &&
+          bnk_last_error() == BIO_ARGUMENT, "length overflow");
+    CHECK(!bnk_write(first, 0, (void *)0xFEF1, 16) &&
+          bnk_last_error() == BIO_ARGUMENT, "aligned base overflow");
+    CHECK(!bnk_read(first, 0, 0, 1), "null unaligned buffer");
+    CHECK(!bnk_read(first, 0, 0, 16), "null aligned buffer");
+    CHECK(bnk_read(first, 256, 0, 0), "zero-length read");
+    CHECK(bnk_write(first, 256, 0, 0), "zero-length write");
+    CHECK(!bnk_write(first, 257, 0, 0) &&
+          bnk_last_error() == BIO_ARGUMENT, "zero-length object bounds");
+    CHECK(!bnk_size(first + 1), "interior handle");
+    CHECK(bnk_last_error() == BIO_HANDLE, "handle status");
+    CHECK(!bnk_read(first + 1, 0, data, 16) &&
+          bnk_last_error() == BIO_HANDLE, "interior copy handle");
+    CHECK(!bnk_read(0, 0, data, 16) &&
+          bnk_last_error() == BIO_HANDLE, "null copy handle");
+    CHECK(!bnk_read(0xDD00, 0, data, 16) &&
+          bnk_last_error() == BIO_HANDLE, "unallocated pool page");
+    CHECK(!bnk_read(0xB000, 0, data, 16) &&
+          bnk_last_error() == BIO_HANDLE, "page outside any extent");
+    CHECK(!bnk_read(first, 0x2000, data, 16) &&
+          bnk_last_error() == BIO_ARGUMENT, "offset reaches next extent");
+    CHECK(bnk_read(0xC000, 0x07F0, data, 16) &&
+          !bnk_read(0xC000, 0x07F1, data, 16) &&
+          bnk_last_error() == BIO_ARGUMENT, "pinned stack extent bounds");
+    CHECK(bnk_read(0x0100, 0xBEF0, data, 16) &&
+          !bnk_read(0x0100, 0xBF00, data, 1), "pinned library extent bounds");
+    CHECK(bnk_free(first), "free");
+    CHECK(!bnk_read(first, 0, data, 1) &&
+          !bnk_free(first), "stale handle and double free");
+    CHECK(bnk_free(second) && bnk_free(0) &&
+          bnk_available() == available, "full heap recovery");
+    CHECK(bnk_reset() && !bnk_write(first, 0, data, 16) &&
+          bnk_last_error() == BIO_HANDLE, "reset invalidates copy bounds");
+    CHECK(bio_version() == BIO_ABI, "SDK returns to caller bank");
+    CHECK(!check_context() && bnk_available() == available, "BDOS contexts and cleanup");
+    puts("PASS: banked memory bounds and cleanup.");
     return 0;
 }
 """
@@ -159,7 +158,7 @@ class BankSdkExecution(unittest.TestCase):
     def setUpClass(cls):
         root = Path(__file__).resolve().parents[3]
         bank1_system_boot_z80_test.BankOneSystemBoot.setUpClass()
-        temporary = tempfile.TemporaryDirectory(prefix="banksdk-check-")
+        temporary = tempfile.TemporaryDirectory(prefix="bank-sdk-check-")
         cls.addClassCleanup(temporary.cleanup)
         cls.folder = Path(temporary.name)
         shutil.copytree(root / "build/z80-fixtures/sdk/build", cls.folder / "build")
@@ -193,7 +192,7 @@ class BankSdkExecution(unittest.TestCase):
         system.case.command("D:")
         output = system.case.command("SDKCHECK")
         self.assertNotIn(b"FAIL:", output, output.decode(errors="replace"))
-        self.assertIn(b"PASS: BANKSDK memory bounds and cleanup.", output)
+        self.assertIn(b"PASS: banked memory bounds and cleanup.", output)
         self.assertTrue(system.case.command("A:").endswith(b"A>"))
 
     def test_checked_copy_cycle_budget(self):

@@ -187,7 +187,7 @@ dcc-projects=lib, doctor, docgen
 ```
 
 For ISAM, the `lib` child generates its typed bank library and host API before
-`doctor` and `docgen` compile `B1HOST.C` plus BANKSDK modules. `dcc-projects`
+`doctor` and `docgen` compile `B1HOST.C` plus `DXSVC.C`. `dcc-projects`
 must remain in the root config, not a command-line override.
 
 ## Test and debug

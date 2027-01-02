@@ -180,7 +180,7 @@
 		},
 		{
 			"label": "11 - Test CP/M system and banked memory in emulator",
-			"detail": "Regression suite: CP/M boot, bank-1 BDOS, banked memory/BANKSDK, emulator instructions and FT transfer. Run after Z80, BIOS/BDOS or emulator changes. Pico and session disks untouched.",
+			"detail": "Regression suite: CP/M boot, bank-1 BDOS, banked-memory SDK, emulator instructions and FT transfer. Run after Z80, BIOS/BDOS or emulator changes. Pico and session disks untouched.",
 			"type": "process",
 			"command": "python3",
 			"args": ["scripts/z80_docker.py", "test"],

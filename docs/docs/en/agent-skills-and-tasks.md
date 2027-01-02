@@ -21,7 +21,7 @@ recommended clean setup.
 
 | Skill | Use it for |
 | --- | --- |
-| [`banked-memory-apps`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/banked-memory-apps) | Bank-0 hosts, bank-1 `.LIB` services, BANKSDK contracts and banked-memory lifecycle/budgets |
+| [`banked-memory-apps`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/banked-memory-apps) | Bank-0 hosts, bank-1 `.LIB` services, DXSVC bank contracts and banked-memory lifecycle/budgets |
 | [`flash-cpm-disks`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/flash-cpm-disks) | Selective CP/M disk-image flashing without rebuilding firmware |
 | [`jlcpcb-gerbers`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/jlcpcb-gerbers) | JLCPCB fabrication files, DFM review and partial-SMT BOM/CPL placement |
 | [`kicad-pcb`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/.github/skills/kicad-pcb) | KiCad schematics, footprints, placement, routing, ERC/DRC and trace validation |
@@ -81,7 +81,7 @@ Pico firmware build tasks use CMake `Release` mode (`-O3` for C and C++).
 | --- | --- |
 | **09 - Run interactive CP/M emulator (Docker)** | Start CP/M with Docker from the checked-in images on macOS, Linux or Windows, with a browser terminal and audio. Stop with Ctrl+] to save disk changes back for Pico deployment. |
 | **10 - Run interactive CP/M emulator (Apple Container, macOS)** | Start the same CP/M workflow with Apple Container on macOS. |
-| **11 - Test CP/M system and banked memory in emulator** | Run CP/M boot, banked-memory/BANKSDK, emulator and FT-transfer regressions; does not change Pico or session disks. |
+| **11 - Test CP/M system and banked memory in emulator** | Run CP/M boot, banked-memory SDK, emulator and FT-transfer regressions; does not change Pico or session disks. |
 | **12 - Build CP/M application disks** (default build) | Choose A–D or all drives. Build the selected drives' apps and shared apps, then validate and update the corresponding checked-in native images. Flash separately to deploy. |
 
 Stop the emulator before building apps or flashing disks. See

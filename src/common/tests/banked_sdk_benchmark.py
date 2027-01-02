@@ -1,4 +1,4 @@
-"""Measure linked BANKMEM entry points, excluding Pico waits."""
+"""Measure linked bnk_* entry points, excluding Pico waits."""
 
 import argparse
 import json
@@ -47,21 +47,21 @@ def measure(image: Path, writing: bool, chunk: int, interrupts: bool = False) ->
                 return machine.hl, ticks
         raise AssertionError(f"{name} did not return")
 
-    handle = call("_BMALL", 4096)[0]
+    handle = call("_BNK_A", 4096)[0]
     assert handle == 0xC800
     payload = bytes(((i * 73) ^ (i >> 8)) & 255 for i in range(4096))
     machine.memory[0x9000:0xA000] = payload if writing else b"\xEE" * 4096
     fixture.banks[1][handle:handle + 4096] = b"\xEE" * 4096 if writing else payload
     switches = ticks = 0
     for offset in range(0, 4096, chunk):
-        result, elapsed = call("_BWRIT" if writing else "_BREAD",
+        result, elapsed = call("_BNK_W" if writing else "_BNK_R",
                                handle, offset, 0x9000 + offset, chunk)
         assert result == 1
         ticks += elapsed
     actual = (fixture.banks[1][handle:handle + 4096] if writing else
               machine.memory[0x9000:0xA000])
     assert bytes(actual) == payload
-    assert int.from_bytes(machine.memory[symbols["_BMRES"]:symbols["_BMRES"] + 2],
+    assert int.from_bytes(machine.memory[symbols["_IO_BA"]:symbols["_IO_BA"] + 2],
                           "little") == 0
     return {"direction": "write" if writing else "read", "chunk_bytes": chunk,
             "bytes": 4096, "tstates": ticks, "bank_switches": switches}

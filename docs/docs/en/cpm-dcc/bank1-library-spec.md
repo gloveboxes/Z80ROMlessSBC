@@ -13,7 +13,7 @@ vector. Bank-0 console calls remain local. One DCC library can be loaded at
 | `0100h–(heap_base-1)` | Fixed library image, static data and BSS |
 | `heap_base–(C800h-stack-1)` | Library DCC `malloc` heap |
 | `(C800h-stack)–C7FFh` | Library call stack, configured by the `.LIB` header |
-| `C800h–DDFFh` | General `bmalloc` pool, 5,632 bytes |
+| `C800h–DDFFh` | General `bnk_alloc` pool, 5,632 bytes |
 | `DE00h–E5FFh` | BDOS proxy, loader, exports and service stack |
 | `E600h–EDFFh` | Pinned extent allocator and metadata |
 | `EE00h–FB3Fh` | Authoritative CP/M 2.2 BDOS |
@@ -21,7 +21,7 @@ vector. Bank-0 console calls remain local. One DCC library can be loaded at
 | `FB80h–FEFFh` | BIOS buffer and core |
 | `FF00h–FFFFh` | Mirrored bank-switch gateway |
 
-The library image, C stack, and allocator are pinned. `breset` resets only the
+The library image, C stack, and allocator are pinned. `bnk_reset` resets only the
 general pool; it does not unload the library or reset its DCC heap.
 Each CCP-launched `.COM` starts with all 5,632 pool bytes available and no
 loaded library. The application-start service discards the previous app's
@@ -34,7 +34,7 @@ initialization itself is nondestructive.
 A library owns the fixed region `0100h–C7FFh` (50,944 bytes). Its image,
 BSS, DCC `malloc` heap and call stack share that region; only the stack size
 is chosen explicitly. Everything from `C800h` up is outside the library: the
-shared `bmalloc` pool, then pinned resident code loaded and verified by the
+shared `bnk_alloc` pool, then pinned resident code loaded and verified by the
 firmware at boot.
 
 ```text
@@ -50,7 +50,7 @@ firmware at boot.
        +-----------------------------+  __hlimit = C800h - stack
        | Call stack                  |  256..2048 bytes, grows down
 C800h  +-----------------------------+  ---- shared pool ----
-       | bmalloc pool                |  5,632 bytes, 22 x 256-byte extents
+       | bnk_alloc pool              |  5,632 bytes, 22 x 256-byte extents
 DE00h  +-----------------------------+  ---- pinned resident services ----
        | BDOS proxy                  |  E=6, used by the bank-0 BDOS shim
 DE8Eh  | Loader, search, request and |  library request record at DF20h,
@@ -178,7 +178,7 @@ the library source; no handwritten API header or JSON interface is needed.
 Run `dccmake dcc-contract-only=true` in the root to generate the client
 contract without assembly or linking; COM children are skipped. Normal builds
 refresh it automatically. Clients include the generated header and compile
-the generated wrappers with BANKLIB/BIOSBANK. `dccmake -help` describes the
+the generated wrappers with `DXSVC.C`. `dccmake -help` describes the
 workflow. A header path instead of `auto` validates a handwritten contract
 against the same discovered, signed exports. M80 public symbols are limited
 to six characters; generated adapter names are unique within that limit.
@@ -194,7 +194,7 @@ these C lifecycle hooks are SDK policy, not CP/M BDOS functions.
 
 The resident dispatcher publishes a per-call two-byte token at the public
 `E4D6h` ABI data address. The runtime never reuses a token within one
-application's lifetime: after 65,534 invocations it returns `BL_EXHAUSTED` rather than
+application's lifetime: after 65,534 invocations it returns `LIB_EXHAUSTED` rather than
 wrapping, reserving the last token for unload cleanup.
 Bank-1 object constructors may use the token as an opaque handle.
 
@@ -215,20 +215,18 @@ is the maintained example.
 
 ## Typed calls and object ownership
 
-The SDK's preferred C names are descriptive: `bank_library_open`,
-`bank_library_call`, `bank_library_last_error`, `bank_memory_allocate` and
-the other `bank_library_*`, `bank_memory_*` and `bank_bios_*` operations.
-Header aliases map them to six-character M80/L80 public symbols, which the
-text below and generated wrappers also use; aliases add no wrapper call.
+The SDK groups its C names by prefix: `lib_*` for typed libraries, `bnk_*` for
+checked pool memory and `bio_*` for the raw BIOS adapter. M80/L80 keep six
+significant characters, so the header aliases names that would collide to
+distinct `dx_*` symbols; aliases add no wrapper call.
 
 Shared client-side support lives in
-[`examples/BANKSDK`](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/BANKSDK),
-separate from runnable examples. The reusable host runtime lives in
-[`BANKLIB.H`](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/examples/BANKSDK/BANKLIB.H)
-and its matching C implementation; BANKMEM and BIOSBANK provide checked memory
-access and the BIOS calling-convention adapter. `blname` and `blsig` enumerate loaded
-exports without a manifest. `blcall` checks the expected complete signature
-before executing anything. `blerr` reports transport, format,
+the platform SDK, [`DXSVC.H`](https://github.com/gloveboxes/z80-cpm-dcc-apps/blob/main/COMMON/DXSVC.H) and
+[`DXSVC.C`](https://github.com/gloveboxes/z80-cpm-dcc-apps/blob/main/COMMON/DXSVC.C), with the
+service, sound and display APIs. Unused bank code is stripped at link time.
+`lib_export_name` and `lib_export_signature` enumerate loaded
+exports without a manifest. `lib_call` checks the expected complete signature
+before executing anything. `lib_last_error` reports transport, format,
 signature, allocation, bounds, lifecycle, and cleanup failures separately
 from an exported function's ordinary result.
 
@@ -236,13 +234,13 @@ Open reserves one 512-byte bank-1 extent, first for FCB staging and then reused
 for bounded call frames; close and failed open release it. Successful
 steady-state calls perform no allocations/frees. Generated wrappers retain one
 four-byte binding per export, checking its complete canonical signature once
-per module generation. Raw `blcall` still validates the signature every time.
+per module generation. Raw `lib_call` still validates the signature every time.
 Invalidation/reload advances generation; RESET advances pool epoch. Before
 writing a cached frame the SDK compares its bank-0 count of pool resets with
 the value recorded at open, and resident CALL validates generation and epoch.
-Stale ownership returns `BL_STALE` and never frees or overwrites a possibly
+Stale ownership returns `LIB_STALE` and never frees or overwrites a possibly
 reassigned extent. Applications reset the pool only through the SDK
-(`bank_memory_reset` or `bank_bios_reset`), which maintains that count. Metadata is immutable while loaded: raw debug
+(`bnk_reset` or `bio_reset`), which maintains that count. Metadata is immutable while loaded: raw debug
 writes require invalidate/reload.
 
 A two-byte frame-length prefix lets the generated adapter reject malformed
@@ -313,7 +311,7 @@ bank-switch allocator, call bank-0 addresses, or use a bank-0 pointer directly.
 
 The bank-1 BIOS warm-boot vector enters the mirrored `FB40h` trampoline and
 returns to bank-0 warm boot. The same slot holds the extent lookup used by
-checked `bread`/`bwrite` transfers. Drive A's system tracks contain the bank-0 BDOS
+checked `bnk_read`/`bnk_write` transfers. Drive A's system tracks contain the bank-0 BDOS
 shim so warm boot restores the same arrangement. The firmware holds the
 bank-1 BDOS/loader image; the CP/M boot image supplies the bank-0 shim and
 matching gateway. Flash both firmware and CP/M system image for this ABI.

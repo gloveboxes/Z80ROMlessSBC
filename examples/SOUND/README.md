@@ -1,7 +1,7 @@
 # SOUND: speaker engine tour
 
 A self-checking tour of the port `0x15` speaker through the `snd_*` API in
-[DXSVC](https://github.com/gloveboxes/esp32-altair-8800/tree/main/Apps/COMMON).
+[DXSVC](../../Apps/COMMON/README.md).
 It plays all ten effect primitives (including a do-re-mi note sequence), all
 63 presets, scaled playback, and the priority, queue, live-update, clear and
 stop feedback paths. Each request's status result is checked; the summary
@@ -13,8 +13,7 @@ engine keeps playing, so the program never times sounds itself.
 Build from this folder:
 
 ```sh
-DCC_DIR=/path/to/dcc DXSVC_DIR=/path/to/esp32-altair-8800/Apps/COMMON \
-  /path/to/dcc/dccmake
+DCC_DIR=/path/to/dcc /path/to/dcc/dccmake
 ```
 
 The interactive launcher rebuilds `SOUND.COM` when it finds the DXSVC SDK

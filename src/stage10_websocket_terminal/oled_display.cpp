@@ -154,6 +154,7 @@ constexpr GlyphRows glyph_rows(char c) {
   case 'y': return {0, 17, 17, 15, 1, 17, 14};
   case 'z': return {0, 0, 31, 2, 4, 8, 31};
   case '-': return {0, 0, 0, 14, 0, 0, 0};
+  case '/': return {1, 1, 2, 4, 8, 16, 16};
   case '.': return {0, 0, 0, 0, 0, 0, 4};
   case ':': return {0, 0, 4, 0, 0, 4, 0};
   case '_': return {0, 0, 0, 0, 0, 0, 31};

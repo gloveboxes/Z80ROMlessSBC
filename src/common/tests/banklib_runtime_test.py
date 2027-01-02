@@ -13,6 +13,7 @@ class BankLibraryRuntime(unittest.TestCase):
             executable = Path(directory) / "runtime-test"
             subprocess.run(
                 ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                 "-I", str(source.parents[3] / "Apps/COMMON"),
                  str(source), "-o", str(executable)],
                 check=True, capture_output=True, text=True)
             result = subprocess.run(

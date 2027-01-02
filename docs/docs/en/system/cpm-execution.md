@@ -20,7 +20,7 @@ The gateway at `FF00h` and trampoline at `FB40h` are mirrored in both banks,
 allowing instruction fetches to continue across changes to A16.
 
 DCC supports [fixed-address bank-1 libraries](https://davidly.github.io/dcc/02-build-and-link/#fixed-address-bank-1-libraries).
-A bank-0 `.COM` calls a bank-1 `.LIB` through generated wrappers and BANKSDK.
+A bank-0 `.COM` calls a bank-1 `.LIB` through generated wrappers and the DXSVC SDK.
 Arguments are copied into bounded frames and calls are synchronous.
 See [LIBDEMO](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/LIBDEMO)
 and the [library specification](../cpm-dcc/bank1-library-spec.md).
@@ -156,7 +156,7 @@ The mirrored extension is always present, so applications call it without a chec
 | `FF06h` | INFO | HL=`0100h`, DE=`C800h`, BC=`1600h` |
 | `FF10h` | Service | E selects the operation below |
 
-Applications should use BANKSDK's checked handles and transfer wrappers.
+Applications should use the DXSVC SDK's checked handles and transfer wrappers.
 
 | Transfer | Requirements |
 | --- | --- |
@@ -193,7 +193,7 @@ library and its heap. Direct program chaining must manage cleanup.
 
 ??? info "Descriptor, request record and result codes"
 
-    `bank_bios_query()` returns the 48-byte little-endian descriptor:
+    `bio_query()` returns the 48-byte little-endian descriptor:
 
     | Word | Meaning |
     | --- | --- |
@@ -238,7 +238,7 @@ library and its heap. Direct program chaining must manage cleanup.
     | 10 | EXHAUSTED |
 
     Function results are separate from BIOS status. The C library also exposes
-    its own `BL_*` codes in [BANKLIB.H](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/examples/BANKSDK/BANKLIB.H).
+    its own `LIB_*` codes in [DXSVC.H](https://github.com/gloveboxes/z80-cpm-dcc-apps/blob/main/COMMON/DXSVC.H).
 
 #### Stack switch and return
 
@@ -257,5 +257,5 @@ for typed calls and ownership rules.
 - [CP/M image construction and BIOS](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/src/cpm)
 - [Banked transfer gateway](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/banked_transfer.asm)
   and [resident services](https://github.com/gloveboxes/Z80ROMlessSBC/blob/main/src/common/banked_extensions.asm)
-- [BANKSDK](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/BANKSDK)
+- [DXSVC banked-memory guide](https://github.com/gloveboxes/z80-cpm-dcc-apps/blob/main/COMMON/BANKED-MEMORY.md)
   and [LIBDEMO](https://github.com/gloveboxes/Z80ROMlessSBC/tree/main/examples/LIBDEMO).

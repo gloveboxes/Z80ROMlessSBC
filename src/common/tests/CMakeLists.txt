@@ -277,6 +277,7 @@ else()
 endif()
 
 add_executable(banklib_runtime_test banklib_runtime_test.c)
+target_include_directories(banklib_runtime_test PRIVATE ../../../Apps/COMMON)
 target_compile_features(banklib_runtime_test PRIVATE c_std_11)
 target_compile_options(banklib_runtime_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME bank_library_transport COMMAND banklib_runtime_test)

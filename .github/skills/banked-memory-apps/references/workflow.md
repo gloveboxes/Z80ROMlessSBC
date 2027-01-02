@@ -1,7 +1,7 @@
 # Banked-Memory Applications
 
 Build a bank-0 CP/M host and a bank-1 DCC service using the maintained typed
-library workflow. Reuse BANKSDK and generated adapters rather than introducing
+library workflow. Reuse the DXSVC SDK and generated adapters rather than introducing
 another bank-switch mechanism or handwritten marshalling.
 
 Paths in commands are relative to the repository root unless stated otherwise.
@@ -15,10 +15,8 @@ Paths in commands are relative to the repository root unless stated otherwise.
 - [Library source](../../../../examples/LIBDEMO/lib/DATA.C) and
   [host tests](../../../../examples/LIBDEMO/host/DATATEST.C):
   maintained scalar, buffer, record, file, handle, and lifecycle examples.
-- [BANKSDK guide](../../../../examples/BANKSDK/README.md) and public headers
-  [BANKLIB.H](../../../../examples/BANKSDK/BANKLIB.H),
-  [BANKMEM.H](../../../../examples/BANKSDK/BANKMEM.H), and
-  [BIOSBANK.H](../../../../examples/BANKSDK/BIOSBANK.H):
+- [Banked-memory SDK guide](../../../../Apps/COMMON/BANKED-MEMORY.md) and
+  [DXSVC.H](../../../../Apps/COMMON/DXSVC.H):
   supported operations, status codes, and calling conventions.
 - [BIOS ABI](../../../../docs/docs/en/system/cpm-execution.md#banked-memory-bios-extension-abi-10):
   capability discovery and versioned library control records.
@@ -54,7 +52,7 @@ deployment; an application build alone does not authorize hardware access.
   the call stack, whose upper boundary is `C800h`. Stack requirements are
   256-byte aligned, up to 2 KiB; the sample requests 512 bytes.
 - The `C800h`-`DDFFh` general bank-memory pool is only 5,632 bytes and is
-  distinct from the library's DCC `malloc` heap. `breset` resets only that pool;
+  distinct from the library's DCC `malloc` heap. `bnk_reset` resets only that pool;
   it does not unload the library or reset its DCC heap.
 - Open reserves a 512-byte bank-1 workspace. Successful steady-state calls
   reuse it without allocating/freeing; preserve that property.
@@ -88,13 +86,11 @@ Preserve separate `lib/`, `host/`, generated-contract, and build directories.
    No pointer fields, nested/anonymous structs, unions, bitfields, qualified
    members, or by-value aggregates. Record pointers cannot be NULL.
 5. Include the generated API header in clients and compile the generated host
-   wrappers with BANKLIB and BIOSBANK, as the host configuration does.
+   wrappers with `DXSVC.C`, as the host configuration does.
    Do not hand-edit generated files, duplicate their declarations, or invent a
    JSON manifest. Generate contracts before implementing a dependent client.
-6. Use descriptive SDK names such as `bank_library_open`,
-   `bank_library_call`, `bank_library_last_error`, and `bank_memory_allocate`
-   where applicable. The six-character symbols they map to are also valid;
-   do not rename generated wrappers or add redundant wrapper layers.
+6. Use the SDK names `lib_*`, `bnk_*` and `bio_*`, not the `dx_*` linker
+   symbols some of them map to. Do not rename generated wrappers or add redundant wrapper layers.
 
 ### Boundary and Ownership Rules
 
@@ -111,17 +107,17 @@ Preserve separate `lib/`, `host/`, generated-contract, and build directories.
   rejected if either argument is writable. OUT records begin zero-filled.
 - Transport rejection leaves caller outputs unchanged. After successful
   dispatch, outputs are copied back even if the ordinary C result reports an
-  application-level failure. Check `bank_library_last_error()` separately
+  application-level failure. Check `lib_last_error()` separately
   from the exported function's result.
 - Keep large objects bank-owned. Validate handle, offset, and length before
   access; invalidate handles on close/replacement/unload. Handles are not
   addresses, persistent identifiers, or a security boundary.
 - Use SDK generation/epoch checks. Reload/invalidation or pool RESET can
-  invalidate cached state; `BL_STALE` must not free or overwrite reassigned
-  extents. Reset the pool only with `bank_memory_reset` or `bank_bios_reset`:
-  BANKLIB detects a recycled call frame from the SDK's bank-0 reset count, so
+  invalidate cached state; `LIB_STALE` must not free or overwrite reassigned
+  extents. Reset the pool only with `bnk_reset` or `bio_reset`:
+  the SDK detects a recycled call frame from the SDK's bank-0 reset count, so
   a raw gateway RESET is unsupported. Tokens are not reused during the
-  resident runtime's lifetime; propagate `BL_EXHAUSTED` rather than wrapping
+  resident runtime's lifetime; propagate `LIB_EXHAUSTED` rather than wrapping
   or recycling them.
 - Use automatic SDK `onload`/`onunload` lifecycle handling. Release outstanding
   files and objects on unload and leave no committed DCC heap. Do not bypass

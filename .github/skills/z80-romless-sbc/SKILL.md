@@ -19,7 +19,7 @@ user-invocable: true
 
 Use [disk flashing](../flash-cpm-disks/SKILL.md) for disk-only replacements,
 [MkDocs documentation](../mkdocs-docs/SKILL.md) for site pages,
-[banked applications](../banked-memory-apps/SKILL.md) for DCC/BANKSDK work,
+[banked applications](../banked-memory-apps/SKILL.md) for DCC/DXSVC bank work,
 [KiCad PCB](../kicad-pcb/SKILL.md) for layout/routing,
 [JLCPCB](../jlcpcb-gerbers/SKILL.md) for manufacturing, and
 [Rigol scope](../rigol-scope/SKILL.md) for DHO814 captures.

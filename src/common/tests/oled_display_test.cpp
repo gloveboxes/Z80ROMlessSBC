@@ -576,13 +576,20 @@ static void test_booting_screen() {
     assert(z80_oled_quiescent() && machine.transactions.size() == writes + 1);
     assert(machine.transactions.back().size() <= 8 + 95);
     memset(expected + 384, 0, 128);
-    reference_text(expected, (128 - (6 * strlen(text) - 1)) / 2, 24, text);
+    unsigned left = (128 - (6 * strlen(text) - 1)) / 2;
+    reference_text(expected, left, 24, text);
+    // Check the slash independently of the firmware's glyph table.
+    constexpr uint8_t slash_columns[] = {0x60, 0x10, 0x08, 0x04, 0x03};
+    unsigned slash_x = left + 6 * (strchr(text, '/') - text);
+    memcpy(expected + 384 + slash_x, slash_columns, sizeof(slash_columns));
     assert(!memcmp(expected, oled_display::confirmed, sizeof(expected)));
     z80_oled_show_boot_progress(verifying, bank, completed, total);
     assert(machine.transactions.size() == writes + 1);
   };
   check_progress(false, 0, 0, 65536, "LOAD B0  0/64K");
   check_progress(false, 0, 4096, 65536, "LOAD B0  4/64K");
+  check_progress(false, 0, 57344, 65536, "LOAD B0 56/64K");
+  check_progress(true, 0, 4096, 65536, "VERIFY B0  4/64K");
   check_progress(true, 0, 65536, 65536, "VERIFY B0 64/64K");
   check_progress(false, 1, 0, 8960, "LOAD B1  0/9K");
   check_progress(true, 1, 8192, 8960, "VERIFY B1  8/9K");

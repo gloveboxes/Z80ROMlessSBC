@@ -2,7 +2,14 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../../../examples/BANKSDK/BANKLIB.C"
+/* Compile the SDK with its banked C code against the bio_* primitives below. */
+#define DXSVC_BANK_TEST
+#include "../../../Apps/COMMON/DXSVC.C"
+#include "../../../Apps/COMMON/tests/SVCCORE.C"
+
+/* The transport never touches a port. */
+int inp(unsigned port) { (void)port; assert(0); return 0; }
+void outp(unsigned port, unsigned value) { (void)port; (void)value; assert(0); }
 
 #define TEST_FRAME 0xC800
 #define TEST_EXPORTS 0xE300
@@ -14,13 +21,13 @@ static unsigned int signature_reads, module_loaded, mock_generation, mock_epoch 
 static unsigned int mock_status, load_status, queries;
 static int fail_read, fail_write, fail_free, fail_load_reply, fail_query, invoking;
 
-unsigned int bmrcnt;
+unsigned int bio_pool_resets;
 
 /* The SDK reset adapter counts every reset the resident allocator accepts. */
 static void sdk_reset(void)
 {
     ++mock_epoch;
-    ++bmrcnt;
+    ++bio_pool_resets;
 }
 
 static void set_word(unsigned char *p, unsigned int offset, unsigned int value)
@@ -29,39 +36,39 @@ static void set_word(unsigned char *p, unsigned int offset, unsigned int value)
     p[offset + 1] = (unsigned char)(value >> 8);
 }
 
-unsigned int bmerr(void) { return mock_status; }
+unsigned int bio_last_error(void) { return mock_status; }
 
-int bmqury(bank_bios_info_t *info)
+int bio_query(bio_info_t *info)
 {
     memset(info, 0, sizeof(*info));
     info->bytes = 48;
     info->revision = 1;
-    info->abi = BMBIOS_ABI;
+    info->abi = BIO_ABI;
     info->library_request = 0xDF20;
     info->library_request_bytes = 32;
     info->image_origin = TEST_ORIGIN;
-    info->frame_bytes = BL_FRAME_MAX;
-    info->signature_bytes = BL_SIGNATURE_MAX;
+    info->frame_bytes = LIB_FRAME_MAX;
+    info->signature_bytes = LIB_SIGNATURE_MAX;
     info->export_count = 8;
     mock_status = 0;
     return 1;
 }
 
-unsigned int bmaloc(unsigned int bytes)
+unsigned int bio_alloc(unsigned int bytes)
 {
-    assert(!extent_live && bytes == BL_FRAME_MAX + 16);
+    assert(!extent_live && bytes == LIB_FRAME_MAX + 16);
     ++allocations;
     extent_live = 1;
     mock_status = 0;
     return TEST_FRAME;
 }
 
-int bmfree(unsigned int handle)
+int bio_free(unsigned int handle)
 {
     assert(handle == TEST_FRAME && extent_live);
     if (fail_free)
     {
-        mock_status = BANK_BIOS_IO;
+        mock_status = BIO_IO;
         return 0;
     }
     ++frees;
@@ -70,7 +77,7 @@ int bmfree(unsigned int handle)
     return 1;
 }
 
-int bmread(unsigned int address, void *target, unsigned int bytes)
+int bio_read(unsigned int address, void *target, unsigned int bytes)
 {
     assert(address + bytes <= sizeof(bank) && !(bytes & 15));
     if (address < TEST_ORIGIN + 64)
@@ -81,7 +88,7 @@ int bmread(unsigned int address, void *target, unsigned int bytes)
     return 1;
 }
 
-int bmwrit(unsigned int address, const void *source, unsigned int bytes)
+int bio_write(unsigned int address, const void *source, unsigned int bytes)
 {
     assert(address + bytes <= sizeof(bank) && !(bytes & 15));
     if (fail_write && address == TEST_FRAME)
@@ -89,7 +96,7 @@ int bmwrit(unsigned int address, const void *source, unsigned int bytes)
     if (address == TEST_FRAME && module_loaded)
     {
         const unsigned char *frame = source;
-        unsigned int i, length = word_at(frame);
+        unsigned int i, length = lib_word_at(frame);
         assert(bytes == ((length + 17U) & 0xFFF0U));
         for (i = length + 2; i < bytes; ++i)
             assert(frame[i] == 0);
@@ -111,15 +118,15 @@ static void descriptor(unsigned char *p)
     set_word(p, 30, mock_epoch);
 }
 
-int bmctrl(unsigned int address, void *buffer)
+int bio_control_library(unsigned int address, void *buffer)
 {
     unsigned char *p = buffer, *frame = bank + TEST_FRAME;
-    unsigned int action = word_at(p + 4), index, length;
-    assert(address == 0xDF20 && word_at(p) == 32 && word_at(p + 2) == 1);
+    unsigned int action = lib_word_at(p + 4), index, length;
+    assert(address == 0xDF20 && lib_word_at(p) == 32 && lib_word_at(p + 2) == 1);
     mock_status = 0;
-    if (action == BANK_LIBRARY_LOAD)
+    if (action == BIO_LIBRARY_LOAD)
     {
-        assert(word_at(p + 12) == TEST_FRAME && extent_live);
+        assert(lib_word_at(p + 12) == TEST_FRAME && extent_live);
         module_loaded = 1;
         ++mock_generation;
         memset(bank + TEST_EXPORTS, 0, 96);
@@ -130,40 +137,40 @@ int bmctrl(unsigned int address, void *buffer)
         bank[TEST_EXPORTS + 22] = 32;
         memcpy(bank + TEST_ORIGIN + 8, "u16(u16)", 9);
         memcpy(bank + TEST_ORIGIN + 32, "u16()", 6);
-        mock_status = fail_load_reply ? BANK_BIOS_IO : load_status;
+        mock_status = fail_load_reply ? BIO_IO : load_status;
         if (load_status)
             module_loaded = 0;
         descriptor(p);
     }
-    else if (action == BANK_LIBRARY_INVALIDATE)
+    else if (action == BIO_LIBRARY_INVALIDATE)
     {
         module_loaded = 0;
         ++mock_generation;
         descriptor(p);
     }
-    else if (action == BANK_LIBRARY_QUERY)
+    else if (action == BIO_LIBRARY_QUERY)
     {
         ++queries;
         if (fail_query)
-            mock_status = BANK_BIOS_IO;
+            mock_status = BIO_IO;
         else
             descriptor(p);
     }
     else
     {
-        /* CALL is submitted without a read-back; see bminvk. */
-        assert(action == BANK_LIBRARY_INVOKE && invoking && module_loaded && extent_live);
-        assert(word_at(p + 12) == TEST_FRAME);
-        index = word_at(p + 10);
-        length = word_at(frame);
+        /* CALL is submitted without a read-back; see bio_invoke_library. */
+        assert(action == BIO_LIBRARY_INVOKE && invoking && module_loaded && extent_live);
+        assert(lib_word_at(p + 12) == TEST_FRAME);
+        index = lib_word_at(p + 10);
+        length = lib_word_at(frame);
         /* Resident dispatch rejects a stale generation or epoch itself. */
-        if (word_at(p + 8) != mock_generation || word_at(p + 30) != mock_epoch)
+        if (lib_word_at(p + 8) != mock_generation || lib_word_at(p + 30) != mock_epoch)
         {
-            set_word(p, 6, BANK_BIOS_STALE);
-            mock_status = BANK_BIOS_STALE;
+            set_word(p, 6, BIO_STALE);
+            mock_status = BIO_STALE;
             return 0;
         }
-        set_word(bank, BL_TOKEN_ADDRESS, word_at(p + 14));
+        set_word(bank, LIB_TOKEN_ADDRESS, lib_word_at(p + 14));
         ++calls;
         if (index == 1)
         {
@@ -172,7 +179,7 @@ int bmctrl(unsigned int address, void *buffer)
             set_word(frame, 2, 1);
         }
         else if (length != 4)
-            mock_status = BANK_BIOS_DISPATCH;
+            mock_status = BIO_DISPATCH;
         else
         {
             assert(index == 0);
@@ -185,13 +192,13 @@ int bmctrl(unsigned int address, void *buffer)
 
 /* The resident service updates its own copy; the caller's record is not
  * read back, so only the status reaches the caller. */
-int bminvk(unsigned int address, void *buffer)
+int bio_invoke_library(unsigned int address, void *buffer)
 {
-    unsigned char resident[BANK_LIBRARY_REQUEST_BYTES];
+    unsigned char resident[BIO_LIBRARY_REQUEST_BYTES];
     int result;
     memcpy(resident, buffer, sizeof(resident));
     invoking = 1;
-    result = bmctrl(address, resident);
+    result = bio_control_library(address, resident);
     invoking = 0;
     return result;
 }
@@ -202,52 +209,52 @@ int main(void)
     char name[9], signature[256];
     unsigned int before, before_reads, before_allocations, before_frees, i;
     unsigned int before_queries;
-    bank_library_binding_t binding = {0, 0};
-    unsigned int statuses[] = {BANK_BIOS_FORMAT, BANK_BIOS_IO};
-    unsigned int errors[] = {BL_FORMAT, BL_IO};
+    lib_binding_t binding = {0, 0};
+    unsigned int statuses[] = {BIO_FORMAT, BIO_IO};
+    unsigned int errors[] = {LIB_FORMAT, LIB_IO};
 
     fail_load_reply = 1;
-    assert(!blopen("DATA.LIB") && blerr() == BL_IO &&
+    assert(!lib_open("DATA.LIB") && lib_last_error() == LIB_IO &&
            !module_loaded && !extent_live);
     fail_load_reply = 0;
     for (i = 0; i < 2; ++i)
     {
         load_status = statuses[i];
-        assert(!blopen("DATA.LIB") && blerr() == errors[i] &&
+        assert(!lib_open("DATA.LIB") && lib_last_error() == errors[i] &&
                !module_loaded && !extent_live);
     }
     load_status = 0;
     fail_write = 1;
-    assert(!blopen("DATA.LIB") && blerr() == BL_IO && !extent_live);
+    assert(!lib_open("DATA.LIB") && lib_last_error() == LIB_IO && !extent_live);
     fail_write = 0;
-    assert(!blopen("../BAD.LIB") && blerr() == BL_ARGUMENT);
-    assert(blopen("B:DATA.LIB") && blerr() == BL_OK && extent_live);
-    assert(blcnt() == 2 && blname(0, name) && !strcmp(name, "ADD"));
-    assert(blsig(0, signature, sizeof(signature)) && !strcmp(signature, "u16(u16)"));
+    assert(!lib_open("../BAD.LIB") && lib_last_error() == LIB_ARGUMENT);
+    assert(lib_open("B:DATA.LIB") && lib_last_error() == LIB_OK && extent_live);
+    assert(lib_export_count() == 2 && lib_export_name(0, name) && !strcmp(name, "ADD"));
+    assert(lib_export_signature(0, signature, sizeof(signature)) && !strcmp(signature, "u16(u16)"));
     memset(maximum_frame, 0xA5, sizeof(maximum_frame));
-    assert(!blcall("ADD", "u16(u16)", maximum_frame, sizeof(maximum_frame)) &&
-           blerr() == BL_DISPATCH && extent_live);
+    assert(!lib_call("ADD", "u16(u16)", maximum_frame, sizeof(maximum_frame)) &&
+           lib_last_error() == LIB_DISPATCH && extent_live);
     for (i = 0; i < sizeof(maximum_frame); ++i)
         assert(maximum_frame[i] == 0xA5);
-    assert(!blsig(0, signature, 3) && blerr() == BL_BOUNDS);
+    assert(!lib_export_signature(0, signature, 3) && lib_last_error() == LIB_BOUNDS);
     before = calls;
-    assert(!blcall("ADD", "i16(i16)", frame, sizeof(frame)) &&
-           blerr() == BL_SIGNATURE && calls == before);
-    assert(!blcall("UNKNOWN", "u16(u16)", frame, sizeof(frame)) &&
-           blerr() == BL_ARGUMENT && calls == before);
-    assert(!blcall("ADD", "u16(u16)", frame, 257) &&
-           blerr() == BL_BOUNDS && calls == before);
-    assert(!blcall("ADD", "u16(u16)", frame, 1) &&
-           blerr() == BL_DISPATCH && frame[0] == 0xA5);
+    assert(!lib_call("ADD", "i16(i16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_SIGNATURE && calls == before);
+    assert(!lib_call("UNKNOWN", "u16(u16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_ARGUMENT && calls == before);
+    assert(!lib_call("ADD", "u16(u16)", frame, 257) &&
+           lib_last_error() == LIB_BOUNDS && calls == before);
+    assert(!lib_call("ADD", "u16(u16)", frame, 1) &&
+           lib_last_error() == LIB_DISPATCH && frame[0] == 0xA5);
     fail_write = 1;
-    assert(!blcall("ADD", "u16(u16)", frame, sizeof(frame)) &&
-           blerr() == BL_IO && frame[0] == 0xA5);
+    assert(!lib_call("ADD", "u16(u16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_IO && frame[0] == 0xA5);
     fail_write = 0;
     fail_read = 1;
-    assert(!blcall("ADD", "u16(u16)", frame, sizeof(frame)) &&
-           blerr() == BL_IO && frame[0] == 0xA5);
+    assert(!lib_call("ADD", "u16(u16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_IO && frame[0] == 0xA5);
     fail_read = 0;
-    assert(bank_library_call_bound(&binding, "ADD", "u16(u16)", frame, sizeof(frame)));
+    assert(lib_call_bound(&binding, "ADD", "u16(u16)", frame, sizeof(frame)));
     before_reads = signature_reads;
     before_allocations = allocations;
     before_frees = frees;
@@ -255,21 +262,21 @@ int main(void)
     /* Steady-state calls stay in bank 0 until the frame is written. */
     fail_query = 1;
     for (i = 0; i < 20; ++i)
-        assert(bank_library_call_bound(&binding, "ADD", "u16(u16)", frame, sizeof(frame)) &&
-               blerr() == BL_OK && frame[0] == 12);
+        assert(lib_call_bound(&binding, "ADD", "u16(u16)", frame, sizeof(frame)) &&
+               lib_last_error() == LIB_OK && frame[0] == 12);
     assert(signature_reads == before_reads && allocations == before_allocations &&
            frees == before_frees && queries == before_queries);
-    assert(word_at(bank + BL_TOKEN_ADDRESS) == serial);
-    assert(!blchk() && blerr() == BL_IO && queries == before_queries + 1 && extent_live);
+    assert(lib_word_at(bank + LIB_TOKEN_ADDRESS) == lib_serial);
+    assert(!lib_check() && lib_last_error() == LIB_IO && queries == before_queries + 1 && extent_live);
     fail_query = 0;
-    assert(blchk() && blerr() == BL_OK);
+    assert(lib_check() && lib_last_error() == LIB_OK);
     fail_free = 1;
-    assert(!blclos() && blerr() == BL_CLEANUP && extent_live && !module_loaded);
+    assert(!lib_close() && lib_last_error() == LIB_CLEANUP && extent_live && !module_loaded);
     fail_free = 0;
-    assert(blclos() && blerr() == BL_OK && !extent_live);
-    assert(blopen("DATA"));
+    assert(lib_close() && lib_last_error() == LIB_OK && !extent_live);
+    assert(lib_open("DATA"));
     before_reads = signature_reads;
-    assert(bank_library_call_bound(&binding, "ADD", "u16(u16)", frame, sizeof(frame)));
+    assert(lib_call_bound(&binding, "ADD", "u16(u16)", frame, sizeof(frame)));
     assert(signature_reads == before_reads + 1 && binding.generation == mock_generation);
     before_frees = frees;
     before = calls;
@@ -277,45 +284,45 @@ int main(void)
      * may be written or freed there, by either kind of call or by close. */
     sdk_reset();
     memset(bank + TEST_FRAME, 0x5A, 512);
-    assert(!blcall("ADD", "u16(u16)", frame, sizeof(frame)) &&
-           blerr() == BL_STALE && !workspace);
-    assert(!bank_library_call_bound(&binding, "ADD", "u16(u16)", frame, sizeof(frame)) &&
-           blerr() == BL_STALE);
-    assert(!blclos() && blerr() == BL_STALE && frees == before_frees && calls == before);
+    assert(!lib_call("ADD", "u16(u16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_STALE && !lib_workspace);
+    assert(!lib_call_bound(&binding, "ADD", "u16(u16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_STALE);
+    assert(!lib_close() && lib_last_error() == LIB_STALE && frees == before_frees && calls == before);
     for (i = 0; i < 512; ++i)
         assert(bank[TEST_FRAME + i] == 0x5A);
     extent_live = 0;
     /* Reopening records the current reset count. */
-    assert(blopen("DATA") && blcall("ADD", "u16(u16)", frame, sizeof(frame)));
-    assert(blclos() && blerr() == BL_OK && !extent_live);
-    assert(blopen("DATA"));
+    assert(lib_open("DATA") && lib_call("ADD", "u16(u16)", frame, sizeof(frame)));
+    assert(lib_close() && lib_last_error() == LIB_OK && !extent_live);
+    assert(lib_open("DATA"));
     /* A reset that bypasses the SDK is still refused by resident dispatch. */
     before = calls;
     before_frees = frees;
     ++mock_epoch;
-    assert(!blcall("ADD", "u16(u16)", frame, sizeof(frame)) &&
-           blerr() == BL_STALE && calls == before);
-    assert(!blclos() && blerr() == BL_STALE && frees == before_frees && !workspace);
+    assert(!lib_call("ADD", "u16(u16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_STALE && calls == before);
+    assert(!lib_close() && lib_last_error() == LIB_STALE && frees == before_frees && !lib_workspace);
     extent_live = 0;
-    assert(blopen("DATA"));
+    assert(lib_open("DATA"));
     before = calls;
     ++mock_generation;
-    assert(!blcall("ADD", "u16(u16)", frame, sizeof(frame)) &&
-           blerr() == BL_STALE && calls == before);
-    assert(!blclos() && blerr() == BL_STALE && !extent_live && module_loaded);
+    assert(!lib_call("ADD", "u16(u16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_STALE && calls == before);
+    assert(!lib_close() && lib_last_error() == LIB_STALE && !extent_live && module_loaded);
     module_loaded = 0;
-    assert(blopen("DATA"));
-    serial = 65534;
+    assert(lib_open("DATA"));
+    lib_serial = 65534;
     before = calls;
-    assert(!blcall("ADD", "u16(u16)", frame, sizeof(frame)) &&
-           blerr() == BL_EXHAUSTED && calls == before);
-    assert(blclos() && blerr() == BL_OK && serial == 65535 && !extent_live && !blcnt());
+    assert(!lib_call("ADD", "u16(u16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_EXHAUSTED && calls == before);
+    assert(lib_close() && lib_last_error() == LIB_OK && lib_serial == 65535 && !extent_live && !lib_export_count());
     assert(cleanup_calls > 0);
-    assert(!blcall("ADD", "u16(u16)", frame, sizeof(frame)) && blerr() == BL_ARGUMENT);
-    assert(blopen("DATA") &&
-           !blcall("ADD", "u16(u16)", frame, sizeof(frame)) &&
-           blerr() == BL_EXHAUSTED && serial == 65535);
-    assert(!blclos() && blerr() == BL_EXHAUSTED && !extent_live);
+    assert(!lib_call("ADD", "u16(u16)", frame, sizeof(frame)) && lib_last_error() == LIB_ARGUMENT);
+    assert(lib_open("DATA") &&
+           !lib_call("ADD", "u16(u16)", frame, sizeof(frame)) &&
+           lib_last_error() == LIB_EXHAUSTED && lib_serial == 65535);
+    assert(!lib_close() && lib_last_error() == LIB_EXHAUSTED && !extent_live);
     puts("PASS: typed transport, reusable frames, cached bindings, generations and cleanup");
     return 0;
 }

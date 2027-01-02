@@ -27,16 +27,18 @@ def build(workspace: Path, dcc: Path, selection: str | None) -> None:
         run([str(dcc / "dccmake"), *flags], folder)
 
     full = selection is None
+    # Every fixture compiles the platform SDK from the Apps submodule.
+    source = Path(__file__).resolve().parents[1] / "Apps"
+    apps = workspace / "Apps"
+    sdk = apps / "COMMON"
+    sdk.mkdir(parents=True)
+    for name in ("DXSVC.C", "DXSVC.H", "BANKLIB.H"):
+        shutil.copy2(source / "COMMON" / name, sdk / name)
     if full or selection == "settings_z80_test.py":
-        source = Path(__file__).resolve().parents[1] / "Apps"
-        apps = workspace / "Apps"
         folder = apps / "disk-c-apps/SETTINGS"
         folder.mkdir(parents=True)
-        (apps / "COMMON").mkdir()
         for name in ("SETTINGS.C", "dccmake.txt"):
             shutil.copy2(source / "disk-c-apps/SETTINGS" / name, folder / name)
-        for name in ("DXSVC.C", "DXSVC.H"):
-            shutil.copy2(source / "COMMON" / name, apps / "COMMON" / name)
         run([str(dcc / "dccmake")], folder)
         fixture = workspace / "build/z80-fixtures/settings"
         fixture.mkdir(parents=True)
@@ -50,9 +52,8 @@ def build(workspace: Path, dcc: Path, selection: str | None) -> None:
         exec("# (call," + text, scope)
         folder = workspace / "build/z80-fixtures/led"
         folder.mkdir(parents=True)
-        common = Path(__file__).resolve().parents[1] / "Apps/COMMON"
         for name in ("DXSVC.C", "DXSVC.H"):
-            shutil.copy2(common / name, folder / name)
+            shutil.copy2(sdk / name, folder / name)
         (folder / "LEDTEST.C").write_text(scope["SOURCE"])
         for output, define in (("LEDASM", []), ("LEDREF", ["dcc-define=DXSVC_C_REFERENCE"])):
             run([str(dcc / "dccmake"), "dcc-input=LEDTEST.C,DXSVC.C",
@@ -88,12 +89,11 @@ def build(workspace: Path, dcc: Path, selection: str | None) -> None:
         definition = next(node for node in module.body if isinstance(node, ast.Assign)
                           and any(isinstance(target, ast.Name) and target.id == "SOURCE"
                                   for target in node.targets))
-        sdk = workspace / "examples/BANKSDK"
         folder = workspace / "build/z80-fixtures/sdk"
         folder.mkdir(parents=True)
         (folder / "CHECK.C").write_text(ast.literal_eval(definition.value))
         (folder / "dccmake.txt").write_text(
-            f"dcc-input=CHECK.C,{sdk / 'BANKMEM.C'},{sdk / 'BIOSBANK.C'}\n"
+            f"dcc-input=CHECK.C,{sdk / 'DXSVC.C'}\n"
             "dcc-output=SDKCHECK\ndcc-build-dir=build\ndcc-stack-bytes=512\n"
             f"dcc-include-directory={dcc},{sdk}\n"
             f"dcc-runtime={dcc / 'DCCRTL.MAC'}\n"
@@ -102,7 +102,7 @@ def build(workspace: Path, dcc: Path, selection: str | None) -> None:
             f"m80c-tool={dcc / 'm80c'}\nl80c-tool={dcc / 'l80c'}\n")
         run([str(dcc / "dccmake")], folder)
         run([str(dcc / "dccmake"),
-             f"dcc-input={workspace / 'examples/MEMPERF/MEMPERF.C'},{sdk / 'BANKMEM.C'},{sdk / 'BIOSBANK.C'}",
+             f"dcc-input={workspace / 'examples/MEMPERF/MEMPERF.C'},{sdk / 'DXSVC.C'}",
              "dcc-output=MEMPERF"], folder)
 
     if full or selection == "bank1_bdos_z80_test.py":
